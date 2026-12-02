@@ -369,6 +369,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
 .agree input{margin-top:4px}
 .agree a{text-decoration:underline}
 .form .submit{height:52px;font-size:16px;justify-content:center}
+.form .submit:disabled{opacity:.6;cursor:wait}
+.hp{position:absolute!important;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
 .sent{border:1px solid var(--brand);background:#f1f6fd;border-radius:12px;padding:18px 20px;color:var(--brand);font-weight:700}
 .side-info{display:grid;gap:14px;align-content:start}
 .consult-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start}

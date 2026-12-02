@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>접수 관리 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  body{background:var(--soft)}
+  .adm{max-width:1280px;margin:0 auto;padding:20px 16px 60px}
+  .adm-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .adm-h img{height:30px;width:auto}
+  .adm-h h1{font-size:19px;margin:0;font-weight:900}
+  .adm-h .sp{flex:1}
+  .card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .login{max-width:380px;margin:60px auto;display:grid;gap:12px}
+  .login input{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:12px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .bar select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--bg)}
+  .bar .cnt{color:var(--sub);font-size:13.5px;margin-left:auto}
+  .atabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .atabs button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 16px;font-weight:700;color:var(--sub)}
+  .atabs button[aria-pressed="true"]{border-color:var(--brand);color:var(--brand);background:#f1f6fd}
+  table.at{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--bg)}
+  .at th,.at td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .at th{background:var(--soft);font-size:12.5px;color:var(--sub);white-space:nowrap;position:sticky;top:0}
+  .at td.nw{white-space:nowrap}
+  .at td.q{min-width:200px;max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .at select,.at input{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:var(--bg);width:100%;min-width:90px}
+  .at tr.s0 td:first-child{box-shadow:inset 3px 0 0 #e5484d}
+  .at tr.s1 td:first-child{box-shadow:inset 3px 0 0 #f0a500}
+  .at tr.s2 td:first-child{box-shadow:inset 3px 0 0 #2f9e44}
+  .tw{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:75vh}
+  .msg{padding:14px;border-radius:10px;background:#fdecec;color:var(--red);font-weight:700}
+  .muted{color:var(--mute)}
+  .sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:150px}
+  .sum b{display:block;font-size:20px}
+  @media (max-width:760px){
+    .tw{border:0;max-height:none;overflow:visible}
+    table.at,.at tbody,.at tr,.at td{display:block;width:100%}
+    .at thead{display:none}
+    .at tr{background:var(--bg);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:6px 4px}
+    .at td{border:0;padding:5px 10px;display:grid;grid-template-columns:88px 1fr;gap:8px;max-width:none}
+    .at td::before{content:attr(data-l);color:var(--mute);font-size:12.5px}
+    .at td.nw{white-space:normal}
+    .at tr.s0,.at tr.s1,.at tr.s2{box-shadow:none}
+    .at tr.s0 td:first-child,.at tr.s1 td:first-child,.at tr.s2 td:first-child{box-shadow:none}
+  }
+</style>
+</head>
+<body data-page="admin">
+<div class="adm">
+  <div class="adm-h"><img src="img/logo_h80.png" alt="THE ONE"><h1>홈페이지 접수 관리</h1><span class="sp"></span>
+    <button class="btn line" id="out" hidden>나가기</button></div>
+
+  <div id="noApi" class="msg" hidden>접수 서버가 아직 연결되지 않았습니다. <code>js/site.js</code> 의 <code>SITE.formEndpoint</code> 에 웹 앱 주소를 넣어 주세요 (apps_script/설치.md).</div>
+
+  <form class="card login" id="login" hidden autocomplete="off">
+    <b>관리 비밀번호</b>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <button class="btn pri" type="submit" style="justify-content:center;height:44px">들어가기</button>
+    <div id="lmsg" class="muted" role="status"></div>
+  </form>
+
+  <div id="app" hidden>
+    <div class="atabs" role="group" aria-label="보기" id="atabs">
+      <button type="button" aria-pressed="true" data-v="consult">상담 신청</button>
+    </div>
+
+    <section data-view="consult">
+      <div class="bar">
+        <button class="btn line" type="button" id="reload">새로고침</button>
+        <select id="fStatus" aria-label="상태 거르기"><option value="">상태 전체</option></select>
+        <select id="fType" aria-label="종류 거르기"><option value="">종류 전체</option><option>수강 상담</option><option>레벨 테스트</option><option>설명회 예약</option></select>
+        <span class="cnt" id="cnt"></span>
+      </div>
+      <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>종류</th><th>학생</th><th>학교</th><th>학년</th><th>연락처</th><th>희망 시간</th><th>문의</th><th>상태</th><th>메모</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </div>
+</div>
+
+<script src="js/site.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY="theone_adm_pw";   // 비밀번호는 이 탭(sessionStorage)에만 — 탭을 닫으면 사라짐
+const getPw=()=>{try{return sessionStorage.getItem(KEY)||""}catch(e){return ""}};
+const setPw=v=>{try{v?sessionStorage.setItem(KEY,v):sessionStorage.removeItem(KEY)}catch(e){}};
+let STATUS=["연락 전","연락 완료","등록"],DATA=[];
+
+async function call(data){
+  const r=await apiPost(Object.assign({pw:getPw()},data));
+  if(r&&r.error==="auth"){setPw("");showLogin("비밀번호가 맞지 않습니다.");throw new Error("auth")}
+  if(!r||!r.ok)throw new Error((r&&r.error)||"fail");
+  return r;
+}
+function showLogin(msg){$("app").hidden=true;$("out").hidden=true;$("login").hidden=false;$("lmsg").textContent=msg||"";$("pw").focus()}
+function showApp(){$("login").hidden=true;$("app").hidden=false;$("out").hidden=false;loadAll()}
+
+$("login").addEventListener("submit",async e=>{
+  e.preventDefault();const v=$("pw").value;if(!v)return;
+  $("lmsg").textContent="확인 중…";setPw(v);
+  try{await call({action:"login"});$("pw").value="";showApp()}catch(err){if(err.message!=="auth")$("lmsg").textContent="서버에 닿지 않습니다. 잠시 뒤 다시 해 주세요."}
+});
+$("out").onclick=()=>{setPw("");showLogin("나갔습니다.")};
+
+/* 보기 탭 */
+$("atabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  $("atabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==b.dataset.v);
+  const v=VIEWS[b.dataset.v];if(v&&v.onShow)v.onShow()});
+const VIEWS={consult:{load:loadConsult}};
+function loadAll(){Object.values(VIEWS).forEach(v=>v.load&&v.load())}
+
+/* ── 상담 신청 ── */
+async function loadConsult(){
+  $("cnt").textContent="불러오는 중…";
+  try{const r=await call({action:"list"});DATA=r.rows||[];if(r.status)STATUS=r.status;
+    $("fStatus").innerHTML='<option value="">상태 전체</option>'+STATUS.map(s=>`<option>${esc(s)}</option>`).join("");
+    renderConsult()}
+  catch(err){if(err.message!=="auth")$("cnt").textContent="불러오지 못했습니다 — 새로고침을 눌러 주세요."}
+}
+function renderConsult(){
+  const fs=$("fStatus").value,ft=$("fType").value;
+  const rows=DATA.filter(r=>(!fs||r.status===fs)&&(!ft||r.type===ft));
+  $("cnt").textContent=`${rows.length}건 / 전체 ${DATA.length}건 · 연락 전 ${DATA.filter(r=>r.status===STATUS[0]).length}건`;
+  $("rows").innerHTML=rows.map(r=>`<tr class="s${Math.max(0,STATUS.indexOf(r.status))}" data-id="${esc(r.id)}">
+    <td class="nw" data-l="접수 시각">${esc(r.at)}</td>
+    <td class="nw" data-l="종류"><span>${esc(r.type)}${r.seminar?`<br><small class="muted">${esc(r.seminar)} · ${esc(r.people)}명</small>`:""}${r.campus&&r.campus!=="울산"?`<br><small class="muted">${esc(r.campus)}</small>`:""}</span></td>
+    <td class="nw" data-l="학생"><b>${esc(r.student)}</b></td>
+    <td data-l="학교">${esc(r.school)}</td>
+    <td class="nw" data-l="학년">${esc(r.grade)}</td>
+    <td class="nw" data-l="연락처"><a href="tel:${esc(String(r.tel).replace(/[^0-9+]/g,""))}">${esc(r.tel)}</a></td>
+    <td data-l="희망 시간">${esc(r.hope)}</td>
+    <td class="q" data-l="문의">${esc(r.memo)}</td>
+    <td data-l="상태"><select data-k="status">${STATUS.map(s=>`<option${s===r.status?" selected":""}>${esc(s)}</option>`).join("")}</select></td>
+    <td data-l="메모"><input data-k="note" value="${esc(r.note)}" placeholder="메모"></td></tr>`).join("")||`<tr><td colspan="10" class="muted">접수가 없습니다.</td></tr>`;
+}
+$("fStatus").onchange=$("fType").onchange=renderConsult;
+$("reload").onclick=loadConsult;
+$("rows").addEventListener("change",async e=>{
+  const el=e.target.closest("[data-k]");if(!el)return;
+  const tr=el.closest("tr"),id=tr.dataset.id,k=el.dataset.k,v=el.value,row=DATA.find(r=>r.id===id);
+  el.disabled=true;
+  try{await call({action:"update",id,[k]:v});if(row)row[k]=v;if(k==="status")tr.className="s"+Math.max(0,STATUS.indexOf(v));toast("저장했습니다")}
+  catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");if(row)el.value=row[k]}}
+  finally{el.disabled=false}
+});
+
+/* 시작 */
+if(!apiReady()){$("noApi").hidden=false}
+else if(getPw())showApp();else showLogin();
+</script>
+</body>
+</html>

@@ -16,6 +16,8 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://theonemathsci.com/img/og-image.png">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-HEVTT7RDSW"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-HEVTT7RDSW');</script>
 </head>
 <body data-page="consult">
 <div id="site-header"></div>
@@ -30,13 +32,51 @@
 <section class="sec">
   <div class="wrap consult-grid">
     <div>
-      <div class="notice" style="margin-bottom:18px">
-        <p style="margin:0"><b>상담 신청은 전화와 카카오톡 채널로 받습니다.</b><br>학년·학교와 희망 수업을 알려 주시면 맞는 반으로 안내해 드립니다. 울산 <a href="tel:0529151321">052-915-1321</a> · 부산 본원 <a href="tel:0515068881">051-506-8881</a></p>
+      <!-- 접수 서버(SITE.formEndpoint)가 연결되면 신청서, 아니면 전화·카톡 안내 -->
+      <div id="formBox" hidden>
+        <div class="ftabs" role="group" aria-label="신청 종류">
+          <button type="button" aria-pressed="true" data-t="consult">수강 상담<small>반 배정·진도 문의</small></button>
+          <button type="button" aria-pressed="false" data-t="level">레벨 테스트<small>일부 수학반 입반 테스트</small></button>
+          <button type="button" aria-pressed="false" data-t="seminar" id="semTab">설명회 예약<small id="semTabSub">열릴 설명회</small></button>
+        </div>
+        <form class="form" id="f" novalidate>
+          <div class="fld"><span>캠퍼스<i>*</i></span>
+            <div class="chips"><label><input type="radio" name="campus" value="울산" checked>울산</label><label><input type="radio" name="campus" value="부산 본원">부산 본원</label></div>
+          </div>
+          <div class="fld" data-only="seminar" hidden><span>참석할 설명회<i>*</i></span>
+            <div class="sem" id="semPick"></div>
+          </div>
+          <label class="fld" data-only="seminar" hidden><span>참석 인원<i>*</i></span>
+            <select name="people"><option value="1">1명</option><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select>
+          </label>
+          <div class="row2">
+            <label class="fld"><span>학생 이름<i>*</i></span><input name="student" required maxlength="40" autocomplete="off" placeholder="홍길동"></label>
+            <label class="fld"><span>학년<i>*</i></span>
+              <select name="grade" required><option value="">선택</option><option>초5</option><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>예비 고1</option><option>고1</option><option>고2</option><option>고3</option></select>
+            </label>
+          </div>
+          <div class="row2">
+            <label class="fld"><span>학교</span><input name="school" maxlength="60" placeholder="예: 옥동중, 울산과고"></label>
+            <label class="fld"><span>보호자 연락처<i>*</i></span><input name="tel" type="tel" inputmode="tel" required maxlength="20" placeholder="010-0000-0000" autocomplete="tel"></label>
+          </div>
+          <label class="fld" data-only="consult level"><span>연락 받기 좋은 시간</span><input name="hope" maxlength="100" placeholder="예: 평일 오후 4시 이후, 토요일 오전"></label>
+          <label class="fld"><span>문의</span><textarea name="memo" maxlength="2000" placeholder="희망 수업, 지금 공부하는 교재나 진도, 목표 학교를 적어 주세요."></textarea></label>
+          <!-- 사람에게는 안 보이는 칸(스팸 거르기) — 채워져 오면 서버가 버림 -->
+          <div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <label class="agree"><input type="checkbox" name="agree" required><span>상담 안내를 위해 학생 이름·학교·학년, 보호자 연락처, 희망 시간과 문의 내용을 받습니다. 받은 정보는 학원 구글 시트에 저장하고 1년 뒤 파기합니다. <a href="privacy.html" target="_blank">개인정보처리방침</a>에 동의합니다. (필수)</span></label>
+          <button class="btn pri submit" type="submit" id="fbtn">신청하기</button>
+          <div class="sent" id="sent" hidden role="status"></div>
+        </form>
       </div>
-      <div id="seminar">
-        <h3 style="font-size:18px;margin:0 0 12px">설명회 신청</h3>
-        <div class="sem" id="semList"></div>
-        <small style="color:var(--mute);display:block;margin-top:10px">설명회마다 구글 신청서로 받습니다. 설명회 당일 오후에 참석 확인 전화를 드립니다.</small>
+      <div id="offBox">
+        <div class="notice" style="margin-bottom:18px">
+          <p style="margin:0"><b>상담 신청은 전화와 카카오톡 채널로 받습니다.</b><br>학년·학교와 희망 수업을 알려 주시면 맞는 반으로 안내해 드립니다. 울산 <a href="tel:0529151321">052-915-1321</a> · 부산 본원 <a href="tel:0515068881">051-506-8881</a> · <a href="http://pf.kakao.com/_eMUrn/chat" target="_blank" rel="noopener">카카오톡 상담</a></p>
+        </div>
+        <div id="seminar">
+          <h3 style="font-size:18px;margin:0 0 12px">설명회 신청</h3>
+          <div class="sem" id="semList"></div>
+          <small style="color:var(--mute);display:block;margin-top:10px">설명회마다 구글 신청서로 받습니다. 설명회 당일 오후에 참석 확인 전화를 드립니다.</small>
+        </div>
       </div>
     </div>
 
@@ -64,7 +104,7 @@
     <div class="sh"><h2>자주 묻는 <em>질문</em></h2></div>
     <div class="faq">
       <details><summary>진행 중인 반에 중간에 들어갈 수 있나요?</summary><p>시간표에 '진행 중'으로 표시된 반은 합류할 수 있습니다. 일부 수학반은 입반 테스트 뒤 반을 정합니다.</p></details>
-      <details><summary>주차할 수 있나요?</summary><p>건물 내 주차는 할 수 없습니다.</p></details>
+      <details><summary>주차할 수 있나요?</summary><p>건물 내 주차는 할 수 없습니다. 새마을금고 유료 주차장이나 옥동 공영주차장을 이용해 주세요.</p></details>
       <details><summary>결석하면 어떻게 되나요?</summary><p>결석한 회차는 수업 영상을 받으실 수 있습니다. 영상을 받지 않은 회차는 남은 회차에 더해 수강료를 돌려드립니다. 자세한 내용은 <a href="tuition.html#refund" style="text-decoration:underline">반환 기준</a>을 확인해 주세요.</p></details>
       <details><summary>수업 외에 클리닉이 있나요?</summary><p>등록 교습시간에 본 수업 외 클리닉 시간이 포함되어 있습니다. 겨울 집중반은 매일 수업 뒤 클리닉으로 바로 풀어 봅니다.</p></details>
       <details><summary>교습비 외에 따로 내는 돈이 있나요?</summary><p>교육청에 등록한 기타경비(모의고사비·재료비 등)는 모두 0원입니다. 겨울 집중반 고등반은 교재비가 별도입니다.</p></details>
@@ -78,9 +118,46 @@
 <script src="js/data.js"></script>
 <script src="js/site.js"></script>
 <script>
-/* 설명회 목록 (지난 설명회는 흐리게, 신청서 링크 없음) */
-document.getElementById("semList").innerHTML=SEMINARS.map(m=>{const past=new Date(m.date+"T23:59:00+09:00")<new Date();
+const escH=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const semPast=m=>new Date(m.date+"T23:59:00+09:00")<new Date();
+/* 설명회 목록 (지난 설명회는 흐리게, 신청서 링크 없음) — 접수 서버 없을 때 */
+document.getElementById("semList").innerHTML=SEMINARS.map(m=>{const past=semPast(m);
   return `<div class="row${past?" past":""}"><span><b>${m.title}</b><small>${m.who}${past?" · 마감":""}</small></span><span><span class="when">${m.label}</span>${past?"":`<br><a href="${m.form}" target="_blank" rel="noopener" style="font-size:12.5px;text-decoration:underline">신청서 열기</a>`}</span></div>`}).join("");
+
+/* 접수 서버가 있으면 신청서 */
+if(apiReady()){
+  document.getElementById("formBox").hidden=false;document.getElementById("offBox").hidden=true;
+  const f=document.getElementById("f"),sent=document.getElementById("sent"),btn=document.getElementById("fbtn");
+  const ftabs=document.querySelectorAll(".ftabs button");let type="consult";
+  /* 앞으로 열릴 설명회만 (오늘 이후, data.js SEMINARS) */
+  const up=SEMINARS.filter(m=>!semPast(m));
+  document.getElementById("semPick").innerHTML=up.length?up.map((m,i)=>`<label><input type="radio" name="seminar" value="${escH(m.label+" "+m.title)}"${i?"":" checked"}><span><b>${escH(m.title)}</b><small>${escH(m.who)}</small></span><span class="when">${escH(m.label)}</span></label>`).join(""):`<p style="margin:0;color:var(--mute)">지금 예약을 받는 설명회가 없습니다. 다음 일정은 공지로 알려 드립니다.</p>`;
+  document.getElementById("semTabSub").textContent=up.length?up.map(m=>m.label.split(" ")[0]).join(" · "):"예정 없음";
+  function setType(t){type=t;ftabs.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));
+    document.querySelectorAll("[data-only]").forEach(el=>el.hidden=!el.dataset.only.split(" ").includes(t));
+    btn.disabled=(t==="seminar"&&!up.length);sent.hidden=true}
+  ftabs.forEach(b=>b.onclick=()=>setType(b.dataset.t));
+  const fromHash=()=>{const h=location.hash.slice(1);if(["consult","level","seminar"].includes(h))setType(h)};fromHash();addEventListener("hashchange",fromHash);
+  const say=(msg,bad)=>{sent.hidden=false;sent.style.cssText=bad?"border-color:var(--red);background:#fdecec;color:var(--red)":"";sent.innerHTML=msg};
+  const FAIL=`접수하지 못했습니다. 번거로우시겠지만 전화(울산 <a href="tel:0529151321">052-915-1321</a>)나 <a href="${SITE.kakao}" target="_blank" rel="noopener">카카오톡 상담</a>으로 남겨 주세요.`;
+  f.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const miss=[...f.querySelectorAll("[required]")].filter(x=>!x.closest("[hidden]")&&(x.type==="checkbox"?!x.checked:!x.value.trim()));
+    if(miss.length){say("빠진 항목이 있어요: "+miss.map(x=>x.name==="agree"?"개인정보 수집 동의":(x.closest(".fld")?.querySelector("span")?.textContent.replace("*","").trim()||"필수 항목")).join(", "),1);miss[0].focus();return}
+    const tel=f.tel.value.trim();if(!/^[0-9+\-\s()]{8,20}$/.test(tel)){say("보호자 연락처를 숫자로 적어 주세요. (예: 010-1234-5678)",1);f.tel.focus();return}
+    const fd=new FormData(f),data={action:"apply",type};
+    ["campus","student","school","grade","tel","hope","memo","website","seminar","people"].forEach(k=>data[k]=(fd.get(k)||"").toString().trim());
+    if(type!=="seminar"){delete data.seminar;delete data.people}else if(!data.seminar){say("참석할 설명회를 골라 주세요.",1);return}
+    if(type==="seminar")delete data.hope;
+    data.agree=f.agree.checked;
+    btn.disabled=true;btn.textContent="보내는 중…";
+    try{const r=await apiPost(data);
+      if(r&&r.ok){f.reset();setType(type);say(type==="seminar"?"설명회 예약이 접수되었습니다. 설명회 당일 오후에 참석 확인 전화를 드립니다.":"접수되었습니다. 확인하는 대로 연락드리겠습니다.")}
+      else say(FAIL,1);
+    }catch(err){say(FAIL,1)}
+    finally{btn.disabled=false;btn.textContent="신청하기"}
+  });
+}
 </script>
 </body>
 </html>

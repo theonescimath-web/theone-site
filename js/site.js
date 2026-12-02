@@ -10,8 +10,34 @@ const SITE = {
     { id: "us", label: "울산", tel: "052-915-1321", addr: "울산 남구 문수로 346 2층", blog: "theonemathsciulsan" }
   ],
   kakao: "http://pf.kakao.com/_eMUrn/chat", // 울산 카카오톡 채널 1:1 채팅. 부산 채널은 주소 몰라 전화로
-  draft: "DRAFT v5"
+  draft: "DRAFT v5",
+  // 접수 서버(구글 Apps Script 웹 앱) 주소. 설치 뒤 받은 https://script.google.com/macros/s/…/exec 를 여기에.
+  // 자리값(APPS_SCRIPT_URL)인 동안은 상담 신청서 대신 전화·카톡 안내가 뜬다. (apps_script/설치.md)
+  formEndpoint: "APPS_SCRIPT_URL"
 };
+
+/* 접수 서버가 연결됐는지 */
+function apiReady() { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(SITE.formEndpoint || ""); }
+/* 접수 서버에 POST — text/plain 이라 브라우저 사전 확인(CORS preflight) 없이 감. 응답은 JSON */
+async function apiPost(data, timeoutMs = 20000) {
+  if (!apiReady()) throw new Error("no-endpoint");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(SITE.formEndpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(data), signal: ctl.signal });
+    if (!r.ok) throw new Error("http " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+/* 접수 서버에 GET (?action=…) — 공개 자료(후기·블로그 새 글)용 */
+async function apiGet(action, timeoutMs = 15000) {
+  if (!apiReady()) throw new Error("no-endpoint");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(SITE.formEndpoint + "?action=" + encodeURIComponent(action), { signal: ctl.signal });
+    if (!r.ok) throw new Error("http " + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
 
 const NAV = [
   { href: "about.html", label: "학원 소개", key: "about" },
