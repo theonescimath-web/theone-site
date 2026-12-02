@@ -3,7 +3,7 @@
    개설 뒤에는 이 파일을 관리자 화면이나 시트에서 만들어지게 바꾸면 된다. */
 
 const BLOG = "https://blog.naver.com/theonemathsciulsan/";
-const KAKAO = "http://pf.kakao.com/_eMUrn";
+const KAKAO = "http://pf.kakao.com/_eMUrn/chat";
 
 /* ── 반 묶음 ──────────────────────────────
    g: 학년 필터 (e 초등고학년, m12 중1·2, m3 중3·예비고1, h1 고1, h23 고2·3)

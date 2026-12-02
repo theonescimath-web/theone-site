@@ -9,7 +9,7 @@ const SITE = {
     { id: "bs", label: "부산 본원", tel: "051-506-8881", addr: "부산 동래구 여고로 1 삼주빌딩 8층", blog: "theonemathsci" },
     { id: "us", label: "울산", tel: "052-915-1321", addr: "울산 남구 문수로 346 2층", blog: "theonemathsciulsan" }
   ],
-  kakao: "http://pf.kakao.com/_eMUrn", // 울산 카카오톡 채널 (블로그 기준). 부산 채널은 따로 확인
+  kakao: "http://pf.kakao.com/_eMUrn/chat", // 울산 카카오톡 채널 1:1 채팅. 부산 채널은 주소 몰라 전화로
   draft: "DRAFT v5"
 };
 

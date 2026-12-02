@@ -221,6 +221,8 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:va
 .cp .info p{margin:0;min-width:0;overflow-wrap:anywhere}
 .cp .acts{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
 .cp .acts .btn{height:34px;font-size:13px}
+.cp .info .cp-map{display:block;margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/10;background:var(--soft,#f3f5f9)}
+.cp-map iframe{display:block;width:100%;height:100%;border:0}
 @media (max-width:900px){.campus-grid{grid-template-columns:1fr}}
 @media (max-width:460px){.cp{grid-template-columns:1fr}.cp .lb{flex-direction:row;align-items:center}}
 
