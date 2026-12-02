@@ -46,9 +46,9 @@
   </div>
 </section>
 
-<section class="sec gray" id="mid"><div class="wrap"><div class="sh"><h2><em>중등</em> 수학·과학</h2></div><div data-groups="winter"></div></div></section>
-<section class="sec" id="pre"><div class="wrap"><div class="sh"><h2>중3 졸업반 · <em>예비 고1</em></h2></div><div data-groups="m3grad"></div></div></section>
-<section class="sec gray" id="high"><div class="wrap"><div class="sh"><h2><em>고등</em> 수학·과학</h2></div><div data-groups="h2 h1 hsci"></div></div></section>
+<section class="sec gray" id="mid"><div class="wrap"><div class="sh"><h2><em>중등</em> 수학·과학</h2></div><div data-groups="mid winter"></div></div></section>
+<section class="sec" id="pre"><div class="wrap"><div class="sh"><h2>중3 졸업반 · <em>예비 고1</em></h2></div><div data-groups="shs1 m3grad"></div></div></section>
+<section class="sec gray" id="high"><div class="wrap"><div class="sh"><h2><em>고등</em> 수학·과학</h2></div><div data-groups="shs special ksa h2 h1 hsci"></div></div></section>
 
 <section class="sec" id="sci">
   <div class="wrap">
@@ -99,7 +99,7 @@
 <script src="js/data.js"></script>
 <script src="js/site.js"></script>
 <script>
-const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t-p","h2":"t-i","hsci":"t-c","hmath":"t-p","special":"t-m","shs1":"t-i","shs":"t-c"};
+const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t-p","h2":"t-i","hsci":"t-c","hmath":"t-p","special":"t-m","shs1":"t-i","shs":"t-c","ksa":"t-p","mid":"t-c"};
 document.querySelectorAll("[data-groups]").forEach(box=>{
   box.innerHTML=box.dataset.groups.split(" ").map(id=>{
     const g=GROUPS.find(x=>x.id===id),cl=CLASSES.filter(c=>c.g===id);

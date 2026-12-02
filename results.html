@@ -17,6 +17,10 @@
 .stat span{display:block;margin-top:10px;font-weight:700;font-size:15px;color:var(--navy)}
 .stat em{display:block;font-style:normal;font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.5}
 @media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats.s3{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.stats.s3 .stat{box-shadow:none}
+@media (max-width:640px){.stats.s3{grid-template-columns:1fr}}
+.uall{margin-bottom:30px;display:grid;gap:10px}
 .rtbl td b{color:var(--brand)}
 .rtbl td.n,.rtbl th.n{text-align:right;white-space:nowrap}
 .basis{font-size:13px;color:var(--mute);margin:10px 2px 0;line-height:1.6}
@@ -112,6 +116,26 @@
 <section class="sec" id="univ">
   <div class="wrap">
     <div class="sh"><h2><em>대입</em> 결과</h2></div>
+    <div class="uall">
+      <span class="yr">2026학년도 · 부산·울산 더원 전체</span>
+      <div class="stats s3">
+        <div class="stat"><b>11<small>명</small></b><span>서울대</span><em>2025학년도 17명</em></div>
+        <div class="stat"><b>35<small>명</small></b><span>KAIST</span><em>2025학년도 37명</em></div>
+        <div class="stat"><b>1<small>명</small></b><span>연세대 논술</span><em>2025학년도 논술 5명</em></div>
+      </div>
+      <span class="yr" style="margin-top:12px">2026학년도 · 과학고별 — 최종 합격자 중 더원 수강생</span>
+      <div class="tbl-wrap" style="background:#fff">
+        <table class="tbl rtbl" style="min-width:0">
+          <thead><tr><th>학교</th><th class="n">서울대</th><th class="n">KAIST</th></tr></thead>
+          <tbody>
+            <tr><td><b>부산과학고</b></td><td class="n">7명 중 <b>5명</b></td><td class="n">35명 중 <b>19명</b></td></tr>
+            <tr><td><b>부산일과학고</b></td><td class="n">8명 중 <b>3명</b></td><td class="n">20명 중 <b>6명</b></td></tr>
+            <tr><td><b>울산과학고</b><br><small>더원 울산과고 학생 11명</small></td><td class="n">1명 중 <b>1명</b></td><td class="n">13명 중 <b>10명</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="basis">단기 수강생 제외 · 연세대·고려대·포스텍·과학기술원 계열 합격생은 일부 집계되지 않은 명단. 출처: 설명회 자료(12.1)</p>
+    </div>
     <div class="r2">
       <div>
         <span class="yr">2026학년도 · 울산 더원 집계 66명</span>
@@ -167,7 +191,7 @@ const USHS=[["20기 2학년 · 전문수학",7,7],["20기 2학년 · 고급미�
             ["21기 1학년 · 공통수학1",3,7],["21기 1학년 · 공통수학2",2,7],["21기 1학년 · 물리 (역학과 에너지)",7,7],["21기 1학년 · 화학 (물질과 에너지)",2,7]];
 document.getElementById("ushs").innerHTML=USHS.map(r=>`<tr><td>${esc(r[0])}</td><td class="n"><b>${r[1]}명</b></td><td class="n">${r[2]}명</td></tr>`).join("");
 const MID2=[["울산과고 21기 물리","1등급 7명 전원 · 교내 10등 안 9명"],["울산과고 20기 고급수학·고급기하","고급수학 1등급 2명 · 고급기하 1명 · 전교 1등"],["울산과고 21기 화학","교내 5·6·7등"],
-            ["울산과고 21기 대수·미적분·생명과학·지구과학","1등급 6명"],["천상고 2 역학과 에너지","전교 1등 (90명 중)"],["현대청운고 1 대수·기하 (이기탁T)","1등급"],
+            ["울산과고 21기 대수·미적분·생명과학·지구과학","1등급 6명"],["울산과고 20기 물리","교내 7등"],["천상고 2 역학과 에너지","전교 1등 (90명 중)"],["현대청운고 1 대수·기하 (이기탁T)","1등급"],
             ["신정고 1 통합과학2","100점"],["성광여고 2 세포와 물질대사","100점 2명"],["강남고 2 물질과 에너지","100점 1명 · 1등급 1명"],["신선여고 1 통합과학2","1등급 · 99점"],
             ["제일고 1 통합과학2","1등급"],["천상고 2 화학 반응의 세계·생물의 유전·확률과 통계","3과목 1등급"],["범서고 2 화학 반응의 세계","1등급"],["온산고 2 역학과 에너지","교내 10등 이내"]];
 document.getElementById("mid2").innerHTML=MID2.map(r=>`<li><span>${esc(r[0])}</span><span>${esc(r[1])}</span></li>`).join("");

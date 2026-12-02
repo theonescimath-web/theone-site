@@ -142,7 +142,7 @@ function openT(t){
   const cl=CLASSES.filter(c=>c.tc.includes(t.n));
   const seen=new Set();
   const wl=(t.w&&t.w[0]!=="—")?t.w.split(" / ").map(x=>`<li>${esc(x)}</li>`).join(""):"";
-  const clh=cl.length?cl.filter(c=>{const k=c.n+c.d+c.t;if(seen.has(k))return false;seen.add(k);return true}).map(c=>`<li><b>${esc(c.n)}</b> · ${esc(c.d)} ${esc(c.t)}</li>`).join(""):"";
+  const clh=cl.length?cl.filter(c=>{const k=c.n+c.d+c.t;if(seen.has(k))return false;seen.add(k);return true}).map(c=>`<li><b>${esc(c.n)}</b> · ${esc(c.d)} ${esc(c.t).replace(/\n/g," / ")}</li>`).join(""):"";
   document.getElementById("tdClasses").innerHTML=clh||wl||"<li>—</li>";
   dlg.showModal();
 }

@@ -131,13 +131,15 @@ document.querySelectorAll("#timetable > .wrap > .sh .tabs button").forEach(b=>b.
 const gbox=document.getElementById("groups"),gt=document.getElementById("gtabs");
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 gt.innerHTML='<button aria-pressed="true" data-g="all">전체</button>'+GROUPS.map(g=>`<button aria-pressed="false" data-g="${g.id}">${g.name}</button>`).join("");
-const tcs=a=>a.map(n=>esc(n)+"T").join("<br>");
+const tcs=r=>(r.tcn||r.tc.map(n=>n+"T")).map(esc).join("<br>");
+const per=r=>r.s&&r.e?`${esc(r.s)} ~ ${esc(r.e)}`:(r.s&&/^\d/.test(r.s)?`${esc(r.s)} ~`:esc(r.s||"—"));
+const tm=t=>esc(t).replace(/\n/g,"<br>");
 GROUPS.forEach(g=>{
   const rows=CLASSES.filter(c=>c.g===g.id);
   const sec=document.createElement("section");sec.className="cgroup";sec.id=g.id;sec.dataset.g=g.id;
   sec.innerHTML=`<div class="cg-h"><small class="cg-k">${esc(g.kick||"")}</small><h3>${esc(g.name)}</h3><span>${esc(g.sub)}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>
   <div class="tbl-wrap"><table class="tbl tt2"><thead><tr><th>수업</th><th>요일</th><th>시간</th><th>개강 ~ 종강</th><th>교재</th><th>강사</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><span class="cl-tag">${esc([r.f,r.st].concat(r.sp?["방학 특강"]:[]).join(" · "))}</span><b class="cl-n">${esc(r.n)}</b>${r.n2?`<small>${esc(r.n2)}</small>`:""}</td><td class="nw">${esc(r.d)}${r.d2?`<small>${esc(r.d2)}</small>`:""}</td><td class="nw">${r.cl?`<span class="cl-k">수업</span> ${esc(r.t)}<br><span class="cl-k">클리닉</span> ${esc(r.cl)}`:esc(r.t)}</td><td class="nw">${esc(r.s)} ~ ${esc(r.e)}${r.cnt?`<small>총 ${r.cnt}회</small>`:""}</td><td>${esc(r.bk)}</td><td class="nw">${tcs(r.tc)}</td></tr>`).join("")}
+  ${rows.map(r=>`<tr><td><span class="cl-tag">${esc([r.f,r.st].filter(Boolean).concat(r.sp?["방학 특강"]:[]).join(" · "))}</span><b class="cl-n">${esc(r.n)}</b>${r.n2?`<small>${esc(r.n2)}</small>`:""}</td><td class="nw">${esc(r.d)}${r.d2?`<small>${esc(r.d2)}</small>`:""}</td><td class="nw">${r.cl?`<span class="cl-k">수업</span> ${esc(r.t)}<br><span class="cl-k">클리닉</span> ${esc(r.cl)}`:tm(r.t)}</td><td class="nw">${per(r)}${r.cnt?`<small>총 ${r.cnt}회</small>`:""}</td><td>${esc(r.bk||"—")}</td><td class="nw">${tcs(r)}</td></tr>`).join("")}
   </tbody></table></div>${g.foot?`<p class="cg-foot">${g.foot}</p>`:""}`;
   gbox.appendChild(sec);
 });
