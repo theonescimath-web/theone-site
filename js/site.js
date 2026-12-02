@@ -13,7 +13,7 @@ const SITE = {
   draft: "DRAFT v5",
   // 접수 서버(구글 Apps Script 웹 앱) 주소. 설치 뒤 받은 https://script.google.com/macros/s/…/exec 를 여기에.
   // 자리값(APPS_SCRIPT_URL)인 동안은 상담 신청서 대신 전화·카톡 안내가 뜬다. (apps_script/설치.md)
-  formEndpoint: "APPS_SCRIPT_URL"
+  formEndpoint: "https://script.google.com/macros/s/AKfycbwke0j_-JzhCmIQjCvrK0DNPmbqMGYKcDspfXqsXguNECP2tPus6dPY9mpXXYqexhvJ/exec"
 };
 
 /* 접수 서버가 연결됐는지 */
