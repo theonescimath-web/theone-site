@@ -234,24 +234,29 @@ const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
   tabs.innerHTML=['전체',...series].map((n,i)=>`<button aria-pressed="${i===0}" data-s="${i?n:''}">${n}</button>`).join("");
   shelf.innerHTML=BOOKS.map((b,i)=>`<button type="button" class="bk2" data-i="${i}" data-s="${esc(b.series)}"><span class="cv2"><img src="${b.img}" alt="${esc(b.series+' '+b.t)} 표지" loading="lazy" width="480" height="679"></span><small>${esc(b.series)}</small><b>${esc(b.t)}</b>${b.p?'<em class="pvb">미리보기</em>':""}</button>`).join("");
   tabs.querySelectorAll("button").forEach(t=>t.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));shelf.querySelectorAll(".bk2").forEach(c=>c.hidden=!!t.dataset.s&&c.dataset.s!==t.dataset.s)});
-  const dlg=document.getElementById("bDlg");
-  shelf.addEventListener("click",e=>{const c=e.target.closest(".bk2");if(!c)return;const b=BOOKS[+c.dataset.i];
-    document.getElementById("bdImg").src=b.img;document.getElementById("bdImg").alt=b.series+" "+b.t+" 표지";
+  const dlg=document.getElementById("bDlg"),tr=document.getElementById("pvTrack"),cap=document.getElementById("pvCap"),cv=document.getElementById("bdImg");
+  /* 열 때마다 새 「토큰」 — 앞서 본 교재의 늦은 스크롤·타이머가 새 창을 건드리지 못하게 */
+  let cur=null,pvI=0,pvB=null,tok=0;
+  function pvCap(i){if(!cur||!cur.p)return;pvI=Math.max(0,Math.min(cur.p.length-1,i));cap.textContent=`${pvI+1} / ${cur.p.length} · ${cur.p[pvI][1]}`}
+  function resetView(my){if(my!==tok)return;dlg.scrollTop=0;tr.scrollLeft=0;pvCap(0)}
+  shelf.addEventListener("click",e=>{const c=e.target.closest(".bk2");if(!c)return;const b=BOOKS[+c.dataset.i],my=++tok;
+    cur=b;pvI=0;clearTimeout(pvB);
+    cv.removeAttribute("src");cv.src=b.img;cv.alt=b.series+" "+b.t+" 표지";
     document.getElementById("bdS").textContent=b.series;document.getElementById("bdT").textContent=b.t;
     document.getElementById("bdD").textContent=b.d;document.getElementById("bdU").textContent=b.u;
     document.getElementById("bdUh").hidden=document.getElementById("bdU").hidden=!b.u;
-    const pv=document.getElementById("bdPv"),tr=document.getElementById("pvTrack");pv.hidden=!b.p;dlg.classList.toggle("wide",!!b.p);
-    if(b.p){tr.innerHTML=b.p.map((x,i)=>`<figure><img src="${x[0]}" alt="${esc(b.t)} 본문 ${i+1}쪽: ${esc(x[1])}" loading="lazy" width="900" height="1272"></figure>`).join("");tr.scrollLeft=0;pvCap(0)}
-    dlg.showModal()});
-  let pvI=0,pvB=null;
-  function pvCap(i){const c=shelfBook();if(!c||!c.p)return;pvI=i;document.getElementById("pvCap").textContent=`${i+1} / ${c.p.length} · ${c.p[i][1]}`}
-  let cur=null;function shelfBook(){return cur}
-  shelf.addEventListener("click",e=>{const c=e.target.closest(".bk2");if(c)cur=BOOKS[+c.dataset.i]},true);
-  const tr=document.getElementById("pvTrack");
+    const pv=document.getElementById("bdPv");pv.hidden=!b.p;dlg.classList.toggle("wide",!!b.p);
+    tr.innerHTML=b.p?b.p.map((x,i)=>`<figure><img src="${x[0]}" alt="${esc(b.t)} 본문 ${i+1}쪽: ${esc(x[1])}" loading="${i?"lazy":"eager"}" width="900" height="1272"></figure>`).join(""):"";
+    cap.textContent="";
+    dlg.showModal();
+    resetView(my);                                   /* 창이 그려진 뒤라야 스크롤이 먹음 */
+    requestAnimationFrame(()=>{resetView(my);dlg.querySelector(".x").focus({preventScroll:true})});
+  });
   function go(d){const n=cur&&cur.p?cur.p.length:0;if(!n)return;const i=Math.max(0,Math.min(n-1,pvI+d));tr.scrollTo({left:tr.children[i].offsetLeft-tr.offsetLeft,behavior:"smooth"});pvCap(i)}
   document.getElementById("pvPrev").onclick=()=>go(-1);document.getElementById("pvNext").onclick=()=>go(1);
   tr.addEventListener("keydown",e=>{if(e.key==="ArrowRight"){e.preventDefault();go(1)}if(e.key==="ArrowLeft"){e.preventDefault();go(-1)}});
-  tr.addEventListener("scroll",()=>{clearTimeout(pvB);pvB=setTimeout(()=>{const i=Math.round(tr.scrollLeft/tr.clientWidth);if(i!==pvI)pvCap(i)},80)});
+  tr.addEventListener("scroll",()=>{clearTimeout(pvB);const my=tok;pvB=setTimeout(()=>{if(my!==tok||!dlg.open||!tr.clientWidth)return;const i=Math.round(tr.scrollLeft/tr.clientWidth);if(i!==pvI)pvCap(i)},80)});
+  dlg.addEventListener("close",()=>{tok++;clearTimeout(pvB);tr.scrollLeft=0;dlg.scrollTop=0});
   document.getElementById("bdClose").onclick=()=>dlg.close();dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
 })();
 /* 강좌: 학년 × 캠퍼스 두 조건으로 거르기 */

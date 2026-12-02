@@ -265,7 +265,7 @@ const BOOKS = [
 "s": "i1",
 "series": "∫ntegration 통합과학 1",
 "img": "img/books/i1-2pe.jpg",
-"p": [["img/preview/i1-2pe-0.jpg", "심화 개념"], ["img/preview/i1-2pe-1.jpg", "더 깊이 — 단위 검산"], ["img/preview/i1-2pe-2.jpg", "확인 문제"], ["img/preview/i1-2pe-3.jpg", "서술형 문제"]],
+"p": [["img/preview/i1-2pe-0.jpg", "심화 개념"], ["img/preview/i1-2pe-1.jpg", "더 깊이 — 단위 검산"], ["img/preview/i1-2pe-2.jpg", "문제 — 수특·수완 연계"], ["img/preview/i1-2pe-3.jpg", "서술형 문제"]],
 "t": "2권 심화 — 물리·지구 편",
 "d": "1권 기본에서 익힌 개념을 한 단계 깊이 파고드는 심화 개념 쪽과 고난도 · 서술형 문제로 짜였습니다. 고1 내신의 변별 문항과 2028 수능 통합과학을 함께 준비합니다.",
 "u": "과학의 기초 · 원소의 생성 · 물질의 전기적 성질 · 지구시스템 · 지구시스템의 상호작용 · 지권의 변화 · 중력장 내의 운동 · 운동량과 충격량"
@@ -274,7 +274,7 @@ const BOOKS = [
 "s": "i1",
 "series": "∫ntegration 통합과학 1",
 "img": "img/books/i1-2cb.jpg",
-"p": [["img/preview/i1-2cb-0.jpg", "심화 개념"], ["img/preview/i1-2cb-1.jpg", "자료 해석 요령"], ["img/preview/i1-2cb-2.jpg", "문제 — 고난도"], ["img/preview/i1-2cb-3.jpg", "서술형 문제"]],
+"p": [["img/preview/i1-2cb-0.jpg", "심화 개념"], ["img/preview/i1-2cb-1.jpg", "자료 해석 요령"], ["img/preview/i1-2cb-2.jpg", "문제 — 수특·수완 연계"], ["img/preview/i1-2cb-3.jpg", "서술형 문제"]],
 "t": "2권 심화 + 내신 실전 — 화학·생명 편",
 "d": "1권 기본에서 익힌 개념을 한 단계 깊이 파고드는 심화 개념 쪽과 고난도 · 서술형 문제로 짜였습니다. 학교 시험 꼴 그대로의 내신 실전 모의 4회(중간 · 기말)로 고1 내신과 2028 수능 통합과학을 함께 준비합니다.",
 "u": "원소의 주기성 · 화학 결합 · 자연의 구성 물질 · 생명 시스템의 기본 단위 · 물질대사와 효소 · 세포 내 정보의 흐름"
