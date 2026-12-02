@@ -120,9 +120,9 @@ gt.innerHTML='<button aria-pressed="true" data-g="all">전체</button>'+GROUPS.m
 GROUPS.forEach(g=>{
   const rows=CLASSES.filter(c=>c[0]===g.id);
   const sec=document.createElement("section");sec.className="cgroup";sec.id=g.id;sec.dataset.g=g.id;
-  sec.innerHTML=`<div class="cg-h"><h3>${g.name}</h3><span>${g.sub}</span><a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a></div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>과목</th><th>반</th><th>요일·시간</th><th>개강</th><th>기간</th><th>강사</th><th>비고</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]==="진행 중"?'<span class="tag bs">진행 중</span>':esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}T</td><td><small>${r[8]?esc(r[8]):""}</small></td></tr>`).join("")}
+  sec.innerHTML=`<div class="cg-h"><h3>${g.name}</h3><span>${g.sub}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>과목</th><th>반</th><th>요일·시간</th><th>개강</th><th>기간</th><th>강사</th><th>강의실</th><th>비고</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]==="진행 중"?'<span class="tag bs">진행 중</span>':esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6].split("·").join("T·"))}T</td><td><small>${esc(r[9]||"")}</small></td><td><small>${r[8]?esc(r[8]):""}</small></td></tr>`).join("")}
   </tbody></table></div><p class="cg-note">${g.note}</p>`;
   gbox.appendChild(sec);
 });

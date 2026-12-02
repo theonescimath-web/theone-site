@@ -197,11 +197,11 @@ document.getElementById("pause").onclick=e=>{playing=!playing;e.currentTarget.se
 play();
 
 /* 강좌 카드: js/data.js의 GROUPS로 그린다 */
-const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t-p","h2":"t-i","hsci":"t-c","hmath":"t-p","special":"t-m"};
-const KICK={"mid-sci":"MIDDLE SCIENCE","mid-math":"MIDDLE MATH","m3grad":"PRE-HIGH","winter":"WINTER INTENSIVE","h1":"GRADE 10","h2":"GRADE 11","hsci":"HIGH SCIENCE","hmath":"HIGH MATH","special":"SPECIAL"};
+const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t-p","h2":"t-i","hsci":"t-c","hmath":"t-p","special":"t-m","shs1":"t-i","shs":"t-c"};
+const KICK={"mid-sci":"MIDDLE SCIENCE","mid-math":"MIDDLE MATH","m3grad":"PRE-HIGH","winter":"WINTER INTENSIVE","h1":"GRADE 10","h2":"GRADE 11","hsci":"HIGH SCIENCE","hmath":"HIGH MATH","special":"SPECIAL","shs1":"SCIENCE HS 22","shs":"SCIENCE HS"};
 const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
 (function(){const box=document.getElementById("lecList");
-  GROUPS.forEach(g=>{const cl=CLASSES.filter(c=>c[0]===g.id),fees=cl.map(c=>c[7]),lo=Math.min(...fees),hi=Math.max(...fees);
+  GROUPS.forEach(g=>{const cl=CLASSES.filter(c=>c[0]===g.id);
     const a=document.createElement("a");a.className="lc";a.href="tuition.html#"+g.id;a.dataset.c="us";a.dataset.g=g.g;
     a.innerHTML=`<div class="th ${TH[g.id]}"><span class="sj">${KICK[g.id]}</span><span class="nm">${g.name.replace(" (","<br>(")}</span><span class="bd">${cl.length}개 반</span></div>
       <div class="meta"><span class="tag us">울산</span>${g.g.split(" ").map(x=>`<span class="tag">${GL[x]}</span>`).join("")}</div>
