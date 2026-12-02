@@ -50,7 +50,7 @@ function footerHTML() {
   return `
 <footer><div class="wrap">
   <img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38" style="height:34px;width:auto">
-  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a><a href="consult.html#faq">고객센터</a></div>
+  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a><a href="privacy.html"><u>개인정보처리방침</u></a><a href="consult.html#faq">고객센터</a></div>
   <div class="ci">
     ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
     <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
