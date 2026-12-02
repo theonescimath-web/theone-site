@@ -128,7 +128,7 @@
       <a class="btn line" href="about.html" style="margin-top:18px">원장·강사진 보기 →</a>
     </div>
     <ul>
-      <li><b>01</b><span>과목별 전임 강사 12명이 학교 내신부터 수능, 심화 과정까지 수준에 맞춰 수업합니다.</span></li>
+      <li><b>01</b><span>과목별 전임 강사 11명이 학교 내신부터 수능, 심화 과정까지 수준에 맞춰 수업합니다.</span></li>
       <li><b>02</b><span>통합과학 ∫ntegration, 면접 re:search, 과학 심화반 교재를 직접 만들어 씁니다.</span></li>
       <li><b>03</b><span>면접반은 학생마다 피드백을 정리해 학생·학부모님께 직접 보내 드립니다.</span></li>
     </ul>
@@ -208,7 +208,7 @@ const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t
 const KICK={"mid-sci":"MIDDLE SCIENCE","mid-math":"MIDDLE MATH","m3grad":"PRE-HIGH","winter":"WINTER INTENSIVE","h1":"GRADE 10","h2":"GRADE 11","hsci":"HIGH SCIENCE","hmath":"HIGH MATH","special":"SPECIAL","shs1":"SCIENCE HS 22","shs":"SCIENCE HS"};
 const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
 (function(){const box=document.getElementById("lecList");
-  GROUPS.forEach(g=>{const cl=CLASSES.filter(c=>c[0]===g.id);
+  GROUPS.forEach(g=>{const cl=CLASSES.filter(c=>c.g===g.id);
     const a=document.createElement("a");a.className="lc";a.href="tuition.html#"+g.id;a.dataset.c="us";a.dataset.g=g.g;
     a.innerHTML=`<div class="th ${TH[g.id]}"><span class="sj">${KICK[g.id]}</span><span class="nm">${g.name.replace(" (","<br>(")}</span><span class="bd">${cl.length}개 반</span></div>
       <div class="meta"><span class="tag us">울산</span>${g.g.split(" ").map(x=>`<span class="tag">${GL[x]}</span>`).join("")}</div>

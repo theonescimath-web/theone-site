@@ -416,6 +416,14 @@ a.lc:hover .th{filter:brightness(1.06)}
 .cg-h a:hover{color:var(--brand)}
 .cg-note{margin:8px 2px 0;font-size:13px;color:var(--mute)}
 .tbl td small{color:var(--mute);font-size:12px}
+.cg-k{flex-basis:100%;font:700 11.5px var(--f-num);letter-spacing:.16em;color:var(--brand)}
+.tt2 td small{display:block;margin-top:2px}
+.tt2 td.nw{white-space:nowrap}
+.tt2 .cl-tag{display:block;font-size:11.5px;font-weight:700;color:var(--brand);margin-bottom:2px}
+.tt2 .cl-n{font-size:15px}
+.tt2 .cl-k{font-weight:700;color:var(--brand)}
+.cg-foot{margin:10px 0 0;padding:10px 14px;border-radius:10px;background:var(--soft);font-size:13.5px;color:var(--sub)}
+.cg-foot b{color:var(--brand)}
 .cal .d{width:66px;font-size:19px}
 .cal .r{padding:10px 16px}
 a.slot:hover{opacity:1;border-color:#fff}

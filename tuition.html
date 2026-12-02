@@ -34,7 +34,7 @@
 <section class="sec" id="timetable">
   <div class="wrap">
     <div class="sh">
-      <h2>겨울 학기 <em>반별 시간표</em></h2>
+      <h2>이번 달 <em>반별 시간표</em></h2>
       <div class="tabs" role="group" aria-label="캠퍼스"><button aria-pressed="true" data-t="us">울산</button><button aria-pressed="false" data-t="bs">부산 본원</button></div>
     </div>
     <div data-tt="us">
@@ -122,13 +122,14 @@ document.querySelectorAll("#timetable > .wrap > .sh .tabs button").forEach(b=>b.
 const gbox=document.getElementById("groups"),gt=document.getElementById("gtabs");
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 gt.innerHTML='<button aria-pressed="true" data-g="all">전체</button>'+GROUPS.map(g=>`<button aria-pressed="false" data-g="${g.id}">${g.name}</button>`).join("");
+const tcs=a=>a.map(n=>esc(n)+"T").join("<br>");
 GROUPS.forEach(g=>{
-  const rows=CLASSES.filter(c=>c[0]===g.id);
+  const rows=CLASSES.filter(c=>c.g===g.id);
   const sec=document.createElement("section");sec.className="cgroup";sec.id=g.id;sec.dataset.g=g.id;
-  sec.innerHTML=`<div class="cg-h"><h3>${g.name}</h3><span>${g.sub}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>과목</th><th>반</th><th>요일·시간</th><th>개강</th><th>기간</th><th>강사</th><th>강의실</th><th>비고</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]==="진행 중"?'<span class="tag bs">진행 중</span>':esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6].split("·").join("T·"))}T</td><td><small>${esc(r[9]||"")}</small></td><td><small>${r[8]?esc(r[8]):""}</small></td></tr>`).join("")}
-  </tbody></table></div><p class="cg-note">${g.note}</p>`;
+  sec.innerHTML=`<div class="cg-h"><small class="cg-k">${esc(g.kick||"")}</small><h3>${esc(g.name)}</h3><span>${esc(g.sub)}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>
+  <div class="tbl-wrap"><table class="tbl tt2"><thead><tr><th>수업</th><th>요일</th><th>시간</th><th>개강 ~ 종강</th><th>교재</th><th>강사</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><span class="cl-tag">${esc([r.f,r.st].concat(r.sp?["방학 특강"]:[]).join(" · "))}</span><b class="cl-n">${esc(r.n)}</b>${r.n2?`<small>${esc(r.n2)}</small>`:""}</td><td class="nw">${esc(r.d)}${r.d2?`<small>${esc(r.d2)}</small>`:""}</td><td class="nw">${r.cl?`<span class="cl-k">수업</span> ${esc(r.t)}<br><span class="cl-k">클리닉</span> ${esc(r.cl)}`:esc(r.t)}</td><td class="nw">${esc(r.s)} ~ ${esc(r.e)}${r.cnt?`<small>총 ${r.cnt}회</small>`:""}</td><td>${esc(r.bk)}</td><td class="nw">${tcs(r.tc)}</td></tr>`).join("")}
+  </tbody></table></div>${g.foot?`<p class="cg-foot">${g.foot}</p>`:""}`;
   gbox.appendChild(sec);
 });
 gt.querySelectorAll("button").forEach(b=>b.onclick=()=>{

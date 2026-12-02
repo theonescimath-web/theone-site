@@ -36,7 +36,7 @@
     <div class="sh"><h2>더원이 <em>가르치는 방식</em></h2></div>
     <p class="lead">중·고등 수학과 과학(물리·화학·생명과학·지구과학)을 과목별 전임 강사가 가르칩니다. 학교 내신부터 수능, 심화 과정까지 학생 수준에 맞춰 수업합니다.</p>
     <div class="grid3">
-      <div class="card"><span class="num">01 · 전임 강사</span><h3>과목마다 전담 선생님</h3><p>수학 6명, 물리·화학·과학·생명과학·지구과학 6명. 한 과목을 한 선생님이 끝까지 맡습니다.</p></div>
+      <div class="card"><span class="num">01 · 전임 강사</span><h3>과목마다 전담 선생님</h3><p>수학 6명, 물리·화학·과학·생명과학 5명. 한 과목을 한 선생님이 끝까지 맡습니다.</p></div>
       <div class="card"><span class="num">02 · 자체 교재</span><h3>직접 만든 교재로 수업</h3><p>통합과학 ∫ntegration 4권, 면접 re:search 6권, 과학 심화반 교재를 더원 선생님들이 직접 만들었습니다.</p></div>
       <div class="card"><span class="num">03 · 피드백</span><h3>숫자로 보는 약점</h3><p>면접반은 학생마다 피드백을 정리해 학생·학부모님께 보내고, 집중 특강은 요일마다 개인 성적표를 드립니다.</p></div>
     </div>
@@ -137,10 +137,10 @@ function openT(t){
   document.getElementById("tdSubj").textContent=t.s;
   const hasC=!!(t.c&&t.c.length),car=document.getElementById("tdCareer");
   car.innerHTML=hasC?t.c.map(x=>`<li>${esc(x)}</li>`).join(""):"";car.hidden=car.previousElementSibling.hidden=!hasC;
-  const cl=CLASSES.filter(c=>c[6].split("·").includes(t.n));
+  const cl=CLASSES.filter(c=>c.tc.includes(t.n));
   const seen=new Set();
   const wl=(t.w&&t.w[0]!=="—")?t.w.split(" / ").map(x=>`<li>${esc(x)}</li>`).join(""):"";
-  const clh=cl.length?cl.filter(c=>{const k=c[1]+c[2]+c[3];if(seen.has(k))return false;seen.add(k);return true}).map(c=>`<li><b>${esc(c[1])}</b> ${esc(c[2])} · ${esc(c[3])}</li>`).join(""):"";
+  const clh=cl.length?cl.filter(c=>{const k=c.n+c.d+c.t;if(seen.has(k))return false;seen.add(k);return true}).map(c=>`<li><b>${esc(c.n)}</b> · ${esc(c.d)} ${esc(c.t)}</li>`).join(""):"";
   document.getElementById("tdClasses").innerHTML=clh||wl||"<li>—</li>";
   dlg.showModal();
 }
