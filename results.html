@@ -169,8 +169,8 @@
 
 <section class="sec" id="reviews" hidden>
   <div class="wrap">
-    <div class="sh"><h2>수강 <em>후기</em></h2></div>
-    <div class="rv-list" data-rv-list hidden></div>
+    <div class="sh"><h2>합격 수기 · <em>수강 후기</em></h2></div>
+    <div class="split" data-rv-list hidden></div>
     <div id="rvForm"></div>
   </div>
 </section>
@@ -203,7 +203,7 @@ const mx=Math.max(...U26.map(r=>r[1]));
 document.getElementById("u26").innerHTML=U26.map(r=>`<div class="bar${r[1]===mx?" mx":""}"><span>${r[0]}</span><span class="tr"><i style="width:${(r[1]/mx*100).toFixed(1)}%"></i></span><b>${r[1]}명</b></div>`).join("");
 }
 document.getElementById("rvForm").innerHTML=reviewFormHTML();
-mountReviews(document.getElementById("reviews"));
+mountReviews(document.getElementById("reviews"),{split:true});
 </script>
 </body>
 </html>

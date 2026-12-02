@@ -17,7 +17,8 @@ var HEAD_CONSULT = ['접수 시각', '종류', '캠퍼스', '학생', '학교', 
 var TYPE_LABEL = { consult: '수강 상담', level: '레벨 테스트', seminar: '설명회 예약' };
 var STATUS = ['연락 전', '연락 완료', '등록'];
 var SHEET_REVIEW = '후기';
-var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID'];
+var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
+var REVIEW_KINDS = ['수강 후기', '합격 수기'];
 var REVIEW_STATUS = ['대기', '승인', '숨김'];
 var BLOG_FEEDS = [
   { c: 'us', blog: 'theonemathsciulsan', url: 'https://rss.blog.naver.com/theonemathsciulsan.xml' },
@@ -74,7 +75,8 @@ function apply_(b) {
     seminar: type === 'seminar' ? str_(b.seminar, 120) : '',
     people: type === 'seminar' ? Math.max(1, Math.min(9, parseInt(b.people, 10) || 1)) : ''
   };
-  if (!d.student || !d.grade || !d.tel || b.agree !== true) return { ok: false, error: 'missing' };
+  // 12-02 원장님: 학교·문의도 필수
+  if (!d.student || !d.grade || !d.tel || !d.school || !d.memo || b.agree !== true) return { ok: false, error: 'missing' };
   if (!/^[0-9+\-\s()]{8,20}$/.test(d.tel)) return { ok: false, error: 'tel' };
   if (type === 'seminar' && !d.seminar) return { ok: false, error: 'seminar' };
 
@@ -180,7 +182,8 @@ function blog_() {
 function review_(b) {
   if (str_(b.website, 200)) return { ok: true };            // 스팸 함정
   var stars = parseInt(b.stars, 10);
-  var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), subject: str_(b.subject, 40), text: str_(b.text, 1500) };
+  var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), subject: str_(b.subject, 40), text: str_(b.text, 1500),
+            kind: REVIEW_KINDS.indexOf(b.kind) >= 0 ? b.kind : REVIEW_KINDS[0] };
   if (!d.name || !d.grade || !d.text || !(stars >= 1 && stars <= 5) || b.agree !== true) return { ok: false, error: 'missing' };
   if (d.text.length < 10) return { ok: false, error: 'short' };
   var id = Utilities.getUuid().slice(0, 8);
@@ -188,11 +191,11 @@ function review_(b) {
   lock.waitLock(20000);
   try {
     sheet_(SHEET_REVIEW, HEAD_REVIEW).appendRow([new Date(), cell_(d.name), cell_(d.grade), cell_(d.subject), stars,
-                                                 cell_(d.text), REVIEW_STATUS[0], id]);
+                                                 cell_(d.text), REVIEW_STATUS[0], id, d.kind]);
   } finally { lock.releaseLock(); }
   try {
     MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
-      subject: '[홈페이지] 새 수강 후기 (승인 대기) — ' + d.grade + ' ' + d.subject,
+      subject: '[홈페이지] 새 ' + d.kind + ' (승인 대기) — ' + d.grade + ' ' + d.subject,
       body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject + '\n\n' + d.text +
             '\n\n관리 화면에서 「승인」해야 홈페이지에 보입니다: https://theonemathsci.com/admin.html' });
   } catch (err) { console.error('mail', err); }
@@ -211,7 +214,8 @@ function reviewsPublic_() {
   var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW)
     .filter(function (r) { return r['상태'] === '승인'; })
     .map(function (r) {
-      return { n: maskName_(r['이름']), g: String(r['학년']), sj: String(r['과목']), st: Number(r['별점']) || 5,
+      return { k: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기',
+               n: maskName_(r['이름']), g: String(r['학년']), sj: String(r['과목']), st: Number(r['별점']) || 5,
                x: String(r['후기']),
                d: r['접수 시각'] instanceof Date ? Utilities.formatDate(r['접수 시각'], 'Asia/Seoul', 'yyyy.MM') : '' };
     });
@@ -223,7 +227,7 @@ function reviewsPublic_() {
 function reviewsList_() {
   var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW).map(function (r) {
     return { id: r['ID'], at: fmt_(r['접수 시각']), name: r['이름'], grade: r['학년'], subject: r['과목'],
-             stars: r['별점'], text: r['후기'], status: r['상태'] };
+             stars: r['별점'], text: r['후기'], status: r['상태'], kind: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기' };
   });
   rows.reverse();
   return { ok: true, rows: rows, status: REVIEW_STATUS };
@@ -279,6 +283,9 @@ function sheet_(name, head) {
     if (first.getName() === 'Sheet1' || first.getName() === '시트1') {
       if (first.getLastRow() === 0) ss.deleteSheet(first);
     }
+  }
+  if (sh.getLastRow() > 0 && sh.getLastColumn() < head.length) {
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');   // 새 칸(예: 후기 「종류」) 머리만 더함
   }
   if (sh.getLastRow() === 0) {
     sh.appendRow(head);

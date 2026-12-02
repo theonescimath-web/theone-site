@@ -94,10 +94,11 @@
       <div class="bar">
         <button class="btn line" type="button" id="reloadR">새로고침</button>
         <select id="fR" aria-label="후기 상태 거르기"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>숨김</option></select>
+        <select id="fRK" aria-label="후기 종류 거르기"><option value="">종류 전체</option><option>합격 수기</option><option>수강 후기</option></select>
         <span class="cnt" id="cntR"></span>
       </div>
-      <p class="muted" style="margin:0 0 10px;font-size:13px">「승인」한 후기만 홈페이지(메인·합격·성과)에 이름을 가려(김○○) 보입니다. 바꾼 뒤 홈페이지에 보이기까지 최대 10분.</p>
-      <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>이름</th><th>학년</th><th>과목</th><th>별점</th><th>후기</th><th>상태</th></tr></thead><tbody id="rowsR"></tbody></table></div>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">「승인」한 후기·합격 수기만 홈페이지(메인·합격·성과)에 이름을 가려(김○○) 보입니다. 바꾼 뒤 홈페이지에 보이기까지 최대 10분.</p>
+      <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>종류</th><th>이름</th><th>학년</th><th>과목</th><th>별점</th><th>후기</th><th>상태</th></tr></thead><tbody id="rowsR"></tbody></table></div>
     </section>
   </div>
 </div>
@@ -190,15 +191,15 @@ async function loadReviews(){
   catch(err){if(err.message!=="auth")$("cntR").textContent="불러오지 못했습니다 — 새로고침을 눌러 주세요."}
 }
 function renderReviews(){
-  const f=$("fR").value,rows=RV.filter(r=>!f||r.status===f);
+  const f=$("fR").value,fk=$("fRK").value,kd=r=>r.kind==="합격 수기"?"합격 수기":"수강 후기",rows=RV.filter(r=>(!f||r.status===f)&&(!fk||kd(r)===fk));
   $("cntR").textContent=`${rows.length}건 / 전체 ${RV.length}건 · 대기 ${RV.filter(r=>r.status===RVS[0]).length}건`;
   $("rowsR").innerHTML=rows.map(r=>`<tr class="s${r.status==="승인"?2:r.status==="숨김"?1:0}" data-id="${esc(r.id)}">
-    <td class="nw" data-l="접수 시각">${esc(r.at)}</td><td class="nw" data-l="이름"><b>${esc(r.name)}</b></td><td data-l="학년">${esc(r.grade)}</td>
+    <td class="nw" data-l="접수 시각">${esc(r.at)}</td><td class="nw" data-l="종류">${esc(kd(r))}</td><td class="nw" data-l="이름"><b>${esc(r.name)}</b></td><td data-l="학년">${esc(r.grade)}</td>
     <td data-l="과목">${esc(r.subject)}</td><td class="nw" data-l="별점">${"★".repeat(Math.max(0,Math.min(5,parseInt(r.stars,10)||0)))}</td>
     <td class="q" data-l="후기">${esc(r.text)}</td>
-    <td data-l="상태"><select data-k="status">${RVS.map(s=>`<option${s===r.status?" selected":""}>${esc(s)}</option>`).join("")}</select></td></tr>`).join("")||`<tr><td colspan="7" class="muted">후기가 없습니다.</td></tr>`;
+    <td data-l="상태"><select data-k="status">${RVS.map(s=>`<option${s===r.status?" selected":""}>${esc(s)}</option>`).join("")}</select></td></tr>`).join("")||`<tr><td colspan="8" class="muted">후기가 없습니다.</td></tr>`;
 }
-$("fR").onchange=renderReviews;$("reloadR").onclick=loadReviews;
+$("fR").onchange=$("fRK").onchange=renderReviews;$("reloadR").onclick=loadReviews;
 $("rowsR").addEventListener("change",async e=>{
   const el=e.target.closest("[data-k]");if(!el)return;
   const tr=el.closest("tr"),id=tr.dataset.id,v=el.value,row=RV.find(r=>r.id===id);

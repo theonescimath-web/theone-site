@@ -45,6 +45,7 @@ const NAV = [
   { href: "schools.html", label: "학교별 내신", key: "schools" },
   { href: "results.html", label: "합격·성과", key: "results" },
   { href: "tuition.html", label: "시간표·교습비", key: "tuition" },
+  { href: "calendar.html", label: "입시 일정", key: "calendar" },
   { href: "news.html", label: "공지·입시정보", key: "board" }
 ];
 
@@ -77,6 +78,7 @@ function footerHTML() {
 <footer><div class="wrap">
   <img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38" style="height:34px;width:auto">
   <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a><a href="privacy.html"><u>개인정보처리방침</u></a><a href="consult.html#faq">고객센터</a></div>
+  <div class="fl fl2"><a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 대비</a></div>
   <div class="ci">
     ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
     <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
@@ -150,15 +152,23 @@ async function blogPosts() {
 
 /* ── 수강 후기: 승인된 것만(이름은 김○○) 보여 주고, 「후기 남기기」 폼은 승인 대기로 보냄 ──
    box 안에 그림. 후기가 하나도 없고 쓰기도 못 하면 section 째 숨김 */
-function mountReviews(sec, { max = 60, form = true } = {}) {
+function mountReviews(sec, { max = 60, form = true, split = false } = {}) {
   if (!sec || !apiReady()) return;
   const e = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const list = sec.querySelector("[data-rv-list]"), wbox = sec.querySelector("[data-rv-form]");
   const star = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
   apiGet("reviews").then(r => {
     const rv = (r && r.ok && r.reviews) || [];
-    if (rv.length) {
-      list.innerHTML = rv.slice(0, max).map(x => `<figure class="rv"><div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`).join("");
+    const kindOf = x => x.k === "합격 수기" ? "합격 수기" : "수강 후기";
+    const card = x => `<figure class="rv"><span class="rv-k">${kindOf(x)}</span><div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`;
+    if (split) {   /* 합격 수기 / 수강 후기 두 갈래 — 합격 수기 칸에는 블로그 합격 소식 링크도 */
+      const pass = rv.filter(x => kindOf(x) === "합격 수기"), rest = rv.filter(x => kindOf(x) === "수강 후기");
+      const links = typeof PASS_POSTS !== "undefined" && PASS_POSTS.length ? `<ul class="rv-links">${PASS_POSTS.map(p => `<li><a href="https://blog.naver.com/theonemathsciulsan/${p[0]}" target="_blank" rel="noopener">${e(p[1])} ↗</a>${p[2] ? ` <small>${e(p[2])}</small>` : ""}</li>`).join("")}</ul>` : "";
+      list.innerHTML = `<h3 class="rv-h">합격 수기</h3>${pass.length ? `<div class="rv-grid">${pass.slice(0, max).map(card).join("")}</div>` : ""}${links ? `<p class="rv-sub">블로그 합격 소식</p>${links}` : ""}` +
+        (rest.length ? `<h3 class="rv-h">수강 후기</h3><div class="rv-grid">${rest.slice(0, max).map(card).join("")}</div>` : "");
+      list.hidden = false; sec.hidden = false;
+    } else if (rv.length) {
+      list.innerHTML = rv.slice(0, max).map(card).join("");
       list.hidden = false; sec.hidden = false;
     } else if (form && wbox) { sec.hidden = false; }
   }).catch(() => { if (form && wbox) sec.hidden = false; });
@@ -170,7 +180,7 @@ function mountReviews(sec, { max = 60, form = true } = {}) {
   f.addEventListener("submit", async ev => {
     ev.preventDefault();
     const fd = new FormData(f), d = { action: "review" };
-    ["name", "grade", "subject", "stars", "text", "website"].forEach(k => d[k] = (fd.get(k) || "").toString().trim());
+    ["kind", "name", "grade", "subject", "stars", "text", "website"].forEach(k => d[k] = (fd.get(k) || "").toString().trim());
     d.agree = f.agree.checked;
     if (!d.name || !d.grade || !d.stars || !d.text || !d.agree) { say("이름·학년·별점·후기와 동의를 채워 주세요.", 1); return; }
     if (d.text.length < 10) { say("후기를 열 글자 이상 적어 주세요.", 1); return; }
@@ -182,8 +192,9 @@ function mountReviews(sec, { max = 60, form = true } = {}) {
 }
 function reviewFormHTML() {
   return `<div class="rv-w" data-rv-form hidden>
-  <button type="button" class="btn line" data-rv-open aria-expanded="false">후기 남기기</button>
+  <button type="button" class="btn line" data-rv-open aria-expanded="false">후기·합격 수기 남기기</button>
   <form class="form rv-f" hidden novalidate>
+    <div class="fld"><span>종류<i>*</i></span><div class="chips"><label><input type="radio" name="kind" value="수강 후기" checked>수강 후기</label><label><input type="radio" name="kind" value="합격 수기">합격 수기</label></div></div>
     <div class="row2">
       <label class="fld"><span>이름<i>*</i></span><input name="name" maxlength="20" required placeholder="홍길동 (홈페이지에는 홍○○로)"></label>
       <label class="fld"><span>학년<i>*</i></span><select name="grade" required><option value="">선택</option><option>초등</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option><option>졸업생</option><option>학부모</option></select></label>
