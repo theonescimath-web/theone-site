@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="css/theme.css">
   <link rel="canonical" href="https://theonemathsci.com/about.html">
   <meta property="og:url" content="https://theonemathsci.com/about.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="학원 소개 | 더원 수학·과학학원">
+  <meta property="og:description" content="더원 수학·과학학원 원장·강사진, 교육 방식, 자체 교재 브랜드 과학자의 서랍 소개.">
   <meta property="og:image" content="https://theonemathsci.com/img/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -128,12 +131,12 @@
 <script>
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const box=document.getElementById("tch");
-box.innerHTML=TEACHERS.map((t,i)=>`<button type="button" class="t" data-i="${i}" aria-haspopup="dialog"><span class="av">${t.s[0]}</span><b>${t.n} 선생님</b>${t.r?`<span class="rl">${t.r}</span>`:""}<span>${t.s}</span>${t.b?`<p>${t.b}</p>`:""}<em class="more">이력 보기 ›</em></button>`).join("");
+box.innerHTML=TEACHERS.map((t,i)=>`<button type="button" class="t" data-i="${i}" aria-haspopup="dialog"><span class="av">${esc(t.n[0])}</span><b>${t.n} 선생님</b>${t.r?`<span class="rl">${t.r}</span>`:""}<span>${t.s}</span>${t.b?`<p>${t.b}</p>`:""}<em class="more">이력 보기 ›</em></button>`).join("");
 const dlg=document.getElementById("tDlg");
 function openT(t){
   const ph=document.getElementById("tdPh");
-  ph.innerHTML=`<span class="av big">${t.s[0]}</span>`;
-  const img=new Image();img.alt=t.n+" 선생님";img.onload=()=>{ph.innerHTML="";ph.appendChild(img)};img.src="img/teachers/"+t.id+".jpg";
+  ph.innerHTML=`<span class="av big">${esc(t.n[0])}</span>`;
+  if(t.ph){const img=new Image();img.alt=t.n+" 선생님";img.onload=()=>{ph.innerHTML="";ph.appendChild(img)};img.src="img/teachers/"+t.id+".jpg"}
   document.getElementById("tdRole").textContent=t.r||"";
   document.getElementById("tdName").textContent=t.n+" 선생님";
   document.getElementById("tdSubj").textContent=t.s;
@@ -146,8 +149,8 @@ function openT(t){
   document.getElementById("tdClasses").innerHTML=clh||wl||"<li>—</li>";
   dlg.showModal();
 }
-document.querySelectorAll("[data-photo]").forEach(el=>{const i=new Image();i.alt=el.dataset.n+" 원장";i.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:14px";i.onload=()=>{el.textContent="";el.style.padding="0";el.style.borderStyle="solid";el.appendChild(i)};i.src="img/teachers/"+el.dataset.photo+".jpg"});
-box.querySelectorAll(".t").forEach(b=>{const t=TEACHERS[+b.dataset.i],i=new Image();i.alt="";i.onload=()=>{const av=b.querySelector(".av");av.textContent="";av.appendChild(i)};i.src="img/teachers/"+t.id+".jpg"});
+document.querySelectorAll("[data-photo]").forEach(el=>{if(!TEACHERS.some(t=>t.id===el.dataset.photo&&t.ph))return;const i=new Image();i.alt=el.dataset.n+" 원장";i.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:14px";i.onload=()=>{el.textContent="";el.style.padding="0";el.style.borderStyle="solid";el.appendChild(i)};i.src="img/teachers/"+el.dataset.photo+".jpg"});
+box.querySelectorAll(".t").forEach(b=>{const t=TEACHERS[+b.dataset.i];if(!t.ph)return;const i=new Image();i.alt="";i.onload=()=>{const av=b.querySelector(".av");av.textContent="";av.appendChild(i)};i.src="img/teachers/"+t.id+".jpg"});
 box.addEventListener("click",e=>{const b=e.target.closest(".t");if(b)openT(TEACHERS[+b.dataset.i])});
 document.getElementById("tdClose").onclick=()=>dlg.close();
 dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
