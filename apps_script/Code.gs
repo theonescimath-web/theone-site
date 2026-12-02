@@ -1,7 +1,8 @@
 /**
  * 더원 수학·과학학원 홈페이지 — 접수 서버 (Google Apps Script 웹 앱)
  *
- * 홈페이지(theonemathsci.com)의 상담 신청서·관리 화면(admin.html)이 이 웹 앱 주소로 POST 합니다.
+ * 홈페이지(theonemathsci.com)의 상담 신청서·후기 쓰기·관리 화면(admin.html)이 이 웹 앱 주소로 POST 하고,
+ * 소식란(블로그 새 글)·후기 목록은 GET(?action=blog / ?action=reviews)으로 읽습니다.
  * 비밀번호·시트 ID·알림 메일은 코드에 적지 않고 「스크립트 속성」에서 읽습니다.
  *   ADMIN_PW     관리 화면 비밀번호 (원장님이 직접 넣음, 필수)
  *   SHEET_ID     접수 시트 ID (비워 두면 처음 접수 때 「더원 홈페이지 접수」 시트를 새로 만들고 여기에 적어 둠)
@@ -15,6 +16,13 @@ var HEAD_CONSULT = ['접수 시각', '종류', '캠퍼스', '학생', '학교', 
                     '설명회', '참석 인원', '상태', '메모', 'ID'];
 var TYPE_LABEL = { consult: '수강 상담', level: '레벨 테스트', seminar: '설명회 예약' };
 var STATUS = ['연락 전', '연락 완료', '등록'];
+var SHEET_REVIEW = '후기';
+var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID'];
+var REVIEW_STATUS = ['대기', '승인', '숨김'];
+var BLOG_FEEDS = [
+  { c: 'us', blog: 'theonemathsciulsan', url: 'https://rss.blog.naver.com/theonemathsciulsan.xml' },
+  { c: 'bs', blog: 'theonemathsci', url: 'https://rss.blog.naver.com/theonemathsci.xml' }
+];
 
 /* ── 들어오는 길 ─────────────────────────────── */
 function doPost(e) {
@@ -22,11 +30,14 @@ function doPost(e) {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var action = String(body.action || 'apply');
     if (action === 'apply') return out_(apply_(body));
+    if (action === 'review') return out_(review_(body));
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
     if (action === 'list') return out_(list_());
     if (action === 'update') return out_(update_(body));
+    if (action === 'reviews_list') return out_(reviewsList_());
+    if (action === 'review_update') return out_(reviewUpdate_(body));
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) {
     console.error(err);
@@ -35,7 +46,15 @@ function doPost(e) {
 }
 
 function doGet(e) {
-  return out_({ ok: true, service: 'theone-site' });
+  try {
+    var action = String((e && e.parameter && e.parameter.action) || '');
+    if (action === 'blog') return out_(blog_());
+    if (action === 'reviews') return out_(reviewsPublic_());
+    return out_({ ok: true, service: 'theone-site' });
+  } catch (err) {
+    console.error(err);
+    return out_({ ok: false, error: 'server' });
+  }
 }
 
 /* ── 상담 신청 ───────────────────────────────── */
@@ -120,6 +139,110 @@ function update_(b) {
   return { ok: true };
 }
 
+/* ── 블로그 새 글 (네이버 RSS 두 개, 6시간 캐시) ── */
+function blog_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('blog');
+  if (hit) return JSON.parse(hit);
+  var posts = [];
+  BLOG_FEEDS.forEach(function (f) {
+    try {
+      var res = UrlFetchApp.fetch(f.url, { muteHttpExceptions: true, followRedirects: true });
+      if (res.getResponseCode() !== 200) return;
+      var ch = XmlService.parse(res.getContentText('UTF-8')).getRootElement().getChild('channel');
+      ch.getChildren('item').slice(0, 15).forEach(function (it) {
+        var link = (it.getChildText('link') || '').trim();
+        var m = link.match(/\/(\d{9,})(?:[?#]|$)/);
+        if (!m) return;
+        var html = it.getChildText('description') || '';
+        var img = (html.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || '';
+        var text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+                       .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+        var d = new Date(it.getChildText('pubDate'));
+        posts.push({
+          c: f.c, id: m[1],
+          t: (it.getChildText('title') || '').trim().slice(0, 120),
+          d: isNaN(d.getTime()) ? '' : Utilities.formatDate(d, 'Asia/Seoul', 'yyyy.MM.dd'),
+          u: 'https://blog.naver.com/' + f.blog + '/' + m[1],
+          s: text.length > 140 ? text.slice(0, 140) + '…' : text,
+          img: /^https:\/\//.test(img) ? img : ''
+        });
+      });
+    } catch (err) { console.error('rss ' + f.c, err); }
+  });
+  posts.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
+  var result = { ok: true, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), posts: posts };
+  if (posts.length) { try { cache.put('blog', JSON.stringify(result), 21600); } catch (err) { console.error(err); } }
+  return result;
+}
+
+/* ── 수강 후기 ───────────────────────────────── */
+function review_(b) {
+  if (str_(b.website, 200)) return { ok: true };            // 스팸 함정
+  var stars = parseInt(b.stars, 10);
+  var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), subject: str_(b.subject, 40), text: str_(b.text, 1500) };
+  if (!d.name || !d.grade || !d.text || !(stars >= 1 && stars <= 5) || b.agree !== true) return { ok: false, error: 'missing' };
+  if (d.text.length < 10) return { ok: false, error: 'short' };
+  var id = Utilities.getUuid().slice(0, 8);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    sheet_(SHEET_REVIEW, HEAD_REVIEW).appendRow([new Date(), cell_(d.name), cell_(d.grade), cell_(d.subject), stars,
+                                                 cell_(d.text), REVIEW_STATUS[0], id]);
+  } finally { lock.releaseLock(); }
+  try {
+    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
+      subject: '[홈페이지] 새 수강 후기 (승인 대기) — ' + d.grade + ' ' + d.subject,
+      body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject + '\n\n' + d.text +
+            '\n\n관리 화면에서 「승인」해야 홈페이지에 보입니다: https://theonemathsci.com/admin.html' });
+  } catch (err) { console.error('mail', err); }
+  return { ok: true };
+}
+// 김철수 → 김○○ (첫 글자만 남김)
+function maskName_(n) {
+  n = String(n || '').trim();
+  if (!n) return '';
+  return n.charAt(0) + new Array(Math.max(2, n.length)).join('○');
+}
+function reviewsPublic_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('reviews');
+  if (hit) return JSON.parse(hit);
+  var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW)
+    .filter(function (r) { return r['상태'] === '승인'; })
+    .map(function (r) {
+      return { n: maskName_(r['이름']), g: String(r['학년']), sj: String(r['과목']), st: Number(r['별점']) || 5,
+               x: String(r['후기']),
+               d: r['접수 시각'] instanceof Date ? Utilities.formatDate(r['접수 시각'], 'Asia/Seoul', 'yyyy.MM') : '' };
+    });
+  rows.reverse();   // 새 것 먼저
+  var result = { ok: true, reviews: rows.slice(0, 60) };
+  try { cache.put('reviews', JSON.stringify(result), 600); } catch (err) { console.error(err); }
+  return result;
+}
+function reviewsList_() {
+  var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW).map(function (r) {
+    return { id: r['ID'], at: fmt_(r['접수 시각']), name: r['이름'], grade: r['학년'], subject: r['과목'],
+             stars: r['별점'], text: r['후기'], status: r['상태'] };
+  });
+  rows.reverse();
+  return { ok: true, rows: rows, status: REVIEW_STATUS };
+}
+function reviewUpdate_(b) {
+  var id = str_(b.id, 20);
+  if (!id || REVIEW_STATUS.indexOf(b.status) < 0) return { ok: false, error: 'bad' };
+  var sh = sheet_(SHEET_REVIEW, HEAD_REVIEW), col = colIndex_(HEAD_REVIEW);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var r = findRow_(sh, col['ID'], id);
+    if (!r) return { ok: false, error: 'not found' };
+    sh.getRange(r, col['상태'] + 1).setValue(b.status);
+  } finally { lock.releaseLock(); }
+  CacheService.getScriptCache().remove('reviews');   // 공개 목록 바로 새로
+  return { ok: true };
+}
+
 /* ── 도우미 ──────────────────────────────────── */
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -182,6 +305,9 @@ function findRow_(sh, colIdx, id) {
 /* 설치 직후 한 번 실행(편집기에서 ▶ 실행): 권한 승인 + 시트·머리줄 만들기 */
 function setup() {
   sheet_(SHEET_CONSULT, HEAD_CONSULT);
+  sheet_(SHEET_REVIEW, HEAD_REVIEW);
+  CacheService.getScriptCache().remove('blog');
+  console.log('블로그 새 글: ' + blog_().posts.length + '개');
   console.log('시트: ' + book_().getUrl());
   console.log('알림 메일: ' + (prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL));
   console.log('비밀번호 속성: ' + (prop_('ADMIN_PW') ? '있음' : '없음 — 스크립트 속성에 ADMIN_PW 를 넣어 주세요'));

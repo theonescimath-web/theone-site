@@ -371,6 +371,18 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
 .form .submit{height:52px;font-size:16px;justify-content:center}
 .form .submit:disabled{opacity:.6;cursor:wait}
 .hp{position:absolute!important;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.rv{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:8px;align-content:start}
+.rv .st{color:#f0a500;letter-spacing:2px;font-size:15px}
+.rv blockquote{margin:0;font-size:14.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.rv figcaption{font-size:13px;color:var(--sub)}
+.rv figcaption small{display:block;color:var(--mute);margin-top:2px}
+.rv-w{margin-top:18px;display:grid;gap:14px;justify-items:start}
+.rv-w .rv-f{width:100%}
+.chips.stars label{color:#f0a500;letter-spacing:1px}
+.post .rss-img{display:none}
+.art-rss{display:grid;gap:14px}
+.art-rss img{max-width:100%;height:auto;border-radius:12px}
 .sent{border:1px solid var(--brand);background:#f1f6fd;border-radius:12px;padding:18px 20px;color:var(--brand);font-weight:700}
 .side-info{display:grid;gap:14px;align-content:start}
 .consult-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start}

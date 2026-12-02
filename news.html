@@ -75,9 +75,9 @@
 <script>
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-const cats=["전체",...new Set(NEWS.map(n=>n.cat))];
+let cats=["전체",...new Set(NEWS.map(n=>n.cat))],curCat="전체";
 
-function showList(cat){
+function showList(cat){curCat=cat;
   const rows=NEWS.filter(n=>cat==="전체"||n.cat===cat);
   document.getElementById("cnt").textContent=rows.length+"개";
   document.getElementById("list").innerHTML=rows.map(n=>`<a class="post" href="#p${n.id}"><span class="tag us">${esc(n.cat)}</span><span class="t">${esc(n.title)}${isNew(n.date)?'<span class="new" title="7일 이내 새 글">N</span>':""}</span><time datetime="${n.date.replace(/\./g,"-")}">${n.date.slice(5)}</time></a>`).join("");
@@ -88,7 +88,8 @@ function showPost(n){
   document.title=n.title+" | 더원 수학·과학학원";
   document.getElementById("aCat").textContent=n.cat;document.getElementById("aTitle").textContent=n.title;
   document.getElementById("aDate").textContent=n.date;
-  document.getElementById("aBody").innerHTML=n.blocks.map(b=>{
+  if(n.rss){document.getElementById("aBody").innerHTML=`<div class="art-rss">${n.img?`<figure><img src="${esc(n.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></figure>`:""}<p>${esc(n.sum)}</p><p><a class="btn pri" href="${esc(n.url)}" target="_blank" rel="noopener">블로그에서 전체 보기 ↗</a></p></div>`}
+  else document.getElementById("aBody").innerHTML=n.blocks.map(b=>{
     if(b.t==="img")return `<figure><img src="${b.src}" width="${b.w}" height="${b.h}" loading="lazy" alt=""></figure>`;
     if(b.t==="link")return `<a class="btn line lk" href="${esc(b.href)}" target="_blank" rel="noopener">${esc(b.x)} ↗</a>`;
     return `<p${b.x.length<40?' class="short"':""}>${esc(b.x)}</p>`;
@@ -100,9 +101,15 @@ function showPost(n){
   if(nx){na.href="#p"+nx.id;na.innerHTML="다음 글 ›<b>"+esc(nx.title)+"</b>"}
 }
 const tabs=document.getElementById("catTabs");
-tabs.innerHTML=cats.map((c,i)=>`<button aria-pressed="${i===0}" data-c="${c}">${c}</button>`).join("");
-tabs.querySelectorAll("button").forEach(b=>b.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));showList(b.dataset.c)});
-showList("전체");
+function drawTabs(){tabs.innerHTML=cats.map(c=>`<button aria-pressed="${c===curCat}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+  tabs.querySelectorAll("button").forEach(b=>b.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));showList(b.dataset.c)})}
+drawTabs();showList("전체");
+/* 블로그 새 글(RSS, 울산·부산) — 손 글에 없는 글만 더해 날짜순. 받지 못하면 손 글만 */
+blogPosts().then(rs=>{const have=new Set(NEWS.map(n=>n.id));let add=0;
+  rs.forEach(r=>{if(have.has(r.id)||!r.d)return;add++;
+    NEWS.push({id:r.id,date:r.d,title:r.t,cat:r.c==="us"?"블로그 새 글":"부산 본원 소식",rss:true,sum:r.s,img:r.img,url:r.u,blocks:[]})});
+  if(!add)return;NEWS.sort((a,b)=>b.date.localeCompare(a.date));
+  cats=["전체",...new Set(NEWS.map(n=>n.cat))];drawTabs();showList(curCat);route()});
 function route(){
   const m=location.hash.match(/^#p(\d+)$/),post=m&&NEWS.find(n=>n.id===m[1]);
   if(post){showPost(post);scrollTo(0,0);return}

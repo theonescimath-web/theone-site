@@ -123,6 +123,13 @@
   </div>
 </section>
 
+<section class="sec" id="reviews" hidden>
+  <div class="wrap">
+    <div class="sh"><h2>수강 <em>후기</em></h2><a class="more" href="results.html#reviews">후기 더 보기 · 남기기 ›</a></div>
+    <div class="rv-list" data-rv-list hidden></div>
+  </div>
+</section>
+
 <section class="sec">
   <div class="wrap who">
     <div>
@@ -260,10 +267,11 @@ document.querySelectorAll("#lec .tabs button").forEach(b=>b.onclick=()=>{documen
 
 /* 게시판 — 목록은 js/data.js의 POSTS. 개설 뒤 네이버 블로그 RSS로 자동 갱신 (HANDOFF.md) */
 const blog={bs:"theonemathsci",us:"theonemathsciulsan"},lab={bs:"부산",us:"울산"};
-function render(f){const el=document.getElementById("newsList");el.textContent="";
-  POSTS.filter(p=>f==="all"||p[0]===f).slice(0,7).forEach(p=>{
+let ALLP=POSTS.slice(),RSSID=new Set(),curF="all";
+function render(f){curF=f;const el=document.getElementById("newsList");el.textContent="";
+  ALLP.filter(p=>f==="all"||p[0]===f).slice(0,7).forEach(p=>{
     const a=document.createElement("a");a.className="post";
-    if(p[0]==="us"&&typeof NEWS!=="undefined"&&NEWS.some(n=>n.id===p[1]))a.href="news.html#p"+p[1];
+    if((p[0]==="us"&&typeof NEWS!=="undefined"&&NEWS.some(n=>n.id===p[1]))||RSSID.has(p[1]))a.href="news.html#p"+p[1];
     else{a.href="https://blog.naver.com/"+blog[p[0]]+"/"+p[1];a.target="_blank";a.rel="noopener";p=[...p];p[2]+=" ↗"}
     const c=document.createElement("span");c.className="tag "+p[0];c.textContent=lab[p[0]];
     const t=document.createElement("span");t.className="t";t.textContent=p[2];
@@ -273,6 +281,11 @@ function render(f){const el=document.getElementById("newsList");el.textContent="
 document.querySelectorAll("#board .tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#board .tabs button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));render(b.dataset.f)});
 render("all");
+/* 블로그 새 글(RSS) 합치기 — 손 글(POSTS)에 없는 글만 더해 날짜순 */
+blogPosts().then(rs=>{if(!rs.length)return;const have=new Set(ALLP.map(p=>p[1]));
+  rs.forEach(r=>{if(!have.has(r.id)&&r.d){ALLP.push([r.c,r.id,r.t,r.d]);RSSID.add(r.id)}});
+  ALLP.sort((a,b)=>b[3].localeCompare(a[3]));render(curF)});
+mountReviews(document.getElementById("reviews"),{max:3,form:false});
 </script>
 </body>
 </html>

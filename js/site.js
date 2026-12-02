@@ -140,3 +140,63 @@ function isNew(dateStr, days = 7) {
   const d = new Date(dateStr.replace(/\./g, "-") + "T00:00:00+09:00");
   return (Date.now() - d.getTime()) / 86400000 <= days;
 }
+
+/* ── 블로그 새 글: 접수 서버가 네이버 RSS(울산·부산)를 읽어 돌려줌. 실패하면 빈 목록 → 손 글(posts.js)만 ── */
+async function blogPosts() {
+  if (!apiReady()) return [];
+  try { const r = await apiGet("blog"); return (r && r.ok && Array.isArray(r.posts)) ? r.posts : []; }
+  catch (e) { return []; }
+}
+
+/* ── 수강 후기: 승인된 것만(이름은 김○○) 보여 주고, 「후기 남기기」 폼은 승인 대기로 보냄 ──
+   box 안에 그림. 후기가 하나도 없고 쓰기도 못 하면 section 째 숨김 */
+function mountReviews(sec, { max = 60, form = true } = {}) {
+  if (!sec || !apiReady()) return;
+  const e = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const list = sec.querySelector("[data-rv-list]"), wbox = sec.querySelector("[data-rv-form]");
+  const star = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  apiGet("reviews").then(r => {
+    const rv = (r && r.ok && r.reviews) || [];
+    if (rv.length) {
+      list.innerHTML = rv.slice(0, max).map(x => `<figure class="rv"><div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`).join("");
+      list.hidden = false; sec.hidden = false;
+    } else if (form && wbox) { sec.hidden = false; }
+  }).catch(() => { if (form && wbox) sec.hidden = false; });
+  if (!form || !wbox) return;
+  wbox.hidden = false;
+  const f = wbox.querySelector("form"), btn = f.querySelector("[type=submit]"), msg = f.querySelector(".sent"), open = wbox.querySelector("[data-rv-open]");
+  open.onclick = () => { f.hidden = !f.hidden; open.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) f.name.focus(); };
+  const say = (m, bad) => { msg.hidden = false; msg.style.cssText = bad ? "border-color:var(--red);background:#fdecec;color:var(--red)" : ""; msg.textContent = m; };
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const fd = new FormData(f), d = { action: "review" };
+    ["name", "grade", "subject", "stars", "text", "website"].forEach(k => d[k] = (fd.get(k) || "").toString().trim());
+    d.agree = f.agree.checked;
+    if (!d.name || !d.grade || !d.stars || !d.text || !d.agree) { say("이름·학년·별점·후기와 동의를 채워 주세요.", 1); return; }
+    if (d.text.length < 10) { say("후기를 열 글자 이상 적어 주세요.", 1); return; }
+    btn.disabled = true;
+    try { const r = await apiPost(d); if (r && r.ok) { f.reset(); say("고맙습니다. 원장님 확인 뒤 홈페이지에 올라갑니다."); } else say("보내지 못했습니다. 잠시 뒤 다시 해 주세요.", 1); }
+    catch (err) { say("보내지 못했습니다. 잠시 뒤 다시 해 주세요.", 1); }
+    finally { btn.disabled = false; }
+  });
+}
+function reviewFormHTML() {
+  return `<div class="rv-w" data-rv-form hidden>
+  <button type="button" class="btn line" data-rv-open aria-expanded="false">후기 남기기</button>
+  <form class="form rv-f" hidden novalidate>
+    <div class="row2">
+      <label class="fld"><span>이름<i>*</i></span><input name="name" maxlength="20" required placeholder="홍길동 (홈페이지에는 홍○○로)"></label>
+      <label class="fld"><span>학년<i>*</i></span><select name="grade" required><option value="">선택</option><option>초등</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option><option>졸업생</option><option>학부모</option></select></label>
+    </div>
+    <div class="row2">
+      <label class="fld"><span>과목·반</span><input name="subject" maxlength="40" placeholder="예: 통합과학, 과고 면접반"></label>
+      <div class="fld"><span>별점<i>*</i></span><div class="chips stars">${[5, 4, 3, 2, 1].map(n => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? " checked" : ""}>${"★".repeat(n)}</label>`).join("")}</div></div>
+    </div>
+    <label class="fld"><span>후기<i>*</i></span><textarea name="text" maxlength="1500" required placeholder="수업에서 좋았던 점, 달라진 점을 적어 주세요."></textarea></label>
+    <div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label class="agree"><input type="checkbox" name="agree" required><span>이 후기를 학원 홈페이지에 싣는 데 동의합니다. 이름은 첫 글자만 남기고 가려(김○○) 싣고, 원장 확인 뒤 올라갑니다. 받은 이름·학년은 <a href="privacy.html" target="_blank">개인정보처리방침</a>대로 다룹니다. (필수)</span></label>
+    <button class="btn pri submit" type="submit">후기 보내기</button>
+    <div class="sent" hidden role="status"></div>
+  </form>
+</div>`;
+}

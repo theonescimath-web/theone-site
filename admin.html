@@ -70,6 +70,8 @@
   <div id="app" hidden>
     <div class="atabs" role="group" aria-label="보기" id="atabs">
       <button type="button" aria-pressed="true" data-v="consult">상담 신청</button>
+      <button type="button" aria-pressed="false" data-v="seminar">설명회 명단</button>
+      <button type="button" aria-pressed="false" data-v="review">수강 후기</button>
     </div>
 
     <section data-view="consult">
@@ -80,6 +82,22 @@
         <span class="cnt" id="cnt"></span>
       </div>
       <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>종류</th><th>학생</th><th>학교</th><th>학년</th><th>연락처</th><th>희망 시간</th><th>문의</th><th>상태</th><th>메모</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+
+    <section data-view="seminar" hidden>
+      <div class="bar"><button class="btn line" type="button" id="reloadS">새로고침</button><span class="cnt muted">설명회 예약(상담 신청 표의 「설명회 예약」)을 설명회별로 모음</span></div>
+      <div id="semSum" class="sum"></div>
+      <div id="semLists"></div>
+    </section>
+
+    <section data-view="review" hidden>
+      <div class="bar">
+        <button class="btn line" type="button" id="reloadR">새로고침</button>
+        <select id="fR" aria-label="후기 상태 거르기"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>숨김</option></select>
+        <span class="cnt" id="cntR"></span>
+      </div>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">「승인」한 후기만 홈페이지(메인·합격·성과)에 이름을 가려(김○○) 보입니다. 바꾼 뒤 홈페이지에 보이기까지 최대 10분.</p>
+      <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>이름</th><th>학년</th><th>과목</th><th>별점</th><th>후기</th><th>상태</th></tr></thead><tbody id="rowsR"></tbody></table></div>
     </section>
   </div>
 </div>
@@ -114,7 +132,7 @@ $("atabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
   $("atabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
   document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==b.dataset.v);
   const v=VIEWS[b.dataset.v];if(v&&v.onShow)v.onShow()});
-const VIEWS={consult:{load:loadConsult}};
+const VIEWS={consult:{load:loadConsult},seminar:{onShow:renderSeminar},review:{load:loadReviews}};
 function loadAll(){Object.values(VIEWS).forEach(v=>v.load&&v.load())}
 
 /* ── 상담 신청 ── */
@@ -122,7 +140,7 @@ async function loadConsult(){
   $("cnt").textContent="불러오는 중…";
   try{const r=await call({action:"list"});DATA=r.rows||[];if(r.status)STATUS=r.status;
     $("fStatus").innerHTML='<option value="">상태 전체</option>'+STATUS.map(s=>`<option>${esc(s)}</option>`).join("");
-    renderConsult()}
+    renderConsult();renderSeminar()}
   catch(err){if(err.message!=="auth")$("cnt").textContent="불러오지 못했습니다 — 새로고침을 눌러 주세요."}
 }
 function renderConsult(){
@@ -147,8 +165,46 @@ $("rows").addEventListener("change",async e=>{
   const el=e.target.closest("[data-k]");if(!el)return;
   const tr=el.closest("tr"),id=tr.dataset.id,k=el.dataset.k,v=el.value,row=DATA.find(r=>r.id===id);
   el.disabled=true;
-  try{await call({action:"update",id,[k]:v});if(row)row[k]=v;if(k==="status")tr.className="s"+Math.max(0,STATUS.indexOf(v));toast("저장했습니다")}
+  try{await call({action:"update",id,[k]:v});if(row)row[k]=v;if(k==="status"){tr.className="s"+Math.max(0,STATUS.indexOf(v));renderSeminar()}toast("저장했습니다")}
   catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");if(row)el.value=row[k]}}
+  finally{el.disabled=false}
+});
+
+/* ── 설명회 명단 (설명회별 인원 합계) ── */
+function renderSeminar(){
+  const rows=DATA.filter(r=>r.type==="설명회 예약"),g=new Map();
+  rows.forEach(r=>{const k=r.seminar||"(설명회 미기재)";if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  const keys=[...g.keys()].sort();
+  const ppl=a=>a.reduce((s,r)=>s+(parseInt(r.people,10)||1),0);
+  $("semSum").innerHTML=keys.map(k=>`<div><small class="muted">${esc(k)}</small><b>${ppl(g.get(k))}명</b><small class="muted">신청 ${g.get(k).length}건</small></div>`).join("")||`<p class="muted">설명회 예약이 없습니다.</p>`;
+  $("semLists").innerHTML=keys.map(k=>`<h3 style="font-size:16px;margin:18px 0 8px">${esc(k)} <small class="muted">· ${ppl(g.get(k))}명</small></h3>
+    <div class="tw"><table class="at"><thead><tr><th>학생</th><th>학교</th><th>학년</th><th>연락처</th><th>인원</th><th>상태</th><th>접수 시각</th></tr></thead><tbody>${g.get(k).map(r=>`<tr class="s${Math.max(0,STATUS.indexOf(r.status))}"><td data-l="학생"><b>${esc(r.student)}</b></td><td data-l="학교">${esc(r.school)}</td><td data-l="학년">${esc(r.grade)}</td><td class="nw" data-l="연락처"><a href="tel:${esc(String(r.tel).replace(/[^0-9+]/g,""))}">${esc(r.tel)}</a></td><td data-l="인원">${esc(r.people||1)}명</td><td data-l="상태">${esc(r.status)}</td><td class="nw" data-l="접수 시각">${esc(r.at)}</td></tr>`).join("")}</tbody></table></div>`).join("");
+}
+$("reloadS").onclick=loadConsult;
+
+/* ── 수강 후기 (대기 → 승인/숨김) ── */
+let RV=[],RVS=["대기","승인","숨김"];
+async function loadReviews(){
+  $("cntR").textContent="불러오는 중…";
+  try{const r=await call({action:"reviews_list"});RV=r.rows||[];if(r.status)RVS=r.status;renderReviews()}
+  catch(err){if(err.message!=="auth")$("cntR").textContent="불러오지 못했습니다 — 새로고침을 눌러 주세요."}
+}
+function renderReviews(){
+  const f=$("fR").value,rows=RV.filter(r=>!f||r.status===f);
+  $("cntR").textContent=`${rows.length}건 / 전체 ${RV.length}건 · 대기 ${RV.filter(r=>r.status===RVS[0]).length}건`;
+  $("rowsR").innerHTML=rows.map(r=>`<tr class="s${r.status==="승인"?2:r.status==="숨김"?1:0}" data-id="${esc(r.id)}">
+    <td class="nw" data-l="접수 시각">${esc(r.at)}</td><td class="nw" data-l="이름"><b>${esc(r.name)}</b></td><td data-l="학년">${esc(r.grade)}</td>
+    <td data-l="과목">${esc(r.subject)}</td><td class="nw" data-l="별점">${"★".repeat(Math.max(0,Math.min(5,parseInt(r.stars,10)||0)))}</td>
+    <td class="q" data-l="후기">${esc(r.text)}</td>
+    <td data-l="상태"><select data-k="status">${RVS.map(s=>`<option${s===r.status?" selected":""}>${esc(s)}</option>`).join("")}</select></td></tr>`).join("")||`<tr><td colspan="7" class="muted">후기가 없습니다.</td></tr>`;
+}
+$("fR").onchange=renderReviews;$("reloadR").onclick=loadReviews;
+$("rowsR").addEventListener("change",async e=>{
+  const el=e.target.closest("[data-k]");if(!el)return;
+  const tr=el.closest("tr"),id=tr.dataset.id,v=el.value,row=RV.find(r=>r.id===id);
+  el.disabled=true;
+  try{await call({action:"review_update",id,status:v});if(row)row.status=v;renderReviews();toast("저장했습니다")}
+  catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");if(row)el.value=row.status}}
   finally{el.disabled=false}
 });
 
