@@ -58,25 +58,32 @@
 
 <section class="sec gray" id="fee">
   <div class="wrap">
-    <div class="sh"><h2>교육청 등록 <em>교습비 게시표</em></h2></div>
-    <p class="lead" style="font-size:14.5px;margin-bottom:14px">더원수학과학학원 (학원등록번호 제6696호) · 학교교과교습학원(보습) · 교습계열 보통교과 · 정원 32명<br>울산광역시 남구 문수로 346, 2층(옥동) · 2026년 11월 9일 기준 · 울산광역시강남교육지원청 등록 교습비</p>
-    <div class="notice" style="margin-bottom:0">
-      <p style="margin:0 0 6px"><b>교육청 등록 원본과 대조하는 중입니다.</b></p>
-      <p style="margin:0">지금 올라와 있는 숫자는 블로그 게시 이미지에서 옮긴 것이어서, 교육지원청에 등록된 원본과 한 줄씩 맞대 본 뒤에 공개합니다. 대조가 끝나면 이 자리에 80개 과목 전체 게시표가 그대로 올라옵니다.<br>그동안 과목별 교습비는 <a href="tel:0529151321">052-915-1321</a> 또는 <a href="consult.html">상담 신청</a>으로 안내드립니다.</p>
+    <div class="sh"><h2>교습비 게시 <em>(교육청 등록)</em></h2></div>
+    <div class="tbl-wrap" style="background:var(--bg);margin-bottom:14px">
+      <table class="tbl" style="min-width:0">
+        <tbody>
+          <tr><th scope="row" style="width:28%">학원명</th><td>더원수학과학학원 울산 · 학원등록번호 제6696호</td></tr>
+          <tr><th scope="row">교습과정</th><td>학교교과교습학원(보습) · 교습계열 보통교과 · 교습과목 수학·과학 · 정원 32명</td></tr>
+          <tr><th scope="row">교습비</th><td>아래 게시표 (교습기간 1개월 기준) · 2026년 11월 9일 울산광역시강남교육지원청 등록</td></tr>
+          <tr><th scope="row">기타경비</th><td>0원 (모의고사비·재료비·급식비·기숙사비·피복비·차량비 모두 받지 않음)</td></tr>
+          <tr><th scope="row">주소</th><td>울산광역시 남구 문수로 346, 2층(옥동)</td></tr>
+        </tbody>
+      </table>
     </div>
-    <div hidden id="feeTable">
+    <div id="feeTable">
     <div class="tabs" role="group" aria-label="교습과목 거르기" id="ftabs" style="margin-bottom:14px">
       <button aria-pressed="true" data-k="">전체</button><button aria-pressed="false" data-k="고등">고등</button><button aria-pressed="false" data-k="중등">중등</button><button aria-pressed="false" data-k="수과학">수과학</button><button aria-pressed="false" data-k="^수학">수학</button><button aria-pressed="false" data-k="^과학">과학</button>
     </div>
     <div class="tbl-wrap" style="background:var(--bg);max-height:560px;overflow:auto">
       <table class="tbl" style="min-width:520px">
-        <thead style="position:sticky;top:0"><tr><th class="n">순번</th><th>교습과목</th><th>교습기간</th><th class="n">총교습시간(분)</th><th class="n">교습비</th></tr></thead>
+        <thead style="position:sticky;top:0"><tr><th class="n">순번</th><th>교습과목</th><th>교습기간</th><th class="n">총교습시간(분)</th><th class="n">교습비</th><th class="n">기타경비</th></tr></thead>
         <tbody id="feeBody"></tbody>
       </table>
     </div>
     </div>
-    <div class="notice" style="margin-top:16px" hidden>
+    <div class="notice" style="margin-top:16px">
       <ul style="margin:0">
+        <li>반별 시간표에는 금액을 적지 않습니다. 반마다 어느 교습과목에 해당하는지는 상담 때 안내해 드립니다.</li>
         <li>교습비등 = 교습비(A) + 기타경비(B). 전 과목 기타경비(모의고사비·재료비·급식비·기숙사비·피복비·차량비) 0원으로, 교습비등과 교습비가 같습니다.</li>
         <li>교습기간은 교육청 등록 기준(1개월)이며, 금액은 교육청에 등록된 교습비 그대로 표시했습니다.</li>
         <li>본 수업 외에 별도의 클리닉 수업 시간이 포함되어 있습니다.</li>
@@ -143,7 +150,7 @@ const h=location.hash.slice(1);if(GROUPS.some(g=>g.id===h)){gt.querySelector(`[d
 
 /* 교육청 등록 교습비 */
 const fb=document.getElementById("feeBody");
-function renderFee(k){fb.innerHTML=FEES.map((f,i)=>[i+1,...f]).filter(r=>!k||new RegExp(k).test(r[1])).map(r=>`<tr><td class="n">${r[0]}</td><td>${r[1]}</td><td>1개월</td><td class="n">${r[2].toLocaleString("ko-KR")}</td><td class="n">${won(r[3])}</td></tr>`).join("")}
+function renderFee(k){fb.innerHTML=FEES.map((f,i)=>[i+1,...f]).filter(r=>!k||new RegExp(k).test(r[1])).map(r=>`<tr><td class="n">${r[0]}</td><td>${r[1]}</td><td>1개월</td><td class="n">${r[2].toLocaleString("ko-KR")}</td><td class="n">${won(r[3])}</td><td class="n">0원</td></tr>`).join("")}
 renderFee("");
 document.querySelectorAll("#ftabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ftabs button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderFee(b.dataset.k)});
 </script>
