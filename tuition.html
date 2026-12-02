@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시간표·교습비 | 더원 수학·과학학원</title>
+<meta name="description" content="더원 수학·과학학원 울산 겨울 학기 반별 시간표와 교육청 등록 교습비 게시표.">
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+</head>
+<body data-page="tuition">
+<div id="site-header"></div>
+
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › 시간표·교습비</div>
+  <h1>시간표 · 교습비</h1>
+  <p>울산 캠퍼스 겨울 학기 반별 시간표와 교육청에 등록한 교습비 게시표입니다.</p>
+</div></section>
+
+<nav class="subnav" aria-label="시간표·교습비 안의 메뉴"><div class="wrap" id="subnav">
+  <a href="#timetable" class="on">반별 시간표</a><a href="#fee">교육청 등록 교습비</a><a href="#refund">반환 기준</a>
+</div></nav>
+
+<main>
+<section class="sec" id="timetable">
+  <div class="wrap">
+    <div class="sh">
+      <h2>겨울 학기 <em>반별 시간표</em></h2>
+      <div class="tabs" role="group" aria-label="캠퍼스"><button aria-pressed="true" data-t="us">울산</button><button aria-pressed="false" data-t="bs">부산 본원</button></div>
+    </div>
+    <div data-tt="us">
+      <div class="tabs" role="group" aria-label="반 묶음" id="gtabs" style="margin-bottom:18px"></div>
+      <div id="groups"></div>
+      <div class="notice" style="margin-top:20px">
+        <ul style="margin:0">
+          <li>일부 수학반은 입반 테스트 뒤 반을 정합니다.</li>
+          <li>교습비는 아래 교육청 등록 교습비 게시표를 따릅니다.</li>
+          <li>수강 신청은 카카오톡 채널 '더원수학과학학원 울산' 또는 052-915-1321로 받습니다.</li>
+        </ul>
+      </div>
+    </div>
+    <div data-tt="bs" hidden>
+      <div class="notice">부산 본원 시간표는 <a href="https://blog.naver.com/theonemathsci/224376233069" target="_blank" rel="noopener" style="text-decoration:underline">부산 본원 블로그</a>에서 확인해 주세요.</div>
+    </div>
+  </div>
+</section>
+
+<section class="sec gray" id="fee">
+  <div class="wrap">
+    <div class="sh"><h2>교육청 등록 <em>교습비 게시표</em></h2></div>
+    <p class="lead" style="font-size:14.5px;margin-bottom:14px">더원수학과학학원 (학원등록번호 제6696호) · 학교교과교습학원(보습) · 교습계열 보통교과 · 정원 32명<br>울산광역시 남구 문수로 346, 2층(옥동) · 2026년 11월 9일 기준 · 울산광역시강남교육지원청 등록 교습비</p>
+    <div class="notice" style="margin-bottom:0">
+      <p style="margin:0 0 6px"><b>교육청 등록 원본과 대조하는 중입니다.</b></p>
+      <p style="margin:0">지금 올라와 있는 숫자는 블로그 게시 이미지에서 옮긴 것이어서, 교육지원청에 등록된 원본과 한 줄씩 맞대 본 뒤에 공개합니다. 대조가 끝나면 이 자리에 80개 과목 전체 게시표가 그대로 올라옵니다.<br>그동안 과목별 교습비는 <a href="tel:0529151321">052-915-1321</a> 또는 <a href="consult.html">상담 신청</a>으로 안내드립니다.</p>
+    </div>
+    <div hidden id="feeTable">
+    <div class="tabs" role="group" aria-label="교습과목 거르기" id="ftabs" style="margin-bottom:14px">
+      <button aria-pressed="true" data-k="">전체</button><button aria-pressed="false" data-k="고등">고등</button><button aria-pressed="false" data-k="중등">중등</button><button aria-pressed="false" data-k="수과학">수과학</button><button aria-pressed="false" data-k="^수학">수학</button><button aria-pressed="false" data-k="^과학">과학</button>
+    </div>
+    <div class="tbl-wrap" style="background:var(--bg);max-height:560px;overflow:auto">
+      <table class="tbl" style="min-width:520px">
+        <thead style="position:sticky;top:0"><tr><th class="n">순번</th><th>교습과목</th><th>교습기간</th><th class="n">총교습시간(분)</th><th class="n">교습비</th></tr></thead>
+        <tbody id="feeBody"></tbody>
+      </table>
+    </div>
+    </div>
+    <div class="notice" style="margin-top:16px" hidden>
+      <ul style="margin:0">
+        <li>교습비등 = 교습비(A) + 기타경비(B). 전 과목 기타경비(모의고사비·재료비·급식비·기숙사비·피복비·차량비) 0원으로, 교습비등과 교습비가 같습니다.</li>
+        <li>교습기간은 교육청 등록 기준(1개월)이며, 금액은 교육청에 등록된 교습비 그대로 표시했습니다.</li>
+        <li>본 수업 외에 별도의 클리닉 수업 시간이 포함되어 있습니다.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="refund">
+  <div class="wrap">
+    <div class="sh"><h2>수강료 <em>반환 기준</em></h2></div>
+    <p class="lead" style="font-size:15px">더원은 수강료를 회차 단위로 받습니다. 그만두시거나 수업을 받지 못한 회차가 있으면 남은 회차만큼 돌려드립니다.</p>
+    <div class="tbl-wrap" style="margin-bottom:16px">
+      <table class="tbl" style="min-width:560px">
+        <thead><tr><th style="width:34%">경우</th><th>돌려드리는 금액</th></tr></thead>
+        <tbody>
+          <tr><td><b>수업 시작 전 취소</b></td><td>낸 수강료 전액</td></tr>
+          <tr><td><b>수강 중 그만둘 때</b></td><td>남은 회차 수강료 (1회 수강료 × 남은 회차)</td></tr>
+          <tr><td><b>결석한 회차</b></td><td>그 회차 수업 영상을 받지 않았다면 수업을 받지 않은 회차로 보고, 남은 회차에 더해 돌려드립니다.<br><small>수업 영상을 받은 회차는 수강한 회차로 셉니다.</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="notice">
+      <ul style="margin:0">
+        <li>1회 수강료는 4주 교습비를 4주 동안의 수업 횟수로 나눈 금액입니다.</li>
+        <li>환불은 카카오톡 채널 또는 052-915-1321로 신청하시면 신청일 기준으로 계산해 돌려드립니다.</li>
+        <li>돌려드리는 금액은 「학원의 설립·운영 및 과외교습에 관한 법률 시행령」의 교습비 반환 기준보다 적지 않습니다.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/site.js"></script>
+<script>
+/* 캠퍼스 전환 */
+document.querySelectorAll("#timetable > .wrap > .sh .tabs button").forEach(b=>b.onclick=()=>{
+  b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  document.querySelectorAll("[data-tt]").forEach(t=>t.hidden=t.dataset.tt!==b.dataset.t);
+});
+
+/* 반 묶음별 표 */
+const gbox=document.getElementById("groups"),gt=document.getElementById("gtabs");
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+gt.innerHTML='<button aria-pressed="true" data-g="all">전체</button>'+GROUPS.map(g=>`<button aria-pressed="false" data-g="${g.id}">${g.name}</button>`).join("");
+GROUPS.forEach(g=>{
+  const rows=CLASSES.filter(c=>c[0]===g.id);
+  const sec=document.createElement("section");sec.className="cgroup";sec.id=g.id;sec.dataset.g=g.id;
+  sec.innerHTML=`<div class="cg-h"><h3>${g.name}</h3><span>${g.sub}</span><a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>과목</th><th>반</th><th>요일·시간</th><th>개강</th><th>기간</th><th>강사</th><th>비고</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]==="진행 중"?'<span class="tag bs">진행 중</span>':esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}T</td><td><small>${r[8]?esc(r[8]):""}</small></td></tr>`).join("")}
+  </tbody></table></div><p class="cg-note">${g.note}</p>`;
+  gbox.appendChild(sec);
+});
+gt.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  gt.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  document.querySelectorAll(".cgroup").forEach(s=>s.hidden=!(b.dataset.g==="all"||s.dataset.g===b.dataset.g));
+});
+/* tuition.html#hsci 처럼 들어오면 그 묶음으로 */
+const h=location.hash.slice(1);if(GROUPS.some(g=>g.id===h)){gt.querySelector(`[data-g="${h}"]`).click();}
+
+/* 교육청 등록 교습비 */
+const fb=document.getElementById("feeBody");
+function renderFee(k){fb.innerHTML=FEES.map((f,i)=>[i+1,...f]).filter(r=>!k||new RegExp(k).test(r[1])).map(r=>`<tr><td class="n">${r[0]}</td><td>${r[1]}</td><td>1개월</td><td class="n">${r[2].toLocaleString("ko-KR")}</td><td class="n">${won(r[3])}</td></tr>`).join("")}
+renderFee("");
+document.querySelectorAll("#ftabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#ftabs button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderFee(b.dataset.k)});
+</script>
+</body>
+</html>

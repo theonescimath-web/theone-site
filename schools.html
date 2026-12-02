@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>학교별 내신 | 더원 수학·과학학원</title>
+<meta name="description" content="울산과학고·현대청운고·울산외고·학성고·신정고·울산여고 등 학교별 내신 대비 — 기출·프린트 분석, 배치시험 반 편성, 담당 강사와 성과.">
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@300;500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+.pick{display:grid;gap:14px}
+.pick .grp{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:start}
+.pick .grp>b{font-size:13px;color:var(--mute);padding-top:9px}
+.pick .row{display:flex;flex-wrap:wrap;gap:6px}
+.pick a{border:1px solid #dcdee5;border-radius:99px;padding:7px 15px;font-size:14px;font-weight:500;background:#fff}
+.pick a:hover{border-color:var(--navy)}
+.pick a[aria-current="true"]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+@media (max-width:640px){.pick .grp{grid-template-columns:1fr;gap:6px}.pick .grp>b{padding:0}}
+.sch{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:34px;align-items:start}
+@media (max-width:900px){.sch{grid-template-columns:1fr}}
+.sch-h{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--navy);padding-bottom:14px}
+.sch-h h2{font-size:clamp(26px,3vw,36px);font-weight:900;letter-spacing:-.035em}
+.sch-h .ty{font-size:13px;font-weight:700;color:var(--brand);background:var(--rose);border-radius:99px;padding:3px 10px}
+.blk h3{font-size:16px;font-weight:900;margin:0 0 10px}
+.blk + .blk{margin-top:26px}
+.blk ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.blk li{padding-left:16px;position:relative;font-size:15px}
+.blk li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.res{display:grid;gap:8px}
+.res div{display:flex;justify-content:space-between;gap:12px;background:var(--rose);border-radius:8px;padding:11px 14px;font-size:14.5px}
+.res div b{color:var(--brand);white-space:nowrap}
+.tchs{display:flex;flex-wrap:wrap;gap:8px}
+.tchs span{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px;background:#fff}
+.tchs span small{color:var(--mute);margin-left:4px}
+.ana{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.ana img{width:100%;display:block}
+.ana figcaption{font-size:13px;color:var(--mute);padding:10px 14px;border-top:1px solid var(--line)}
+.side-card{background:var(--soft);border-radius:10px;padding:22px}
+.side-card .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.flow .st{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px}
+.flow .st b{font:800 13px var(--f-num);color:var(--brand);letter-spacing:.08em}
+.flow .st h3{font-size:18px;font-weight:900;margin:6px 0 8px}
+.flow .st p{margin:0;font-size:14px;color:var(--sub)}
+@media (max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.flow{grid-template-columns:1fr}}
+.kpts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpts div{border-top:3px solid var(--navy);padding-top:14px}
+.kpts b{display:block;font-size:17px;font-weight:900}
+.kpts p{margin:6px 0 0;font-size:14px;color:var(--sub)}
+@media (max-width:900px){.kpts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body data-page="schools">
+<div id="site-header"></div>
+
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › 학교별 내신</div>
+  <h1>학교별 내신</h1>
+  <p>같은 과목이라도 학교마다 진도, 프린트, 시험 꼴이 다릅니다. 학교를 고르면 더원이 그 학교를 어떻게 준비하는지 보여 드립니다.</p>
+</div></section>
+
+<main>
+<section class="sec" style="padding-top:44px">
+  <div class="wrap">
+    <nav class="pick" id="pick" aria-label="학교 고르기"></nav>
+    <article class="sch" id="sch" aria-live="polite"></article>
+  </div>
+</section>
+
+<section class="sec gray" id="how">
+  <div class="wrap">
+    <div class="sh"><h2>더원의 <em>학교별 내신</em> 준비</h2></div>
+    <div class="flow">
+      <div class="st"><b>STEP 1</b><h3>배치 시험</h3><p>기본 · 준심화 · 심화 반을 배치 시험으로 나눕니다.</p></div>
+      <div class="st"><b>STEP 2</b><h3>학교별 분반</h3><p>진도와 시험 범위가 비슷한 학교는 묶고, 평일반·주말반 모두 엽니다.</p></div>
+      <div class="st"><b>STEP 3</b><h3>기출·프린트 분석</h3><p>학교 기출과 수업 프린트를 단원·유형·난이도로 정리해 시험 꼴을 예측합니다.</p></div>
+      <div class="st"><b>STEP 4</b><h3>주간 모의고사</h3><p>수학과 과학을 같은 일정으로 관리하고, 문항 DB로 틀린 유형을 다시 냅니다.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="y2028">
+  <div class="wrap">
+    <div class="sh"><h2>2028 대입 개편, <em>고1 과학이 수능</em>입니다</h2></div>
+    <div class="kpts">
+      <div><b>내신 5등급제</b><p>1등급 = 상위 10%. 등급만으로 변별이 어려워 원점수·세특·이수 과목을 함께 봅니다.</p></div>
+      <div><b>통합형 수능</b><p>선택과목 폐지. 수학은 대수·미적분Ⅰ·확률과 통계 (미적분Ⅱ·기하 제외).</p></div>
+      <div><b>통합과학 수능</b><p>통합과학1·2에서 출제. 고1 과학 내신 범위가 곧 수능 범위입니다.</p></div>
+      <div><b>학생부 반영 확대</b><p>서울대 정시 교과역량평가 20%→40%, 고려대·연세대 정시에도 내신 반영.</p></div>
+    </div>
+    <div class="tbl-wrap" style="margin-top:30px">
+      <table class="tbl" style="min-width:640px">
+        <thead><tr><th>학년</th><th>과학 과목</th><th>더원 준비</th></tr></thead>
+        <tbody>
+          <tr><td><b>고1</b></td><td>통합과학1 · 통합과학2 · 과학탐구실험1·2 (공통, 수능 출제 범위)</td><td>개념 → 기출 → 학교별 변형까지. ∫ntegration 교재</td></tr>
+          <tr><td><b>고1 겨울</b></td><td>일반선택 미리 — 물리학 · 화학 · 생명과학 (대부분 2학년 1학기 택3)</td><td>방학에 미리, 2회 이상 반복</td></tr>
+          <tr><td><b>고2</b></td><td>진로선택 — 역학과 에너지 · 물질과 에너지 · 세포와 물질대사 등</td><td>희망 전공 권장과목에 맞춰 이수</td></tr>
+          <tr><td><b>고3</b></td><td>전자기와 양자 · 화학 반응의 세계 · 생물의 유전 + 융합선택 · 수능 통합과학</td><td>내신 + 수능, 학기마다 탐구 경험을 세특 재료로 (SD-Lab)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="basis" style="font-size:13px;color:var(--mute);margin-top:10px">출처: 교육부 2028 대입제도 개편 확정안(2023.12) · 대교협 2028학년도 대입전형 시행계획(2026.4) · 대학별 2028 전공 연계 권장과목 발표 종합 — 대학·학과마다 다르며 바뀔 수 있습니다. (2027 예비고1 설명회 자료 정리)</p>
+  </div>
+</section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/site.js"></script>
+<script>
+{
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const GENT=["이기탁|수학","김장표|수학","김창옥|물리","최유하|화학·생명","전병민|생명"];
+const GEN=["학교 기출·수업 프린트를 단원·유형·난이도로 분석","배치 시험으로 기본·준심화·심화 반 편성","진도와 시험 범위가 비슷한 학교는 묶어서 운영 · 평일반·주말반","수학과 과학을 같은 일정으로, 주간 모의고사와 성적표"];
+const S=[
+ {id:"ushs",g:"과학고·영재학교",n:"울산과학고",ty:"과학고",
+  how:["기수·과목별 중간·기말 대비 자료집 (예: USHS 21기 중간고사 대비, USHS 20기 생명과학실험)","학교 교육과정 과목 그대로: 전문수학·고급미적분·고급생명·고급화학, 물리 역학과 에너지, 화학 물질과 에너지 등","특목반 수학·과학 겨울 수업 (12월 넷째 주 개강, 과학 자체교재)","생명 내신 수강: 18기 27명 · 19기 33명 · 20기 38명"],
+  res:[["2026 1학기 중간 · 20기 전문수학","1등급 7명 (학교 전체 7명)"],["2026 1학기 중간 · 21기 물리","1등급 7명 (학교 전체 7명)"],["2026 2학기 중간 · 21기 물리","1등급 7명 전원 · 교내 1~8등"],["2026 2학기 중간 · 20기 고급수학·고급기하","전교 1등"]],
+  t:["최유하|생명·화학","김창옥|물리","김유진|화학","편창호|수학","이기탁|수학","임승택|수학"],cls:"special"},
+ {id:"ksa",g:"과학고·영재학교",n:"한국과학영재학교",ty:"영재학교",
+  how:["합격생 반 — 물리 · 생명 · 수학 (2026년 9월 개강)","한과영 내신 및 심층 (추성원 원장)"],
+  res:[["2027 한국과학영재학교","최종 합격 1명 (옥동중 3)"]],t:["추성원|수학"],cls:""},
+ {id:"cheongwoon",g:"자사고·외고",n:"현대청운고",ty:"자사고",
+  how:["입학 전: 예비고1 수업에서 공통수학 · 통합과학 완성","입학 후: 학교별로 분반해 주말에 내신 대비","자사고·외고 내신 대비 담당 이기탁T"],
+  res:[["2026 2학기 중간 · 24기 대수·기하","1등급 (이기탁T 수강생)"]],t:["이기탁|수학","김장표|수학","최유하|생명"],cls:"h1",
+  img:null},
+ {id:"oego",g:"자사고·외고",n:"울산외고",ty:"외고",
+  how:["입학 전: 예비고1 공통수학1 외고반 (토 11:30, 이기탁T)","입학 후: 학교별 주말반 내신 대비","김장표T 시험지 분석 — 문항별 난이도·단원·핵심 조건 정리"],
+  res:[],t:["이기탁|수학","김장표|수학"],cls:"m3grad",img:["img/schools/oego-analysis.jpg","시험지 분석 사례: 2025 울산외고 공통수학Ⅱ (김장표T)"]},
+ {id:"hakseong",g:"일반고",n:"학성고",ty:"일반고",how:[],res:[],t:GENT,cls:"hsci",img:["img/schools/hakseong-analysis.jpg","내신 분석: 학성고 예시 — 연도별 문항 번호·단원·난이도 (이기탁T)"]},
+ {id:"sinjeong",g:"일반고",n:"신정고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 1학년 통합과학2","100점"]],t:GENT,cls:"hsci"},
+ {id:"ulsangirls",g:"일반고",n:"울산여고",ty:"일반고",how:[],res:[],t:GENT,cls:"hsci"},
+ {id:"seonggwang",g:"일반고",n:"성광여고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 2학년 세포와 물질대사","100점 2명"]],t:GENT,cls:"h2"},
+ {id:"sinseon",g:"일반고",n:"신선여고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 1학년 통합과학2","1등급 · 99점"]],t:GENT,cls:"hsci"},
+ {id:"jeil",g:"일반고",n:"제일고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 1학년 통합과학2","1등급"]],t:GENT,cls:"hsci"},
+ {id:"daehyeon",g:"일반고",n:"대현고",ty:"일반고",how:[],res:[],t:GENT,cls:"hsci"},
+ {id:"usin",g:"일반고",n:"우신고",ty:"일반고",how:[],res:[],t:GENT,cls:"hsci"},
+ {id:"cheonsang",g:"일반고",n:"천상고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 2학년 역학과 에너지","전교 1등 (90명 중)"],["2026 2학기 중간 · 2학년 화학 반응의 세계·생물의 유전·확률과 통계","3과목 1등급"]],t:GENT,cls:"h2"},
+ {id:"gangnam",g:"일반고",n:"강남고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 2학년 물질과 에너지","100점 1명 · 1등급 1명"]],t:GENT,cls:"h2"},
+ {id:"beomseo",g:"일반고",n:"범서고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 2학년 화학 반응의 세계","1등급"]],t:GENT,cls:"h2"},
+ {id:"onsan",g:"일반고",n:"온산고",ty:"일반고",how:[],res:[["2026 2학기 중간 · 2학년 역학과 에너지","교내 10등 이내"]],t:GENT,cls:"h2"}
+];
+const pick=document.getElementById("pick"),box=document.getElementById("sch");
+const groups=[...new Set(S.map(s=>s.g))];
+pick.innerHTML=groups.map(g=>`<div class="grp"><b>${g}</b><div class="row">${S.filter(s=>s.g===g).map(s=>`<a href="#${s.id}" data-id="${s.id}">${s.n}</a>`).join("")}</div></div>`).join("");
+function show(id){
+  const s=S.find(x=>x.id===id)||S[0];
+  pick.querySelectorAll("a").forEach(a=>a.setAttribute("aria-current",String(a.dataset.id===s.id)));
+  const how=(s.how.length?s.how:[]).concat(s.ty==="일반고"||s.ty==="자사고"||s.ty==="외고"?GEN:[]);
+  const grp=s.cls&&GROUPS.find(g=>g.id===s.cls);
+  box.innerHTML=`<div class="sch-h"><h2>${esc(s.n)}</h2><span class="ty">${esc(s.ty)}</span></div>
+   <div>
+     <div class="blk"><h3>더원은 이렇게 준비합니다</h3><ul>${[...new Set(how)].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+     ${s.img?`<div class="blk"><figure class="ana"><img src="${s.img[0]}" alt="${esc(s.img[1])}" loading="lazy"><figcaption>${esc(s.img[1])}</figcaption></figure></div>`:""}
+   </div>
+   <div>
+     <div class="blk"><h3>성과</h3>${s.res.length?`<div class="res">${s.res.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("")}</div>`:`<p style="margin:0;color:var(--mute);font-size:14.5px">이 학교 성과는 집계되는 대로 올립니다.</p>`}<p style="margin:10px 0 0;font-size:13px"><a href="results.html#gpa" style="text-decoration:underline;color:var(--sub)">전체 합격·성과 보기</a></p></div>
+     <div class="blk"><h3>담당 선생님</h3><div class="tchs">${s.t.map(x=>{const[a,b]=x.split("|");return `<span>${esc(a)}T<small>${esc(b)}</small></span>`}).join("")}</div></div>
+     <div class="blk side-card"><h3 style="margin:0">${grp?esc(grp.name)+" 반 시간표":"상담으로 반 안내"}</h3>
+       <p style="margin:6px 0 0;font-size:14px;color:var(--sub)">${grp?esc(grp.sub):"학년·학교·지금 진도를 알려 주시면 맞는 반을 안내해 드립니다."}</p>
+       <div class="acts">${grp?`<a class="btn pri" href="tuition.html#${grp.id}">반별 시간표</a>`:""}<a class="btn line" href="consult.html">상담 신청</a></div></div>
+   </div>`;
+}
+function route(){const h=location.hash.slice(1);show(S.some(s=>s.id===h)?h:"ushs")}
+route();addEventListener("hashchange",()=>{route();box.scrollIntoView({behavior:"smooth",block:"start"})});
+}
+</script>
+</body>
+</html>

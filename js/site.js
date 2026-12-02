@@ -1,0 +1,116 @@
+/* DRAFT v4 공통 스크립트
+   - 머리(유틸 바 + 메뉴)와 바닥을 모든 페이지에 똑같이 그린다.
+   - 인터넷 없이 파일을 더블클릭해도 열리도록 fetch 없이 문자열로 넣는다.
+   - 나중에 Claude Code에서 프레임워크(Astro/Next 등)로 옮길 때 Header/Footer 컴포넌트로 바꾸면 된다. */
+
+const SITE = {
+  name: "더원 수학·과학학원",
+  campus: [
+    { id: "bs", label: "부산 본원", tel: "051-506-8881", addr: "부산 동래구 여고로 1 삼주빌딩 8층", blog: "theonemathsci" },
+    { id: "us", label: "울산", tel: "052-915-1321", addr: "울산 남구 문수로 346 2층", blog: "theonemathsciulsan" }
+  ],
+  kakao: "http://pf.kakao.com/_eMUrn", // 울산 카카오톡 채널 (블로그 기준). 부산 채널은 따로 확인
+  draft: "DRAFT v5"
+};
+
+const NAV = [
+  { href: "about.html", label: "학원 소개", key: "about" },
+  { href: "courses.html", label: "강좌 안내", key: "courses" },
+  { href: "schools.html", label: "학교별 내신", key: "schools" },
+  { href: "results.html", label: "합격·성과", key: "results" },
+  { href: "tuition.html", label: "시간표·교습비", key: "tuition" },
+  { href: "news.html", label: "공지·입시정보", key: "board" }
+];
+
+function headerHTML(page) {
+  const nav = NAV.map(n => `<a href="${n.href}"${n.key === page ? ' class="on" aria-current="page"' : ""}>${n.label}</a>`).join("");
+  const kakao = SITE.kakao || "consult.html#kakao";
+  return `
+<div class="util"><div class="wrap">
+  <div class="campus">${SITE.campus.map(c => `<span><b>${c.label}</b>${c.tel}</span>`).join("")}</div>
+  <div class="acc"><a href="consult.html#faq">고객센터</a></div>
+</div></div>
+<header>
+  <div class="wrap hd">
+    <a class="logo" href="index.html" aria-label="${SITE.name} 홈">
+      <img src="img/logo_h80.png" alt="THE ONE" width="186" height="38">
+      <span class="wm-ko">수학·과학학원</span>
+    </a>
+    <nav class="gnb" aria-label="주 메뉴">${nav}</nav>
+    <div class="hd-right">
+      <a class="btn pri" href="consult.html">상담 신청</a>
+      <button class="burger" id="burger" aria-label="메뉴 열기" aria-expanded="false" aria-controls="drawer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+  <div class="drawer" id="drawer" hidden><div class="wrap">${nav}<a href="consult.html">상담 신청</a></div></div>
+</header>`;
+}
+
+function footerHTML() {
+  return `
+<footer><div class="wrap">
+  <img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38" style="height:34px;width:auto">
+  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a><a href="consult.html#faq">고객센터</a></div>
+  <div class="ci">
+    ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
+    <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
+  </div>
+  <p class="cp-r">© THE ONE Math &amp; Science Academy · theonemathsci.com</p>
+</div></footer>
+<div class="float">
+  <a class="f1" href="consult.html">상담<br>신청</a>
+  <a class="f2" href="${SITE.kakao || "consult.html#kakao"}"${SITE.kakao ? ' target="_blank" rel="noopener"' : ""}>카톡<br>상담</a>
+  <a class="f3" href="#" id="toTop" aria-label="맨 위로">TOP</a>
+</div>
+<nav class="mbar" aria-label="빠른 연락">
+  <a href="tel:0529151321"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>전화<small>052-915-1321</small></span></a>
+  <a class="k" href="${SITE.kakao}" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg><span>카톡 상담</span></a>
+  <a class="c" href="consult.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8M8 13h5"/></svg><span>상담 신청</span></a>
+</nav>`;
+}
+
+(function mount() {
+  const page = document.body.dataset.page || "";
+  const h = document.getElementById("site-header");
+  const f = document.getElementById("site-footer");
+  if (h) h.outerHTML = headerHTML(page);
+  if (f) f.outerHTML = footerHTML();
+
+  // 모바일 메뉴
+  const bg = document.getElementById("burger"), dr = document.getElementById("drawer");
+  if (bg && dr) {
+    bg.onclick = () => { dr.hidden = !dr.hidden; bg.setAttribute("aria-expanded", String(!dr.hidden)); };
+    dr.addEventListener("click", e => { if (e.target.tagName === "A") { dr.hidden = true; bg.setAttribute("aria-expanded", "false"); } });
+  }
+  // 맨 위로
+  const tt = document.getElementById("toTop");
+  if (tt) tt.onclick = e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+
+  // 하위 메뉴(subnav) 현재 위치 표시
+  const sub = document.querySelectorAll(".subnav a[href^='#']");
+  if (sub.length && "IntersectionObserver" in window) {
+    const map = new Map([...sub].map(a => [a.getAttribute("href").slice(1), a]));
+    const io = new IntersectionObserver(es => es.forEach(en => {
+      if (en.isIntersecting) { sub.forEach(x => x.classList.remove("on")); map.get(en.target.id)?.classList.add("on"); }
+    }), { rootMargin: "-40% 0px -55% 0px" });
+    map.forEach((_, id) => { const el = document.getElementById(id); if (el) io.observe(el); });
+  }
+})();
+
+function toast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status");
+    t.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:99px;font-size:13.5px;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:90vw;text-align:center";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+/* 날짜: "새 글" 표시는 오늘부터 7일 이내 */
+function isNew(dateStr, days = 7) {
+  const d = new Date(dateStr.replace(/\./g, "-") + "T00:00:00+09:00");
+  return (Date.now() - d.getTime()) / 86400000 <= days;
+}

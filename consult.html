@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>상담 신청 | 더원 수학·과학학원</title>
+<meta name="description" content="수강 상담, 레벨 테스트, 설명회 예약을 한 곳에서 신청하세요.">
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+</head>
+<body data-page="consult">
+<div id="site-header"></div>
+
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › 상담 신청</div>
+  <h1>상담 신청</h1>
+  <p>카카오톡 채널은 24시간 문의를 받습니다. 학년·학교와 희망 수업을 알려 주시면 맞는 반으로 안내해 드립니다.</p>
+</div></section>
+
+<main>
+<section class="sec">
+  <div class="wrap consult-grid">
+    <div>
+      <div class="notice" style="margin-bottom:18px">
+        <p style="margin:0"><b>상담 신청은 전화와 카카오톡 채널로 받습니다.</b><br>학년·학교와 희망 수업을 알려 주시면 맞는 반으로 안내해 드립니다. 울산 <a href="tel:0529151321">052-915-1321</a> · 부산 본원 <a href="tel:0515068881">051-506-8881</a></p>
+      </div>
+      <div id="seminar">
+        <h3 style="font-size:18px;margin:0 0 12px">설명회 신청</h3>
+        <div class="sem" id="semList"></div>
+        <small style="color:var(--mute);display:block;margin-top:10px">설명회마다 구글 신청서로 받습니다. 설명회 당일 오후에 참석 확인 전화를 드립니다.</small>
+      </div>
+    </div>
+
+    <aside class="side-info">
+      <div class="callbox">
+        <div class="c"><span>부산 본원</span><b>051-506-8881</b></div>
+        <div class="c"><span>울산</span><b>052-915-1321</b></div>
+        <small>네이버 블로그 상단 '톡톡하기'로도 문의하실 수 있습니다.</small>
+      </div>
+      <div class="card" id="kakao">
+        <h3>카톡으로 바로 물어보기</h3>
+        <p>'더원수학과학학원 울산' 채널 · 24시간 문의</p>
+        <a class="btn line" href="http://pf.kakao.com/_eMUrn" target="_blank" rel="noopener" style="margin-top:12px;background:#fee500;border-color:#fee500;color:#191919">카카오톡 채널 열기</a>
+      </div>
+      <div class="card">
+        <h3>수강 신청 순서</h3>
+        <ol class="steps" style="margin-top:10px"><li>카카오톡이나 전화로 수강 신청을 남깁니다.</li><li>학년·학교와 희망 수업을 확인해 맞는 반으로 접수합니다.</li><li>일부 수학반은 입반 테스트로 반을 정합니다.</li><li>반이 확정되면 수업을 시작합니다.</li></ol>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="sec gray" id="faq">
+  <div class="wrap" style="max-width:860px">
+    <div class="sh"><h2>자주 묻는 <em>질문</em></h2></div>
+    <div class="faq">
+      <details><summary>진행 중인 반에 중간에 들어갈 수 있나요?</summary><p>시간표에 '진행 중'으로 표시된 반은 합류할 수 있습니다. 일부 수학반은 입반 테스트 뒤 반을 정합니다.</p></details>
+      <details><summary>주차할 수 있나요?</summary><p>건물 내 주차는 할 수 없습니다.</p></details>
+      <details><summary>결석하면 어떻게 되나요?</summary><p>결석한 회차는 수업 영상을 받으실 수 있습니다. 영상을 받지 않은 회차는 남은 회차에 더해 수강료를 돌려드립니다. 자세한 내용은 <a href="tuition.html#refund" style="text-decoration:underline">반환 기준</a>을 확인해 주세요.</p></details>
+      <details><summary>수업 외에 클리닉이 있나요?</summary><p>등록 교습시간에 본 수업 외 클리닉 시간이 포함되어 있습니다. 겨울 집중반은 매일 수업 뒤 클리닉으로 바로 풀어 봅니다.</p></details>
+      <details><summary>교습비 외에 따로 내는 돈이 있나요?</summary><p>교육청에 등록한 기타경비(모의고사비·재료비 등)는 모두 0원입니다. 겨울 집중반 고등반은 교재비가 별도입니다.</p></details>
+      <details><summary>교습비는 어디서 볼 수 있나요?</summary><p><a href="tuition.html" style="text-decoration:underline">시간표·교습비</a> 페이지에 반별 교습비와 교육청 등록 교습비 게시표를 그대로 안내합니다.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/site.js"></script>
+<script>
+/* 설명회 목록 (지난 설명회는 흐리게, 신청서 링크 없음) */
+document.getElementById("semList").innerHTML=SEMINARS.map(m=>{const past=new Date(m.date+"T23:59:00+09:00")<new Date();
+  return `<div class="row${past?" past":""}"><span><b>${m.title}</b><small>${m.who}${past?" · 마감":""}</small></span><span><span class="when">${m.label}</span>${past?"":`<br><a href="${m.form}" target="_blank" rel="noopener" style="font-size:12.5px;text-decoration:underline">신청서 열기</a>`}</span></div>`}).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공지·입시정보 | 더원 수학·과학학원</title>
+<meta name="description" content="더원 수학·과학학원 울산 공지, 시간표, 설명회, 입시 소식.">
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+.nl .post{grid-template-columns:96px 1fr auto}
+.art-h{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:28px}
+.art-h .c{font-size:13px;font-weight:700;color:var(--brand)}
+.art-h h1{font-size:clamp(22px,2.8vw,30px);font-weight:900;letter-spacing:-.03em;margin:6px 0 8px}
+.art-h time{font:500 13px var(--f-num);color:var(--mute)}
+.art-b{max-width:760px;margin:0 auto}
+.art-b p{margin:0 0 14px;white-space:pre-line;font-size:16px;line-height:1.8;color:#1f2937}
+.art-b p.short{margin-bottom:4px}
+.art-b figure{margin:22px 0}
+.art-b img{width:100%;height:auto;border-radius:10px;display:block;background:var(--soft)}
+.art-b .lk{display:inline-flex;margin:0 0 16px}
+.art-nav{display:flex;justify-content:space-between;gap:12px;margin-top:36px;padding-top:18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.art-nav a{font-size:14px;color:var(--sub);max-width:48%}
+.art-nav a:hover{color:var(--brand)}
+.art-nav b{display:block;color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:600px){.nl .post{grid-template-columns:1fr auto}.nl .post .tag{display:none}.art-nav a{max-width:100%}}
+</style>
+</head>
+<body data-page="board">
+<div id="site-header"></div>
+
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › <a href="news.html">공지·입시정보</a></div>
+  <h1 id="phTitle">공지 · 입시정보</h1>
+  <p id="phSub">울산 캠퍼스 소식, 시간표, 설명회, 입시 결과를 모았습니다.</p>
+</div></section>
+
+<main class="sec">
+  <div class="wrap">
+    <!-- 목록 -->
+    <div id="listView">
+      <div class="sh">
+        <h2>전체 <em id="cnt"></em></h2>
+        <div class="tabs" role="group" aria-label="분류" id="catTabs"></div>
+      </div>
+      <div class="bd-box nl"><div class="bh" style="border-bottom-width:2px"></div><div id="list"></div></div>
+    </div>
+    <!-- 글 -->
+    <article id="artView" hidden>
+      <div class="art-b">
+        <div class="art-h"><span class="c" id="aCat"></span><h1 id="aTitle"></h1><time id="aDate"></time></div>
+        <div id="aBody"></div>
+        <nav class="art-nav" aria-label="이전·다음 글"><a id="aPrev"></a><a id="aNext" style="text-align:right;margin-left:auto"></a></nav>
+        <p style="text-align:center;margin-top:24px"><a class="btn line" href="#list">목록으로</a> <a class="btn pri" href="http://pf.kakao.com/_eMUrn" target="_blank" rel="noopener">카톡으로 문의</a></p>
+      </div>
+    </article>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/posts.js"></script>
+<script src="js/site.js"></script>
+<script>
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const cats=["전체",...new Set(NEWS.map(n=>n.cat))];
+
+function showList(cat){
+  const rows=NEWS.filter(n=>cat==="전체"||n.cat===cat);
+  document.getElementById("cnt").textContent=rows.length+"개";
+  document.getElementById("list").innerHTML=rows.map(n=>`<a class="post" href="#p${n.id}"><span class="tag us">${esc(n.cat)}</span><span class="t">${esc(n.title)}${isNew(n.date)?'<span class="new" title="7일 이내 새 글">N</span>':""}</span><time datetime="${n.date.replace(/\./g,"-")}">${n.date.slice(5)}</time></a>`).join("");
+}
+function showPost(n){
+  document.getElementById("listView").hidden=true;document.getElementById("artView").hidden=false;
+  document.getElementById("phTitle").textContent=n.cat;document.getElementById("phSub").textContent="더원 수학·과학학원 울산";
+  document.title=n.title+" | 더원 수학·과학학원";
+  document.getElementById("aCat").textContent=n.cat;document.getElementById("aTitle").textContent=n.title;
+  document.getElementById("aDate").textContent=n.date;
+  document.getElementById("aBody").innerHTML=n.blocks.map(b=>{
+    if(b.t==="img")return `<figure><img src="${b.src}" width="${b.w}" height="${b.h}" loading="lazy" alt=""></figure>`;
+    if(b.t==="link")return `<a class="btn line lk" href="${esc(b.href)}" target="_blank" rel="noopener">${esc(b.x)} ↗</a>`;
+    return `<p${b.x.length<40?' class="short"':""}>${esc(b.x)}</p>`;
+  }).join("");
+  const i=NEWS.indexOf(n),nx=NEWS[i-1],pv=NEWS[i+1];
+  const pa=document.getElementById("aPrev"),na=document.getElementById("aNext");
+  pa.hidden=!pv;na.hidden=!nx;
+  if(pv){pa.href="#p"+pv.id;pa.innerHTML="‹ 이전 글<b>"+esc(pv.title)+"</b>"}
+  if(nx){na.href="#p"+nx.id;na.innerHTML="다음 글 ›<b>"+esc(nx.title)+"</b>"}
+}
+const tabs=document.getElementById("catTabs");
+tabs.innerHTML=cats.map((c,i)=>`<button aria-pressed="${i===0}" data-c="${c}">${c}</button>`).join("");
+tabs.querySelectorAll("button").forEach(b=>b.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));showList(b.dataset.c)});
+showList("전체");
+function route(){
+  const m=location.hash.match(/^#p(\d+)$/),post=m&&NEWS.find(n=>n.id===m[1]);
+  if(post){showPost(post);scrollTo(0,0);return}
+  document.getElementById("listView").hidden=false;document.getElementById("artView").hidden=true;
+  document.getElementById("phTitle").textContent="공지 · 입시정보";document.getElementById("phSub").textContent="울산 캠퍼스 소식, 시간표, 설명회, 입시 결과를 모았습니다.";
+  document.title="공지·입시정보 | 더원 수학·과학학원";
+}
+route();addEventListener("hashchange",route);
+</script>
+</body>
+</html>
