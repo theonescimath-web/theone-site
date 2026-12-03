@@ -486,7 +486,7 @@ function parentData_(b) {
   return {
     ok: true,
     picks: sess.n,
-    student: { n: maskName_(st['표시이름']), br: String(st['지점']), g: pGradeLabel_(st['학교'], st['학년']), tests: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
+    student: { n: String(st['표시이름'] || ''),   /* 12-03 원장님: 학부모 화면엔 전체 이름 */ br: String(st['지점']), g: pGradeLabel_(st['학교'], st['학년']), tests: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
     tests: mine('주간테스트').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; }),
     attend: mine('출결').filter(function (r) { return pDay_(r['날짜']) >= since; })
                        .map(function (r) { return { d: pDay_(r['날짜']), ban: String(r['반']), s: String(r['상태']), m: String(r['메모'] || '') }; }),
@@ -516,7 +516,7 @@ function parentImportRaw() {
     var code = String(x['학생코드'] || '').trim(); if (!code) return;
     var gt = pTel_(x['보호자휴대폰']), st = pTel_(x['학생휴대폰']);
     if (!st) noSt++;
-    var v = { 학생코드: code, 표시이름: maskName_(x['이름']), 지점: x['지점'] || '울산', 학교: x['학교'], 학년: pGrade_(x['학년']),
+    var v = { 학생코드: code, 표시이름: String(x['이름'] || '').trim(), 지점: x['지점'] || '울산', 학교: x['학교'], 학년: pGrade_(x['학년']),
               이름해시: pHash_('n:' + pName_(x['이름'])), 보호자번호해시: gt ? pHash_('t:' + gt) : '', 학생번호해시: st ? pHash_('t:' + st) : '',
               반들: x['반들'] || '', 상태: x['상태'] || '수강', 퇴원일: x['퇴원일'] || '', 고친때: now };
     var r = findRow_(sh, col['학생코드'], code);
@@ -671,7 +671,7 @@ function pTouchLinks_(kh) {
 // 세션: 토큰 → {k: 카카오해시, s: [학생코드…], n: [표시 이름…]} (CacheService 2시간). 쪽에는 토큰만 감
 function pSession_(kh, codes) {
   var names = {};
-  pRowsT_('학생').forEach(function (r) { names[r['학생코드']] = maskName_(r['표시이름']) + ' · ' + r['지점']; });
+  pRowsT_('학생').forEach(function (r) { names[r['학생코드']] = String(r['표시이름'] || '') + ' · ' + r['지점'];   /* 자녀 고르기 칸(학부모 본인에게만) */ });
   var token = pRandom_(), n = codes.map(function (c) { return names[c] || ''; });
   CacheService.getScriptCache().put('pt_' + token, JSON.stringify({ k: kh, s: codes, n: n }), P_SESSION_SEC);
   return { ok: true, token: token, picks: n, ttl: P_SESSION_SEC };
