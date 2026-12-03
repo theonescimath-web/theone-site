@@ -1420,10 +1420,118 @@ function alimtalkPaid(code, amount) {
   if (!P_REQ.on) atFlush_();
   return true;
 }
-/* 편집기에서: 설정 점검(값은 찍지 않음) + 시험 번호로 한 건(ALIMTALK_TEST_TO 와 ALIMTALK_ON=on 일 때만) */
+/* ── 솔라피 목록 읽기(편집기용) — 경로·응답 꼴은 솔라피 공식 SDK(solapi-nodejs) 기준 ──
+ *   채널: GET /kakao/v2/channels → { channelList: [{ channelId(= kakaoOptions.pfId), searchId, … }], nextKey }
+ *   템플릿: GET /kakao/v2/templates → { templateList: [{ templateId, name, channelId, status: PENDING|INSPECTING|APPROVED|REJECTED }], nextKey }
+ *   발신번호: GET /senderid/v1/numbers/active (SDK 에 없어 문서 기억 기준 — 안 되면 /senderid/v1/numbers 로 다시) — 꼴을 너그럽게 읽음
+ * 로그엔 이름·개수·상태만. 키·번호·pfId·templateId 값은 찍지 않음. */
+var AT_TPL_NAMES = { ABSENT: '결석 안내', LATE: '지각 안내', TEST: '주간 테스트 결과', BILL: '수강료 청구', PAID: '수강료 입금 확인', CONSULT: '상담 접수 확인' };
+function atGet_(path) {
+  var r = null;
+  try { r = UrlFetchApp.fetch('https://api.solapi.com' + path, { method: 'get', headers: { Authorization: atAuth_() }, muteHttpExceptions: true }); }
+  catch (err) { return { code: -1, body: null }; }
+  var body = null; try { body = JSON.parse(r.getContentText()); } catch (err) { body = null; }
+  return { code: r.getResponseCode(), body: body };
+}
+// 페이지 넘김(limit·startKey ← nextKey). keys = 목록 칸 이름 후보. 못 읽으면 unknown = 응답 키 이름들(값 없음)
+function atList_(path, keys) {
+  var out = [], start = '';
+  for (var p = 0; p < 20; p++) {
+    var res = atGet_(path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=100' + (start ? '&startKey=' + encodeURIComponent(start) : ''));
+    if (res.code !== 200 || !res.body) return { ok: false, code: res.code, list: out };
+    var b = res.body, arr = Array.isArray(b) ? b : null;
+    for (var i = 0; !arr && i < keys.length; i++) if (Array.isArray(b[keys[i]])) arr = b[keys[i]];
+    if (!arr && !Array.isArray(b)) Object.keys(b).forEach(function (k) { if (!arr && Array.isArray(b[k])) arr = b[k]; });
+    if (!arr) return { ok: false, unknown: Object.keys(b).join(','), list: out };
+    out = out.concat(arr);
+    var next = Array.isArray(b) ? '' : String(b.nextKey || '');
+    if (!next || next === start) break;
+    start = next;
+  }
+  return { ok: true, list: out };
+}
+function atWhy_(r) { return r.unknown !== undefined ? '응답 꼴 모름: 키 ' + r.unknown : 'HTTP ' + r.code; }
+function atNorm_(v) { return String(v || '').replace(/[\s@]/g, '').toLowerCase(); }
+// 템플릿 여섯의 상태 { ABSENT: { st: '승인'|'검수 중(…)'|'반려'|'없음', id } }. pf 가 있으면 그 채널 것만
+function atTplStatus_(pf) {
+  var r = atList_('/kakao/v2/templates', ['templateList', 'templates', 'list']);
+  if (!r.ok) return { err: '템플릿 목록 못 받음 (' + atWhy_(r) + ')' };
+  var list = r.list.filter(function (t) { return t && (!pf || !t.channelId || String(t.channelId) === pf); }), out = {};
+  Object.keys(AT_TPL_NAMES).forEach(function (k) {
+    var want = atNorm_(AT_TPL_NAMES[k]);
+    var c = list.filter(function (t) { return atNorm_(t.name).indexOf(want) >= 0; });
+    var ok = c.filter(function (t) { return /APPROV/i.test(String(t.status || '')); });
+    ok.sort(function (a, b) { return String(b.dateUpdated || b.dateCreated || '') < String(a.dateUpdated || a.dateCreated || '') ? -1 : 1; });
+    if (ok.length) out[k] = { st: ok.length > 1 ? '승인(여럿 — 가장 최근 것)' : '승인', id: String(ok[0].templateId || '') };
+    else if (c.some(function (t) { return /REJECT/i.test(String(t.status || '')); }) && !c.some(function (t) { return !/REJECT/i.test(String(t.status || '')); })) out[k] = { st: '반려', id: '' };
+    else if (c.length) { var pend = c.filter(function (t) { return !/REJECT/i.test(String(t.status || '')); }); out[k] = { st: '검수 중(' + String((pend[0] || c[0]).status || '?').slice(0, 12) + ')', id: '' }; }
+    else out[k] = { st: '없음', id: '' };
+  });
+  out.n = list.length;
+  return out;
+}
+/* 편집기에서 인자 없이 한 번(템플릿이 더 승인되면 다시): 솔라피에서 pfId·템플릿 ID·발신번호를 찾아 스크립트 속성에 넣음 */
+function alimtalkSetup() {
+  if (!prop_('SOLAPI_KEY') || !prop_('SOLAPI_SECRET')) { console.log('SOLAPI_KEY · SOLAPI_SECRET 을 먼저 넣어 주세요'); return; }
+  var props = PropertiesService.getScriptProperties();
+  function put(k, v) { var old = prop_(k); if (old === v) console.log(k + ': 그대로'); else { props.setProperty(k, v); console.log(k + ': ' + (old ? '바뀜' : '넣음')); } }
+  // (1) 카카오 채널 → pfId
+  var ch = atList_('/kakao/v2/channels', ['channelList', 'channels', 'list']), pf = '';
+  if (!ch.ok) console.log('채널 목록 못 받음 (' + atWhy_(ch) + ')');
+  else {
+    var want = atNorm_('더원수학과학학원');
+    var hits = ch.list.filter(function (c) { return c && [c.searchId, c.name, c.channelName, c.profileName].some(function (x) { return atNorm_(x).indexOf(want) >= 0; }); });
+    if (!hits.length && ch.list.length === 1) hits = ch.list;
+    console.log('카카오 채널 ' + ch.list.length + '개 · 「더원수학과학학원」 맞는 것 ' + hits.length + '개');
+    if (hits.length === 1) {
+      pf = String(hits[0].channelId || hits[0].pfId || '');
+      if (pf) put('SOLAPI_PFID', pf); else console.log('채널 ID 칸을 못 찾음: 키 ' + Object.keys(hits[0]).join(','));
+    } else if (hits.length > 1) console.log('맞는 채널이 여럿 — SOLAPI_PFID 는 손으로');
+  }
+  pf = pf || prop_('SOLAPI_PFID') || '';
+  // (2) 템플릿 → 승인된 것만 ALIMTALK_TPL_*
+  var ts = atTplStatus_(pf);
+  if (ts.err) console.log(ts.err);
+  else {
+    console.log('알림톡 템플릿 ' + ts.n + '개');
+    Object.keys(AT_TPL_NAMES).forEach(function (k) {
+      var s = ts[k], prop = 'ALIMTALK_TPL_' + k;
+      if (s.id) { console.log(AT_TPL_NAMES[k] + ': ' + s.st); put(prop, s.id); }
+      else console.log(AT_TPL_NAMES[k] + ': ' + s.st + (prop_(prop) ? ' (속성엔 이전 값 있음 — 그대로 둠)' : ''));
+    });
+  }
+  // (3) 발신번호 → 활성 번호가 하나면 SOLAPI_FROM
+  var sn = atList_('/senderid/v1/numbers/active', ['numberList', 'senderIdList', 'senderIds', 'list']);
+  if (!sn.ok) sn = atList_('/senderid/v1/numbers', ['senderIdList', 'numberList', 'senderIds', 'list']);
+  if (!sn.ok) console.log('발신번호 목록 못 받음 (' + atWhy_(sn) + ')');
+  else {
+    var nums = [];
+    sn.list.forEach(function (x) {
+      var n = typeof x === 'string' || typeof x === 'number' ? String(x) : String((x && (x.phoneNumber || x.number || x.senderId)) || '');
+      var st = typeof x === 'object' && x ? String(x.status || x.state || '') : '';
+      if (n && (!st || /ACTIVE|APPROV|DONE|COMPLETE/i.test(st))) { n = n.replace(/\D/g, ''); if (n && nums.indexOf(n) < 0) nums.push(n); }
+    });
+    var cur = String(prop_('SOLAPI_FROM') || '').replace(/\D/g, '');
+    if (!nums.length) console.log('발신번호 없음(활성 번호가 아직 없음)');
+    else if (nums.length === 1) put('SOLAPI_FROM', nums[0]);
+    else if (cur && nums.indexOf(cur) >= 0) console.log('SOLAPI_FROM: 그대로(활성 번호 ' + nums.length + '개 중 지금 값)');
+    else console.log('활성 발신번호 ' + nums.length + '개 — SOLAPI_FROM 은 손으로');
+  }
+  console.log('끝 — alimtalkCheck() 로 전체 상태를 보세요');
+}
+/* 편집기에서: 설정 점검(값은 찍지 않음) + 템플릿 여섯 검수 상태 + kind 를 주면 시험 번호로 한 건(ALIMTALK_TEST_TO 와 ALIMTALK_ON=on 일 때만)
+ * 예) alimtalkCheck() · alimtalkCheck('지각') — 솔라피 잔액이 적으니 시험 발송은 몇 건만 */
 function alimtalkCheck(kind) {
   ['SOLAPI_KEY', 'SOLAPI_SECRET', 'SOLAPI_PFID', 'SOLAPI_FROM', 'ALIMTALK_ON', 'ALIMTALK_TEST_TO'].concat(Object.keys(AT_KINDS).map(function (k) { return AT_KINDS[k]; }))
     .forEach(function (k) { console.log(k + ': ' + (prop_(k) ? (k === 'ALIMTALK_ON' ? prop_(k) : '있음') : '없음')); });
+  if (prop_('SOLAPI_KEY') && prop_('SOLAPI_SECRET')) {
+    var ts = atTplStatus_(prop_('SOLAPI_PFID') || '');
+    if (ts.err) console.log(ts.err);
+    else Object.keys(AT_TPL_NAMES).forEach(function (k) {
+      var p = prop_('ALIMTALK_TPL_' + k);
+      console.log('템플릿 ' + AT_TPL_NAMES[k] + ': ' + ts[k].st + (ts[k].id ? (p === ts[k].id ? ' · 속성 맞음' : ' · 속성 다름 — alimtalkSetup() 다시') : ''));
+    });
+  }
   if (!kind) return;
   if (!prop_('ALIMTALK_TEST_TO')) { console.log('ALIMTALK_TEST_TO 가 없어 시험 발송은 안 함'); return; }
   var v = { 학생: '홍길동', 반: '시험 반', 날짜: atDayLabel_(tToday_()), 시험: '시험', 점수: '100 / 100점', 금액: '100,000원', 기한: '12월 10일', 종류: '수강 상담' };
