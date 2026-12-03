@@ -769,6 +769,7 @@ function teacherRoute_(action, b) {
   if (action === 'teacher_login') return tLogin_(b);
   if (action === 'teacher_apply') return tApply_(b);
   if (action === 'teacher_boot' || action === 'teacher_home') return tBootReq_(b);
+  if (action === 'teacher_more') return tMore_(b);
   if (action === 'teacher_roster') return tRoster_(b);
   if (action === 'teacher_save') return tSave_(b);
   if (action === 'teacher_logout') { var t = str_(b.token, 80); if (/^[0-9a-f]{64}$/.test(t)) CacheService.getScriptCache().remove('tt_' + t); return { ok: true }; }
@@ -837,27 +838,48 @@ function tDay_(v, me) {
   return { ok: true, d: d, edit: me.all || age <= T_EDIT_DAYS };
 }
 
-/* 처음 자료 한 번에: 볼 반 전부의 명단 + 지난 T_BOOT_DAYS 일 출결. 학생 이름은 people 에 한 번만
- * sg: 학생코드 → 「학교 학년」(12-03 원장님 — 한 반에 같은 이름이 있으면 화면이 이름 옆에 작게 붙여 구별. 승인된 선생님 응답에만, 번호 없음)
- * classes: [{ ban, s: [학생코드…(이름순)], r: { 날짜: { 학생코드: [상태, 메모] } }, l: { 날짜: [적은사람, 적은시각] } }] */
-function tBoot_(me) {
-  var today = tToday_(), from = tDayAdd_(today, -(T_BOOT_DAYS - 1));
+/* 12-03 원장님 「로그인 뒤 불러오는 중 한참」(원장 = 72반 + 14일을 한 번에) → 둘로 나눔
+ *   첫 응답(로그인·teacher_boot) = 볼 반 이름·학생 수 전부 + 「오늘 요일」 반만 명단 + 오늘 출결 → 화면이 바로 그림
+ *   teacher_more(bans) = 그 반들 명단 + 지난 14일 출결 — 화면이 뒤에서 몇 묶음으로(또는 누른 반만 먼저) 부름
+ * 오늘 요일 반 = 반 이름의 요일(앞 묶음 「화목 …」 + 끝 꼬리 「…-금」, 끝 괄호 선생님은 뗌). 이름에 요일이 없는 반은 뒤 묶음에서.
+ * sg: 학생코드 → 「학교 학년」(12-03 원장님 — 한 반에 같은 이름이면 화면이 작게 붙임. 승인된 선생님 응답에만, 번호 없음) */
+var T_DAYS = '월화수목금토일';
+function tTodayDay_() { var u = Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'u')); return T_DAYS.charAt(((u || 1) + 6) % 7); }   // u: 1=월 … 7=일
+function tWeekdays_(ban) {
+  var t = String(ban || '').trim().replace(/\([^()]*\)\s*$/, '').trim(), d = '';
+  var a = t.match(/^([월화수목금토일]{1,3})\s+/); if (a) { d += a[1]; t = t.slice(a[0].length); }
+  var z = t.match(/[\s\-]([월화수목금토일]{1,3})$/); if (z) d += z[1];
+  return d;
+}
+// 볼 수 있는 반 전부 { 반키: { ban, n } } (선생님·조교는 학생 없는 담당반도 0명으로)
+function tAllowed_(me) {
+  var m = {};
+  pRowsT_('학생').forEach(function (r) {
+    if (r['상태'] === '퇴원' || !r['학생코드']) return;
+    tBans_(r['반들']).forEach(function (bn) { var k = tBanKey_(bn); if (!k || !tCan_(me, k)) return; if (!m[k]) m[k] = { ban: bn, n: 0 }; m[k].n++; });
+  });
+  if (!me.all) me.bans.forEach(function (bn) { var k = tBanKey_(bn); if (k && !m[k]) m[k] = { ban: bn, n: 0 }; });
+  return m;
+}
+/* want { 반키: 반 글자 } 의 명단 + [from, to] 출결 → { people, sg, classes: [{ ban, s, r: { 날짜: { 학생코드: [상태, 메모] } }, l: { 날짜: [적은사람, 적은시각] } }] } */
+function tBuild_(want, from, to) {
+  var keys = Object.keys(want);
+  if (!keys.length) return { people: {}, sg: {}, classes: [] };
   var students = pRowsT_('학생'), att = pRowsT_('출결');
-  console.time('boot build');
   var people = {}, sg = {}, cls = {}, lastAt = {};
   students.forEach(function (r) {
     var c = String(r['학생코드'] || ''); if (r['상태'] === '퇴원' || !c) return;
     tBans_(r['반들']).forEach(function (bn) {
-      var k = tBanKey_(bn); if (!k || !tCan_(me, k)) return;
+      var k = tBanKey_(bn); if (!k || !want[k]) return;
       if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} };
       if (cls[k].s.indexOf(c) < 0) cls[k].s.push(c);
       people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']);
     });
   });
-  if (!me.all) me.bans.forEach(function (bn) { var k = tBanKey_(bn); if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} }; });
+  keys.forEach(function (k) { if (!cls[k]) cls[k] = { ban: want[k], s: [], r: {}, l: {} }; });
   var need = {};
   att.forEach(function (r) {
-    var d = pDay_(r['날짜']); if (d < from || d > today) return;
+    var d = pDay_(r['날짜']); if (d < from || d > to) return;
     var k = tBanKey_(r['반']), x = cls[k]; if (!x) return;
     var c = String(r['학생코드'] || '').trim(); if (!c) return;
     (x.r[d] = x.r[d] || {})[c] = [String(r['상태'] || ''), String(r['메모'] || '')];
@@ -866,12 +888,38 @@ function tBoot_(me) {
     if (at && (!lastAt[k + '|' + d] || at > lastAt[k + '|' + d])) { lastAt[k + '|' + d] = at; x.l[d] = [String(r['적은사람'] || ''), fmt_(at)]; }
   });
   if (Object.keys(need).length) students.forEach(function (r) { var c = String(r['학생코드'] || ''); if (need[c]) { people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']); } });
-  var list = Object.keys(cls).map(function (k) {
+  var list = keys.map(function (k) {
     var x = cls[k]; x.s.sort(function (a, b) { return String(people[a] || '').localeCompare(String(people[b] || ''), 'ko'); }); return x; });
+  return { people: people, sg: sg, classes: list };
+}
+function tBoot_(me) {
+  var today = tToday_(), from = tDayAdd_(today, -(T_BOOT_DAYS - 1)), dc = tTodayDay_();
+  pRowsT_('학생'); pRowsT_('출결');                     // 읽기는 여기서(이름표 read 학생 · read 출결) — 아래 이름표는 만드는 시간만
+  console.time('boot build today');
+  var all = tAllowed_(me), want = {};
+  Object.keys(all).forEach(function (k) { if (tWeekdays_(all[k].ban).indexOf(dc) >= 0) want[k] = all[k].ban; });
+  var part = tBuild_(want, today, today), byK = {};
+  part.classes.forEach(function (x) { byK[tBanKey_(x.ban)] = x; });
+  var list = Object.keys(all).map(function (k) { var x = byK[k]; if (x) { x.n = x.s.length; return x; } return { ban: all[k].ban, n: all[k].n }; });
   list.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
-  console.timeEnd('boot build');
+  console.timeEnd('boot build today');
   return { ok: true, me: { name: me.name, role: me.role, subj: me.subj }, today: today, from: from,
-           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS, people: people, sg: sg, classes: list };
+           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS,
+           people: part.people, sg: part.sg, classes: list, part: 1 };
+}
+// 뒤에서 채우기: 요청한 반(볼 수 있는 것만)의 명단 + 지난 14일. bans 가 없으면 볼 반 전부
+function tMore_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  pRowsT_('학생'); pRowsT_('출결');
+  console.time('boot build rest');
+  var all = tAllowed_(me), want = {};
+  if (Array.isArray(b.bans)) b.bans.slice(0, 200).forEach(function (x) { var k = tBanKey_(str_(x, 80)); if (all[k]) want[k] = all[k].ban; });
+  else Object.keys(all).forEach(function (k) { want[k] = all[k].ban; });
+  var today = tToday_(), from = tDayAdd_(today, -(T_BOOT_DAYS - 1));
+  var part = tBuild_(want, from, today);
+  console.timeEnd('boot build rest');
+  return { ok: true, today: today, from: from, people: part.people, sg: part.sg, classes: part.classes };
 }
 function tBootReq_(b) {
   var me = tMe_(b.token);
