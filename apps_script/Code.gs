@@ -357,7 +357,11 @@ var P_GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', 
 var P_COHORT = { '22기': '중3', '21기': '고1', '20기': '고2', '19기': '고3' };
 var P_NOTFOUND = '입력하신 정보로 찾지 못했습니다. 학원에 문의해 주세요.';
 
-function parentConfig_() { return { ok: true, ready: parentReady_() }; }
+// clientId(REST 키)는 카카오 인가 주소에 어차피 드러나는 값이라 돌려줌. 시크릿은 절대 돌려주지 않음.
+function parentConfig_() {
+  var ready = parentReady_();
+  return ready ? { ok: true, ready: true, clientId: prop_('KAKAO_REST_KEY'), redirect: prop_('KAKAO_REDIRECT_URI') } : { ok: true, ready: false };
+}
 function parentReady_() {
   return !!(prop_('KAKAO_REST_KEY') && prop_('KAKAO_REDIRECT_URI') && prop_('PARENT_SHEET_ID') && prop_('PARENT_SALT'));
 }

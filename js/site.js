@@ -13,10 +13,7 @@ const SITE = {
   draft: "DRAFT v5",
   // 접수 서버(구글 Apps Script 웹 앱) 주소. 설치 뒤 받은 https://script.google.com/macros/s/…/exec 를 여기에.
   // 자리값(APPS_SCRIPT_URL)인 동안은 상담 신청서 대신 전화·카톡 안내가 뜬다. (apps_script/설치.md)
-  formEndpoint: "https://script.google.com/macros/s/AKfycbwke0j_-JzhCmIQjCvrK0DNPmbqMGYKcDspfXqsXguNECP2tPus6dPY9mpXXYqexhvJ/exec",
-  // 학부모 화면(parent.html) 카카오 로그인 — REST 키(client_id)는 공개 때 창구가 넣음. 자리값(KAKAO_CLIENT_ID)이면 「준비 중」. 시크릿은 여기 말고 앱스 스크립트 속성에만.
-  kakaoClientId: "KAKAO_CLIENT_ID",
-  kakaoRedirect: "https://theonemathsci.com/parent.html"
+  formEndpoint: "https://script.google.com/macros/s/AKfycbwke0j_-JzhCmIQjCvrK0DNPmbqMGYKcDspfXqsXguNECP2tPus6dPY9mpXXYqexhvJ/exec"
 };
 
 /* 접수 서버가 연결됐는지 */

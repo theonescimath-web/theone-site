@@ -109,7 +109,15 @@
   const ss = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
                set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
                del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
-  const kakaoReady = () => apiReady() && /^[0-9a-f]{32}$/i.test(SITE.kakaoClientId || "") && /^https:\/\//.test(SITE.kakaoRedirect || "");
+  /* 카카오 client_id·리다이렉트는 앱스 스크립트 parent_config 에서 받음(site.js 에 적지 않음) */
+  let kcfg = null;
+  async function loadCfg() {
+    if (kcfg) return kcfg;
+    if (!apiReady()) return null;
+    try { const r = await apiGet("parent_config"); if (r && r.ok && r.ready) kcfg = { id: String(r.clientId || ""), redirect: String(r.redirect || "") }; } catch (e) {}
+    return kcfg;
+  }
+  const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
   const say = (id, t) => { $(id).textContent = t || ""; };
   const ERR = { not_ready: "카카오 로그인 준비 중입니다.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.",
                 busy: "잠시 뒤 다시 시도해 주세요.", locked: "여러 번 틀려 잠시 잠겼습니다. 30분 뒤 다시 하시거나 학원으로 연락 주세요.",
@@ -124,14 +132,15 @@
   }
 
   /* 카카오 로그인 단추 → 인가 주소로. state 는 sessionStorage 에 두고 돌아올 때 맞댐(CSRF 막기) */
-  $("p-kakao").onclick = () => {
-    if (!kakaoReady()) { say("p-msg", ERR.not_ready); return; }
+  $("p-kakao").onclick = async () => {
+    const c = await loadCfg();
+    if (!kakaoReady(c)) { say("p-msg", ERR.not_ready); return; }
     const a = new Uint8Array(16); crypto.getRandomValues(a);
     const state = Array.from(a, x => x.toString(16).padStart(2, "0")).join("");
     ss.set("p_state", state);
     location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code" +
-      "&client_id=" + encodeURIComponent(SITE.kakaoClientId) +
-      "&redirect_uri=" + encodeURIComponent(SITE.kakaoRedirect) +
+      "&client_id=" + encodeURIComponent(c.id) +
+      "&redirect_uri=" + encodeURIComponent(c.redirect) +
       "&state=" + encodeURIComponent(state);
   };
 
