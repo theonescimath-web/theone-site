@@ -38,7 +38,8 @@ function doPost(e) {
     if (action.indexOf('parent_') === 0) return out_(parent_(action, body));   // 학부모 화면 (자기 비밀번호 대신 카카오·세션 토큰)
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
     if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
-    if (action.indexOf('fee_') === 0) return out_(fee_(action, body));         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
+    if (action.indexOf('fee_') === 0) return out_(fee_(action, body));
+    if (action.indexOf('notice_') === 0 || action.indexOf('fb_') === 0) return out_(staff_(action, body));   // 12-04 공지·면접 피드백 쓰기 (출석부 세션 · 원장·실장만)         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
@@ -363,10 +364,10 @@ function setup() {
 var PH = {
   학생: ['학생코드', '표시이름', '지점', '학교', '학년', '이름해시', '보호자번호해시', '학생번호해시', '반들', '상태', '퇴원일', '성적요약', '출결요약', '고친때', '보호자번호'],   // 12-03 보호자번호 = 알림톡 발송용 원문(창구가 붙임) — 학부모 화면 응답엔 안 나감
   연결: ['카카오해시', '학생코드', '연결시각', '마지막로그인', '상태', '맞춤'],
-  주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원'],
+  주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원', '반'],   // 12-04 반(평균·등수 묶음) 더함 — testImport
   출결: ['학생코드', '날짜', '지점', '반', '상태', '메모', '적은사람', '적은시각'],   // 12-03 뒤 두 칸 더함(선생님 출석부) — parentSetup 이 있는 탭에도 머리를 더함
   공지: ['공지ID', '날짜', '지점', '반', '제목', '본문', '보임', '끝날짜'],
-  면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID'],
+  면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID', '피드백ID'],   // 12-04 피드백ID 더함 — notice.html 에서 고치기·지우기
   기록: ['시각', '종류'],
   선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반'],  // 12-03 선생님 출석부 계정
   발송: ['시각', '학생코드', '종류', '날짜', '결과', '메시지ID'],   // 12-03 알림톡 발송 기록(번호·이름·내용 없음)
@@ -405,6 +406,7 @@ function parentRoute_(action, b) {
   if (action === 'parent_login') return parentLogin_(b);
   if (action === 'parent_register') return parentRegister_(b);
   if (action === 'parent_data') return parentData_(b);
+  if (action === 'parent_file') return parentFile_(b);            // 12-04 면접 피드백 PDF — 그 학생 줄의 파일만
   if (action === 'parent_logout') { var t = str_(b.token, 80); if (t) CacheService.getScriptCache().remove('pt_' + t); return { ok: true }; }
   return { ok: false, error: 'unknown action' };
 }
@@ -526,9 +528,9 @@ function parentData_(b) {
   var mine = function (tab) { return pRowsT_(tab).filter(function (r) { return r['학생코드'] === sc; }); };
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var since = Utilities.formatDate(new Date(Date.now() - 120 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
-  var bans = String(st['반들'] || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+  var bans = String(st['반들'] || '').split(',').map(function (x) { return tBanKey_(x); }).filter(String);   // 12-04 반 이름은 띄어쓰기 등 무시하고 맞춤
   var notices = pRowsT_('공지').filter(function (r) {
-    var br = String(r['지점'] || '전체'), ban = String(r['반'] || '').trim();
+    var br = String(r['지점'] || '전체'), ban = tBanKey_(r['반']);
     return r['보임'] === '예' && (!pDay_(r['끝날짜']) || pDay_(r['끝날짜']) >= today) &&
            (br === '전체' || br === st['지점']) && (!ban || bans.indexOf(ban) >= 0);
   }).map(function (r) { return { d: pDay_(r['날짜']), t: String(r['제목']), x: String(r['본문']) }; });
@@ -537,11 +539,12 @@ function parentData_(b) {
     ok: true,
     picks: sess.n,
     student: { n: String(st['표시이름'] || ''),   /* 12-03 원장님: 학부모 화면엔 전체 이름 */ br: String(st['지점']), g: pGradeLabel_(st['학교'], st['학년']), tests: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
-    tests: mine('주간테스트').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; }),
+    tests: mine('주간테스트').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; })
+                            .sort(function (a, c) { return a.d < c.d ? 1 : a.d > c.d ? -1 : 0; }),
     attend: mine('출결').filter(function (r) { return pDay_(r['날짜']) >= since; })
                        .map(function (r) { return { d: pDay_(r['날짜']), ban: String(r['반']), s: String(r['상태']), m: String(r['메모'] || '') }; }),
     notices: notices.slice(0, 30),
-    feedback: mine('면접피드백').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], t: String(r['제목'] || ''), x: String(r['요약'] || ''), file: !!String(r['파일ID'] || '').trim() }; })   // 파일 여는 길은 나중 — 있는지만
+    feedback: mine('면접피드백').map(function (r) { var f = String(r['파일ID'] || '').trim(); return { d: pDay_(r['날짜']), no: r['회차'], t: String(r['제목'] || ''), x: String(r['요약'] || ''), fk: f ? fbKey_(f) : '' }; })   // 12-04 파일은 fk 로 parent_file
   };
 }
 
@@ -1779,6 +1782,209 @@ function alimtalkCheck(kind) {
   var v = { 학생: '홍길동', 반: '시험 반', 날짜: atDayLabel_(tToday_()), 시험: '시험', 점수: '100 / 100점', 금액: '100,000원', 기한: '12월 10일', 종류: '수강 상담' };
   atQueue_('시험', kind, prop_('ALIMTALK_TEST_TO'), v, 'check' + Date.now());
   atFlush_();
+}
+
+/* ══ 학부모 화면 채우기 (12-04) — 공지 쓰기 · 면접 피드백 올리기/열기 · 주간 테스트 가져오기 ══════════════
+ * 설계: 로컬 검수/_작업세션/학부모화면_채우기_설계.md
+ * 공지·면접 피드백 쓰기 = notice.html (원장·실장 — 선생님 출석부 세션 tt_ 토큰 그대로). 액션 notice_* · fb_* (비밀번호 검사 앞, 서버가 역할 확인)
+ * 면접 피드백 PDF: Drive 파일 링크·ID 를 붙이거나(그 파일을 이 스크립트 주인 계정이 열 수 있어야 함) PDF 를 바로 올림(속성 FEEDBACK_FOLDER_ID 폴더에 저장).
+ *   학부모가 열 때(parent_file) 서버가 「그 학생 줄」의 파일만 DriveApp 으로 읽어 건넴 — 공유 링크를 만들지 않음, 파일 ID 는 화면에 안 감.
+ * 로그: console.time 이름표만(이름·번호 없음). */
+var N_BRANCH = ['전체', '울산', '부산'];
+function staff_(action, b) {
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('staff ' + action);
+  try {
+    var me = tMe_((b || {}).token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    if (action === 'notice_list') return nList_();
+    if (action === 'notice_save') return nSave_(b, me);
+    if (action === 'notice_delete') return sDelete_('공지', '공지ID', b.id, 'n_delete');
+    if (action === 'fb_list') return fbList_();
+    if (action === 'fb_save') return fbSave_(b);
+    if (action === 'fb_delete') return sDelete_('면접피드백', '피드백ID', b.id, 'fb_delete');
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('staff ' + action); P_REQ.on = false; }
+}
+function sId_(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+// 탭 하나에서 ID 칸으로 줄 찾아 그 줄만 쓰기(없으면 붙임). vals = { 머리: 값 } — 글자는 ' 붙여 그대로
+function sUpsert_(tab, idCol, id, vals) {
+  var lock = LockService.getScriptLock();
+  console.time('lock wait');
+  var got = lock.tryLock(8000);
+  console.timeEnd('lock wait');
+  if (!got) return false;
+  try {
+    var sh = pSheet_(tab), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow(), at = 0;
+    if (col[idCol] === undefined) return false;
+    if (n > 1) { var ids = sh.getRange(2, col[idCol] + 1, n - 1, 1).getValues(); for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === id) { at = i + 2; break; } }
+    var row = head.map(function (h) { var v = h === idCol ? id : vals[h]; return v === undefined ? '' : (typeof v === 'string' && v ? "'" + v : v); });
+    if (at) { var old = sh.getRange(at, 1, 1, head.length).getValues()[0];
+      row = row.map(function (v, i) { if (vals[head[i]] !== undefined || head[i] === idCol) return v; var o = old[i]; return typeof o === 'string' && o ? "'" + o : o; }); }
+    console.time('write ' + tab);
+    sh.getRange(at || n + 1, 1, 1, head.length).setValues([row]);
+    console.timeEnd('write ' + tab);
+    return true;
+  } finally { lock.releaseLock(); }
+}
+function sDelete_(tab, idCol, id, logKind) {
+  id = str_(id, 40);
+  if (!/^[a-z]{1,2}[0-9a-z]{4,30}$/.test(id)) return { ok: false, error: 'bad' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return { ok: false, error: 'busy' };
+  try {
+    var sh = pSheet_(tab), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    if (n < 2 || col[idCol] === undefined) return { ok: false, error: 'not found' };
+    var ids = sh.getRange(2, col[idCol] + 1, n - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === id) { sh.deleteRow(i + 2); pLog_(logKind); return { ok: true }; }
+    return { ok: false, error: 'not found' };
+  } finally { lock.releaseLock(); }
+}
+// 반 고르기 목록(학생 탭 반들, 재원) — 공지 반 칸에 그대로 씀
+function sBans_() { var m = tClasses_(); return Object.keys(m).map(function (k) { return { ban: m[k].ban, n: m[k].n }; }).sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); }); }
+
+/* ── 공지 ── */
+function nList_() {
+  var rows = pRowsT_('공지').filter(function (r) { return String(r['공지ID'] || '').trim(); }).map(function (r) {
+    return { id: String(r['공지ID']), d: pDay_(r['날짜']), br: String(r['지점'] || '전체'), ban: String(r['반'] || ''), t: String(r['제목'] || ''), x: String(r['본문'] || ''),
+             show: r['보임'] === '예', end: pDay_(r['끝날짜']) };
+  });
+  rows.sort(function (a, c) { return a.d < c.d ? 1 : a.d > c.d ? -1 : 0; });
+  return { ok: true, rows: rows, bans: sBans_(), branches: N_BRANCH };
+}
+function nSave_(b, me) {
+  var d = b.doc || {}, id = str_(d.id, 40);
+  if (id && !/^n[0-9a-z]{4,30}$/.test(id)) return { ok: false, error: 'bad' };
+  var t = str_(d.t, 100), x = str_(d.x, 3000), day = str_(d.d, 10), end = str_(d.end, 10);
+  if (!t || !x) return { ok: false, error: 'missing' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) day = tToday_();
+  if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) return { ok: false, error: 'date' };
+  var br = N_BRANCH.indexOf(d.br) >= 0 ? d.br : '전체', ban = str_(d.ban, 60);
+  if (ban) { var m = tClasses_(), k = tBanKey_(ban); ban = m[k] ? m[k].ban : ban; }        // 학생 탭 반들 글자로 맞춤
+  id = id || sId_('n');
+  if (!sUpsert_('공지', '공지ID', id, { 날짜: day, 지점: br, 반: ban, 제목: t, 본문: x, 보임: d.show === false ? '아니오' : '예', 끝날짜: end })) return { ok: false, error: 'busy' };
+  pLog_('n_save');
+  return { ok: true, id: id };
+}
+
+/* ── 면접 피드백 ── */
+function fbList_() {
+  var st = pRowsT_('학생'), names = {}, students = [];
+  st.forEach(function (r) {
+    var c = String(r['학생코드'] || ''); if (!c) return;
+    names[c] = String(r['표시이름'] || '');
+    if (r['상태'] !== '퇴원') students.push({ c: c, n: names[c], g: pGradeLabel_(r['학교'], r['학년']), br: String(r['지점'] || '') });
+  });
+  students.sort(function (a, c) { return a.n.localeCompare(c.n, 'ko'); });
+  var rows = pRowsT_('면접피드백').filter(function (r) { return String(r['피드백ID'] || '').trim(); }).map(function (r) {
+    return { id: String(r['피드백ID']), c: String(r['학생코드'] || ''), n: names[String(r['학생코드'] || '')] || '', d: pDay_(r['날짜']), no: String(r['회차'] || ''),
+             t: String(r['제목'] || ''), x: String(r['요약'] || ''), file: !!String(r['파일ID'] || '').trim() };
+  });
+  rows.sort(function (a, c) { return a.d < c.d ? 1 : a.d > c.d ? -1 : 0; });
+  return { ok: true, rows: rows, students: students, upload: !!prop_('FEEDBACK_FOLDER_ID') };
+}
+// 링크·ID 글자 → 파일 ID (드라이브 주소 /d/ID/ · ?id=ID · ID 그대로)
+function fbFileId_(v) {
+  v = String(v || '').trim();
+  var m = v.match(/\/d\/([-\w]{20,})/) || v.match(/[?&]id=([-\w]{20,})/) || v.match(/^([-\w]{20,})$/);
+  return m ? m[1] : '';
+}
+function fbSave_(b) {
+  var d = b.doc || {}, id = str_(d.id, 40);
+  if (id && !/^f[0-9a-z]{4,30}$/.test(id)) return { ok: false, error: 'bad' };
+  var code = str_(d.c, 40), have = false;
+  pRowsT_('학생').forEach(function (r) { if (String(r['학생코드']) === code) have = true; });
+  if (!have) return { ok: false, error: 'student' };
+  var vals = { 학생코드: code, 날짜: /^\d{4}-\d{2}-\d{2}$/.test(str_(d.d, 10)) ? str_(d.d, 10) : tToday_(), 회차: str_(d.no, 10), 제목: str_(d.t, 100), 요약: str_(d.x, 3000) };
+  // 파일: ① 올린 PDF(b64) → FEEDBACK_FOLDER_ID 폴더에 저장 ② 드라이브 링크·ID → 열 수 있는지 확인 ③ 둘 다 없으면 파일 칸은 그대로(고칠 때) / 빈칸(새로)
+  if (d.b64) {
+    var folder = prop_('FEEDBACK_FOLDER_ID');
+    if (!folder) return { ok: false, error: 'no_folder' };
+    var bytes = null; try { bytes = Utilities.base64Decode(String(d.b64)); } catch (err) { bytes = null; }
+    if (!bytes || bytes.length < 5 || bytes.length > 15 * 1024 * 1024) return { ok: false, error: 'file' };
+    if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== '%PDF') return { ok: false, error: 'pdf' };
+    console.time('drive upload');
+    var f = DriveApp.getFolderById(folder).createFile(Utilities.newBlob(bytes, 'application/pdf', 'feedback_' + code + '_' + Date.now() + '.pdf'));
+    console.timeEnd('drive upload');
+    vals.파일ID = f.getId();
+  } else if (d.link) {
+    var fid = fbFileId_(d.link);
+    if (!fid) return { ok: false, error: 'link' };
+    try { console.time('drive check'); var ff = DriveApp.getFileById(fid); ff.getName(); console.timeEnd('drive check'); } catch (err) { return { ok: false, error: 'link' }; }
+    vals.파일ID = fid;
+  } else if (!id) vals.파일ID = '';
+  id = id || sId_('f');
+  if (!sUpsert_('면접피드백', '피드백ID', id, vals)) return { ok: false, error: 'busy' };
+  pLog_('fb_save');
+  return { ok: true, id: id };
+}
+// 학부모: 자기 학생 줄의 파일만. fk = 파일ID 해시 앞 16자(화면에 파일 ID 를 안 보냄)
+function fbKey_(fid) { return pHash_('f:' + fid).slice(0, 16); }
+function parentFile_(b) {
+  var sess = pSessionGet_(b.token);
+  if (!sess) return { ok: false, error: 'session' };
+  var i = parseInt(b.pick, 10); if (!(i >= 0 && i < sess.s.length)) i = 0;
+  var sc = sess.s[i], fk = str_(b.fk, 20), fid = '';
+  pRowsT_('면접피드백').forEach(function (r) { var f = String(r['파일ID'] || '').trim(); if (!fid && f && r['학생코드'] === sc && fbKey_(f) === fk) fid = f; });
+  if (!fid) return { ok: false, error: 'gone' };
+  try {
+    console.time('drive read');
+    var blob = DriveApp.getFileById(fid).getBlob();
+    console.timeEnd('drive read');
+    var bytes = blob.getBytes();
+    if (bytes.length > 20 * 1024 * 1024) return { ok: false, error: 'big' };
+    pLog_('p_file');
+    return { ok: true, mime: blob.getContentType() || 'application/pdf', name: '면접피드백.pdf', b64: Utilities.base64Encode(bytes) };
+  } catch (err) { console.error('drive read'); return { ok: false, error: 'file' }; }
+}
+
+/* ── 주간 테스트 가져오기(편집기) ──
+ * 「주간테스트_가져오기」 탭: 머리 = 이름 · 학교 · 학생코드(선택) · 날짜 · 회차 · 시험 · 반 · 점수 · 만점 · 틀린단원
+ *   (PC 의 검수/_작업세션/주간테스트_옮기기.py 가 학원관리 db integ_* 에서 만든 TSV 를 붙임)
+ * 학생코드가 비면 이름(띄어쓰기 무시)+학교(너그럽게)로 학생 탭에서 딱 한 명일 때만 맞춤.
+ * 「주간테스트」 탭에 (학생코드·시험·회차) 로 덮거나 붙이고, 그 (시험·회차·반) 묶음의 반평균·등수·인원을 다시 셈(자기 아이 등수만 화면에 감).
+ * 끝나면 가져오기 탭을 비움(이름이 든 원문). 알림톡 성적 알림은 따로 alimtalkTests(날짜, 시험). */
+function testImport() {
+  var ss = pBook_(), raw = ss.getSheetByName('주간테스트_가져오기');
+  if (!raw || raw.getLastRow() < 2) { console.log('주간테스트_가져오기 탭이 비어 있습니다'); return 0; }
+  var src = pRows_(raw), stu = pRows_(pSheet_('학생')), byName = {};
+  stu.forEach(function (r) { if (r['상태'] === '퇴원') return; var k = pName_(r['표시이름']); (byName[k] = byName[k] || []).push(r); });
+  var sh = pSheet_('주간테스트'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+  if (col['반'] === undefined) { console.log('주간테스트 탭에 「반」 머리가 없습니다 — parentSetup() 을 먼저'); return 0; }
+  var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [];
+  var key = function (code, ex, no) { return code + '|' + String(ex).trim() + '|' + String(no).trim(); }, at = {};
+  vals.forEach(function (v, i) { at[key(String(v[col['학생코드']]).trim(), v[col['시험']], v[col['회차']])] = i; });
+  var put = 0, miss = 0, groups = {};
+  src.forEach(function (x) {
+    var code = String(x['학생코드'] || '').trim();
+    if (!code) {
+      var c = (byName[pName_(x['이름'])] || []).filter(function (r) { return !x['학교'] || pSchool_(r['학교']) === pSchool_(x['학교']); });
+      if (c.length !== 1) { miss++; return; }
+      code = String(c[0]['학생코드']);
+    }
+    var ex = String(x['시험'] || '').trim(), no = String(x['회차'] || '').trim(), sc = Number(x['점수']);
+    if (!ex || isNaN(sc)) { miss++; return; }
+    var row = head.map(function () { return ''; }), k = key(code, ex, no);
+    if (at[k] !== undefined) row = vals[at[k]];
+    row[col['학생코드']] = code; row[col['날짜']] = pDay_(x['날짜']); row[col['회차']] = no; row[col['시험']] = ex; row[col['반']] = String(x['반'] || '').trim();
+    row[col['점수']] = sc; row[col['만점']] = Number(x['만점']) || ''; row[col['틀린단원']] = String(x['틀린단원'] || '');
+    if (at[k] === undefined) { at[k] = vals.length; vals.push(row); } else vals[at[k]] = row;
+    groups[ex + '|' + no + '|' + row[col['반']]] = 1; put++;
+  });
+  // 묶음마다 반평균·등수·인원 다시 셈
+  Object.keys(groups).forEach(function (g) {
+    var mem = vals.filter(function (v) { return String(v[col['시험']]).trim() + '|' + String(v[col['회차']]).trim() + '|' + String(v[col['반']]).trim() === g && v[col['점수']] !== '' && !isNaN(Number(v[col['점수']])); });
+    var scores = mem.map(function (v) { return Number(v[col['점수']]); }), avg = scores.reduce(function (s, x) { return s + x; }, 0) / (scores.length || 1);
+    mem.forEach(function (v) { var s = Number(v[col['점수']]);
+      v[col['반평균']] = Math.round(avg * 10) / 10; v[col['인원']] = scores.length; v[col['등수']] = 1 + scores.filter(function (o) { return o > s; }).length; });
+  });
+  var out = vals.map(function (v) { return v.map(function (c, i) { return typeof c === 'string' && c && (head[i] === '날짜' || /^[=+\-@0-9]/.test(c)) ? "'" + c : c; }); });
+  if (out.length) sh.getRange(2, 1, out.length, head.length).setValues(out);
+  raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();
+  console.log('주간 테스트 ' + put + '줄 넣음 · 못 맞춘 줄 ' + miss + '개 · 묶음 ' + Object.keys(groups).length + '개 평균·등수 다시 셈 · 가져오기 탭 비움');
+  return put;
 }
 
 /* 편집기에서만: 출결 탭의 빈 줄(덮어쓰기로 비운 줄)을 지움 — 손님 없는 시간에 */

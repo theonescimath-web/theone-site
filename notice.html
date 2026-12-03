@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>학부모 공지·면접 피드백 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<!-- 원장·실장 전용 (12-04): 학부모 화면(parent.html)의 「공지」·「면접반 피드백」 칸을 채우는 쪽. 메뉴·sitemap 없음, 분석 도구 없음, robots Disallow.
+     로그인은 선생님 출석부(teacher.html) 카카오 세션 그대로. 자료는 앱스 스크립트 notice_* · fb_* 가 원장·실장 역할일 때만 돌려줌. 값은 textContent·value 로만. -->
+<style>
+  .np{max-width:900px;margin:0 auto;padding:20px 16px 60px}
+  .np .box{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:16px;margin-bottom:12px}
+  .np .mut{color:var(--sub,#6b7280);font-size:13.5px;line-height:1.6}
+  .np .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .np input,.np select,.np textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line,#d1d5db);border-radius:10px;min-width:0;background:#fff;color:inherit;box-sizing:border-box}
+  .np textarea{width:100%;resize:vertical}
+  .np button{font:inherit;font-size:14px;border:1px solid var(--line,#d1d5db);background:#fff;color:inherit;border-radius:10px;padding:8px 12px;cursor:pointer}
+  .np button.pri{background:var(--brand,#0b4a9c);border-color:var(--brand,#0b4a9c);color:#fff;font-weight:700}
+  .np button.danger{color:#b42318;border-color:#b42318}.np button.danger.sure{background:#b42318;color:#fff}
+  .np button:disabled{opacity:.5;cursor:default}
+  .np .tabs button[aria-pressed="true"]{background:var(--brand,#0b4a9c);border-color:var(--brand,#0b4a9c);color:#fff}
+  .np #n-msg{font-size:13.5px;color:#b45309;min-height:18px;margin-top:8px}
+  .np .it{border:1px solid var(--line,#e5e7eb);border-radius:12px;background:#fff;margin-bottom:8px}
+  .np .it.open{border-color:var(--brand,#0b4a9c)}
+  .np .sum{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;width:100%;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:transparent}
+  .np .sum b{font-size:15px}.np .sum small{font-size:12.5px;color:var(--sub,#6b7280)}
+  .np .tag{font-size:12px;border:1px solid currentColor;border-radius:999px;padding:0 7px;color:var(--sub,#6b7280)}
+  .np .tag.off{color:#b42318}
+  .np .ed{border-top:1px solid var(--line,#e5e7eb);padding:12px;display:flex;flex-direction:column;gap:10px}
+  .np .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .np label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--sub,#6b7280)}
+  .np .foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .np .empty{padding:14px;text-align:center;color:var(--sub,#6b7280)}
+  body.npage .mbar,body.npage .float,body.npage .draft{display:none!important}
+</style>
+</head>
+<body data-page="" class="npage">
+<div id="site-header"></div>
+<main class="np">
+  <div class="row" style="margin-bottom:10px"><h1 style="font-size:21px;margin:0">학부모 공지·면접 피드백</h1><span style="flex:1"></span><a href="teacher.html" class="mut">출석부로</a></div>
+  <section class="box" id="n-gate"><p class="mut" id="n-gate-t">확인하는 중…</p></section>
+  <div id="n-body" hidden>
+    <section class="box">
+      <div class="row tabs" role="group" aria-label="보기">
+        <button type="button" data-tab="notice" aria-pressed="true">공지</button>
+        <button type="button" data-tab="fb" aria-pressed="false">면접반 피드백</button>
+        <span style="flex:1"></span>
+        <button type="button" class="pri" data-act="new">새로 쓰기</button>
+      </div>
+      <p class="mut" id="n-help" style="margin:10px 0 0"></p>
+      <div class="row" id="n-filter" style="margin-top:8px" hidden><input id="n-q" type="search" placeholder="학생 이름으로 거르기" aria-label="학생 이름으로 거르기" autocomplete="off"></div>
+      <div id="n-msg" role="status"></div>
+    </section>
+    <div id="n-list"></div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script src="js/site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
+  const say = t => { $("n-msg").textContent = t || ""; };
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const ERR = { session: "출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.", forbidden: "원장·실장 계정만 쓸 수 있습니다.", busy: "서버가 바쁩니다. 다시 눌러 주세요.",
+                missing: "제목과 본문을 적어 주세요.", date: "날짜를 다시 골라 주세요.", student: "학생을 골라 주세요.", link: "드라이브 링크를 열 수 없습니다. 이 학원 구글 계정에서 열리는 파일인지 확인해 주세요.",
+                no_folder: "PDF 바로 올리기는 준비 중입니다(저장 폴더 설정 전). 드라이브 링크를 붙여 주세요.", pdf: "PDF 파일만 올릴 수 있습니다.", file: "파일을 읽지 못했습니다(15MB 아래 PDF).", "not found": "이미 지워진 줄입니다." };
+  const HELP = { notice: "학부모 화면 「공지」 칸에 보입니다. 지점·반을 고르면 그 학생 보호자에게만, 반을 비우면 그 지점 전체에. 끝날짜가 지나면 안 보입니다.",
+                 fb: "학부모 화면 「면접반 피드백」 칸에 그 학생 보호자에게만 보입니다. PDF 는 드라이브 링크를 붙이거나 바로 올립니다 — 학부모가 누르면 서버가 그 학생 것일 때만 건네줍니다(공유 링크 안 만듦)." };
+  function token() { try { const t = localStorage.getItem("t_token"), e = Number(localStorage.getItem("t_exp") || 0); return t && e > Date.now() ? t : null; } catch (e) { return null; } }
+  const S = { tab: "notice", N: null, F: null, open: null, fresh: null, dirty: false, sure: "", q: "" };
+  function gate(t) { $("n-body").hidden = true; $("n-gate").hidden = false; const p = $("n-gate-t"); p.textContent = t + " "; const a = el("a", "출석부에서 로그인"); a.href = "teacher.html"; p.appendChild(a); }
+  async function call(data) {
+    const t = token(); if (!t) { gate("출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다."); throw new Error("session"); }
+    const r = await apiPost(Object.assign({ token: t }, data), 60000);
+    if (!r || !r.ok) { const e = (r && r.error) || "bad"; if (e === "session" || e === "forbidden") gate(ERR[e]); throw new Error(e); }
+    return r;
+  }
+  async function load() {
+    say("불러오는 중…");
+    try {
+      const r = await call({ action: S.tab === "notice" ? "notice_list" : "fb_list" });
+      if (S.tab === "notice") S.N = r; else S.F = r;
+      $("n-gate").hidden = true; $("n-body").hidden = false; say(""); draw();
+    } catch (e) { if (e.message !== "session" && e.message !== "forbidden") say("불러오지 못했습니다 — 다시 열어 주세요."); }
+  }
+  function opt(sel, list, val) { list.forEach(([v, t]) => { const o = el("option", t); o.value = v; if (v === val) o.selected = true; sel.appendChild(o); }); return sel; }
+  function field(label, node) { const l = el("label", label, "f"); l.appendChild(node); return l; }
+  function inp(name, val, type) { const i = document.createElement("input"); i.dataset.f = name; if (type) i.type = type; i.value = val || ""; i.autocomplete = "off"; return i; }
+  function draw() {
+    document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === S.tab)));
+    $("n-help").textContent = HELP[S.tab]; $("n-filter").hidden = S.tab !== "fb";
+    const box = $("n-list"); box.replaceChildren();
+    const data = S.tab === "notice" ? S.N : S.F; if (!data) return;
+    let rows = (S.fresh ? [S.fresh] : []).concat(data.rows);
+    if (S.tab === "fb" && S.q) rows = rows.filter(r => r === S.fresh || r.id === S.open || String(r.n || "").includes(S.q));
+    if (!rows.length) { box.appendChild(el("div", "아직 없습니다. 「새로 쓰기」로 시작하세요.", "box empty")); return; }
+    rows.forEach(r => {
+      const open = r.id === S.open, it = el("div", null, "it" + (open ? " open" : "")); it.dataset.id = r.id;
+      const sm = el("button", null, "sum"); sm.type = "button"; sm.setAttribute("aria-expanded", String(open));
+      if (S.tab === "notice") {
+        sm.append(el("b", r.t || "(새 공지)"), el("small", [r.d, r.br, r.ban || "반 전체", r.end ? "~" + r.end : ""].filter(Boolean).join(" · ")));
+        if (!r.show) sm.appendChild(el("span", "숨김", "tag off"));
+        if (r.end && r.end < today()) sm.appendChild(el("span", "끝남", "tag"));
+      } else {
+        sm.append(el("b", r.n || "(학생 고르기)"), el("small", [r.d, r.no ? r.no + "회" : "", r.t].filter(Boolean).join(" · ")));
+        sm.appendChild(el("span", r.file ? "PDF 있음" : "PDF 없음", "tag" + (r.file ? "" : " off")));
+      }
+      if (r === S.fresh) sm.appendChild(el("small", "(저장 안 함)"));
+      it.appendChild(sm); if (open) it.appendChild(S.tab === "notice" ? nEditor(r) : fEditor(r)); box.appendChild(it);
+    });
+  }
+  function foot(r) {
+    const ft = el("div", null, "foot"), sv = el("button", "저장", "pri"); sv.type = "button"; sv.dataset.act = "save";
+    const cl = el("button", "닫기"); cl.type = "button"; cl.dataset.act = "close"; ft.append(sv, cl);
+    if (r !== S.fresh) { const sure = S.sure === r.id, d = el("button", sure ? "정말 지우기 (되돌릴 수 없음)" : "지우기", "danger" + (sure ? " sure" : "")); d.type = "button"; d.dataset.act = "del"; ft.appendChild(d); }
+    return ft;
+  }
+  function nEditor(r) {
+    const ed = el("div", null, "ed"), g = el("div", null, "grid");
+    const br = opt(document.createElement("select"), (S.N.branches || ["전체", "울산", "부산"]).map(x => [x, x]), r.br || "전체"); br.dataset.f = "br";
+    const ban = opt(document.createElement("select"), [["", "반 전체(지점 전체)"]].concat((S.N.bans || []).map(b => [b.ban, b.ban + " (" + b.n + "명)"])), r.ban || ""); ban.dataset.f = "ban";
+    if (r.ban && !(S.N.bans || []).some(b => b.ban === r.ban)) opt(ban, [[r.ban, r.ban + " (지금 학생 없음)"]], r.ban);
+    const show = opt(document.createElement("select"), [["1", "보임"], ["0", "숨김"]], r.show === false ? "0" : "1"); show.dataset.f = "show";
+    g.append(field("날짜", inp("d", r.d || today(), "date")), field("지점", br), field("반", ban), field("끝날짜(비우면 계속)", inp("end", r.end, "date")), field("보이기", show));
+    const x = document.createElement("textarea"); x.dataset.f = "x"; x.rows = 5; x.value = r.x || "";
+    ed.append(g, field("제목", inp("t", r.t)), field("본문", x), foot(r)); return ed;
+  }
+  function fEditor(r) {
+    const ed = el("div", null, "ed"), g = el("div", null, "grid");
+    const st = opt(document.createElement("select"), [["", "학생 고르기"]].concat((S.F.students || []).map(s => [s.c, s.n + " · " + [s.br, s.g].filter(Boolean).join(" ")])), r.c || ""); st.dataset.f = "c";
+    g.append(field("학생", st), field("날짜", inp("d", r.d || today(), "date")), field("회차", inp("no", r.no)));
+    const x = document.createElement("textarea"); x.dataset.f = "x"; x.rows = 4; x.value = r.x || "";
+    const link = inp("link", ""); link.placeholder = r.file ? "바꿀 때만 — 드라이브 링크" : "드라이브 파일 링크 붙이기";
+    const up = document.createElement("input"); up.type = "file"; up.accept = "application/pdf,.pdf"; up.dataset.f = "upload";
+    const fileBox = el("div", null, "grid"); fileBox.append(field("PDF — 드라이브 링크", link));
+    if (S.F.upload) fileBox.appendChild(field("또는 PDF 바로 올리기", up));
+    ed.append(g, field("제목", inp("t", r.t)), field("요약(학부모 화면에 글로 보임)", x), fileBox,
+      el("p", r.file ? "지금 PDF 있음 — 링크나 파일을 넣으면 바뀝니다." : "PDF 가 없으면 글만 보입니다.", "mut"), foot(r));
+    return ed;
+  }
+  const b64 = file => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] || ""); fr.onerror = rej; fr.readAsDataURL(file); });
+  async function save(it) {
+    const id = it.dataset.id, ed = it.querySelector(".ed"), f = n => { const x = ed.querySelector("[data-f=" + n + "]"); return x ? String(x.value || "").trim() : ""; };
+    const isNew = S.fresh && S.fresh.id === id;
+    let doc;
+    if (S.tab === "notice") {
+      doc = { id: isNew ? "" : id, d: f("d"), br: f("br"), ban: f("ban"), t: f("t"), x: f("x"), end: f("end"), show: f("show") !== "0" };
+      if (!doc.t || !doc.x) { say(ERR.missing); return; }
+    } else {
+      doc = { id: isNew ? "" : id, c: f("c"), d: f("d"), no: f("no"), t: f("t"), x: f("x") };
+      if (!doc.c) { say(ERR.student); return; }
+      const up = ed.querySelector("[data-f=upload]"), file = up && up.files && up.files[0];
+      if (file) { if (file.size > 15 * 1024 * 1024) { say(ERR.file); return; } doc.b64 = await b64(file); }
+      else if (f("link")) doc.link = f("link");
+    }
+    say("저장하는 중…"); it.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try {
+      const r = await call({ action: S.tab === "notice" ? "notice_save" : "fb_save", doc });
+      S.fresh = null; S.dirty = false; S.sure = ""; S.open = r.id; say("저장했습니다."); await load();
+    } catch (e) { say((ERR[e.message] || "저장하지 못했습니다") + " — 고친 칸은 그대로 있습니다."); it.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
+  }
+  async function remove(id) {
+    say("지우는 중…");
+    try { await call({ action: S.tab === "notice" ? "notice_delete" : "fb_delete", id }); S.open = null; S.sure = ""; S.dirty = false; say("지웠습니다."); await load(); }
+    catch (e) { say(ERR[e.message] || "지우지 못했습니다."); }
+  }
+  const leaveOk = () => !S.dirty || confirm("저장하지 않은 고침이 있습니다. 버릴까요?");
+  $("n-body").addEventListener("click", e => {
+    const tb = e.target.closest("[data-tab]");
+    if (tb) { if (tb.dataset.tab === S.tab || !leaveOk()) return; S.tab = tb.dataset.tab; S.open = null; S.fresh = null; S.dirty = false; S.sure = ""; say("");
+      if ((S.tab === "notice" ? S.N : S.F) === null) load(); else draw(); return; }
+    const sm = e.target.closest(".sum");
+    if (sm) { const id = sm.closest(".it").dataset.id; if (!leaveOk()) return;
+      if (S.fresh && S.fresh.id !== id) S.fresh = null; S.open = S.open === id ? null : id; S.dirty = false; S.sure = ""; draw(); return; }
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const a = b.dataset.act, it = b.closest(".it");
+    if (a === "new") { if (!leaveOk()) return; const id = "new" + Date.now();
+      S.fresh = S.tab === "notice" ? { id, d: today(), br: "전체", ban: "", t: "", x: "", end: "", show: true } : { id, c: "", n: "", d: today(), no: "", t: "면접 피드백", x: "", file: false };
+      S.open = id; S.dirty = false; S.sure = ""; draw(); }
+    else if (a === "save" && it) save(it);
+    else if (a === "close") { if (leaveOk()) { S.open = null; S.fresh = null; S.dirty = false; S.sure = ""; draw(); } }
+    else if (a === "del" && it) { if (S.sure === it.dataset.id) remove(it.dataset.id); else { S.sure = it.dataset.id; draw(); say("한 번 더 누르면 지워집니다. 되돌릴 수 없습니다."); } }
+  });
+  $("n-body").addEventListener("input", e => { if (e.target.id === "n-q") { S.q = e.target.value.trim(); draw(); return; } if (e.target.closest(".ed")) S.dirty = true; });
+  $("n-body").addEventListener("change", e => { if (e.target.closest(".ed")) S.dirty = true; });
+  window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  if (!apiReady()) gate("서버 주소가 없습니다.");
+  else if (!token()) gate("출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다.");
+  else load();
+})();
+</script>
+</body>
+</html>

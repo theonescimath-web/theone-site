@@ -280,11 +280,27 @@
     const nb = $("p-notices"); nb.replaceChildren();
     if (!(r.notices || []).length) { nb.className = "empty"; nb.textContent = "자료 없음"; }
     else { nb.className = ""; r.notices.forEach(n => { const d = el("div", null, "note-li"); d.append(el("b", n.t), el("small", n.d), el("p", n.x)); nb.appendChild(d); }); }
-    /* 면접반 피드백 — 지금은 제목·요약만. PDF 여는 길(파일ID)은 다음 단계 */
+    /* 면접반 피드백 — 12-04 「피드백 PDF 열기」: 서버가 이 자녀 줄의 파일일 때만 건네줌(fk = 파일 열쇠, 파일 ID 는 안 옴) */
     const fb = $("p-feedback"); fb.replaceChildren();
     if (!(r.feedback || []).length) { fb.className = "empty"; fb.textContent = "자료 없음"; }
     else { fb.className = ""; r.feedback.forEach(f => { const d = el("div", null, "note-li");
-      d.append(el("b", [f.no ? f.no + "회" : "", f.t].filter(Boolean).join(" · ")), el("small", f.d + (f.file ? " · 피드백 PDF 있음(학원에서 카톡으로 받으신 것과 같음)" : "")), el("p", f.x)); fb.appendChild(d); }); }
+      d.append(el("b", [f.no ? f.no + "회" : "", f.t].filter(Boolean).join(" · ")), el("small", f.d), el("p", f.x));
+      if (f.fk) { const b = el("button", "피드백 PDF 열기", "lnk"); b.type = "button"; b.style.marginTop = "6px"; b.onclick = () => openPdf(f.fk, b); d.appendChild(b); }
+      fb.appendChild(d); }); }
+  }
+  async function openPdf(fk, btn) {
+    const token = ss.get("p_token"); if (!token) { show("login"); return; }
+    const old = btn.textContent; btn.disabled = true; btn.textContent = "여는 중…";
+    const w = window.open("", "_blank");                         // 누른 순간 창을 열어 둠(팝업 막힘 피함)
+    try {
+      const r = await apiPost({ action: "parent_file", token, pick, fk }, 40000);
+      if (!r.ok) { if (w) w.close(); btn.textContent = r.error === "session" ? "다시 로그인해 주세요" : "열지 못했습니다"; return; }
+      const bin = atob(r.b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([a], { type: r.mime || "application/pdf" }));
+      if (w) w.location.href = url; else { const l = el("a"); l.href = url; l.download = r.name || "면접피드백.pdf"; document.body.appendChild(l); l.click(); l.remove(); }
+      setTimeout(() => URL.revokeObjectURL(url), 60000); btn.textContent = old;
+    } catch (e) { if (w) w.close(); btn.textContent = "연결이 늦습니다 — 다시 눌러 주세요"; }
+    finally { btn.disabled = false; }
   }
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
   $("p-out2").onclick = () => { ticket = null; $("p-out").onclick(); };
