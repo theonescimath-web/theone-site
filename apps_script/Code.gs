@@ -525,6 +525,8 @@ function parentData_(b) {
   var i = parseInt(b.pick, 10); if (!(i >= 0 && i < sess.s.length)) i = 0;
   var sc = sess.s[i];                                            // 토큰에 묶인 학생만 — 요청의 학생 번호는 받지 않음
   var st = pRowsT_('학생').filter(function (r) { return r['학생코드'] === sc; })[0];
+  // 12-04 학생코드를 바꾼 뒤 옛 세션(옛 코드)이면: 연결은 살아 있으니 「다시 로그인」으로(「자료 없음」 아님)
+  if (!st && pLinkedCodes_(sess.k).length) return { ok: false, error: 'session' };
   if (!st || st['상태'] === '퇴원') return { ok: false, error: 'gone' };
   var mine = function (tab) { return pRowsT_(tab).filter(function (r) { return r['학생코드'] === sc; }); };
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
