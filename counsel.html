@@ -88,7 +88,7 @@
   const SHORT = { "공통수학": "공수", "물리": "물", "화학": "화", "생명": "생", "지구": "지", "미적분2 기본": "미2기", "미적분2 심화": "미2심", "대수 기본": "대기", "대수 심화": "대심" };
   const ALL4 = ["공통수학", "물리", "화학", "생명"], HOW = ["전화", "카톡", "방문", "신청서"], KIND = ["과고 합격자반", "일반"];
   const ERR = { session: "출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.", forbidden: "원장·실장 계정만 볼 수 있습니다.",
-                busy: "서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요.", missing: "학생 이름을 적어 주세요.", not_ready: "준비 중입니다.", bad: "다시 시도해 주세요.", "not found": "이미 지워진 학생입니다." };
+                busy: "서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 눌러 주세요.", missing: "학생 이름을 적어 주세요.", not_ready: "준비 중입니다.", bad: "다시 시도해 주세요.", "not found": "이미 지워진 학생입니다." };
   function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
   const say = t => { $("c-msg").textContent = t || ""; };
   const two = n => (n < 10 ? "0" : "") + n;

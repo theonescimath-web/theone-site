@@ -67,7 +67,7 @@
   function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
   const say = t => { $("n-msg").textContent = t || ""; };
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  const ERR = { session: "출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.", forbidden: "원장·실장 계정만 쓸 수 있습니다.", busy: "서버가 바쁩니다. 다시 눌러 주세요.",
+  const ERR = { session: "출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.", forbidden: "원장·실장 계정만 쓸 수 있습니다.", busy: "서버가 바쁩니다. 다시 눌러 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 눌러 주세요.",
                 missing: "제목과 본문을 적어 주세요.", date: "날짜를 다시 골라 주세요.", student: "학생을 골라 주세요.", link: "드라이브 링크를 열 수 없습니다. 이 학원 구글 계정에서 열리는 파일인지 확인해 주세요.",
                 no_folder: "PDF 바로 올리기는 준비 중입니다(저장 폴더 설정 전). 드라이브 링크를 붙여 주세요.", pdf: "PDF 파일만 올릴 수 있습니다.", file: "파일을 읽지 못했습니다(15MB 아래 PDF).", "not found": "이미 지워진 줄입니다." };
   const HELP = { notice: "학부모 화면 「공지」 칸에 보입니다. 지점·반을 고르면 그 학생 보호자에게만, 반을 비우면 그 지점 전체에. 끝날짜가 지나면 안 보입니다.",

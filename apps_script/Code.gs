@@ -33,6 +33,7 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var action = String(body.action || 'apply');
+    if (MAINT_WRITES[action] && maintOn_()) return out_({ ok: false, error: 'maint', message: MAINT_MSG });   // 12-04 점검 중(스크립트 속성 MAINT=on) — 학부모 시트 쓰기만 멈춤, 읽기는 됨
     if (action === 'apply') return out_(apply_(body));
     if (action === 'review') return out_(review_(body));
     if (action.indexOf('parent_') === 0) return out_(parent_(action, body));   // 학부모 화면 (자기 비밀번호 대신 카카오·세션 토큰)
@@ -2000,4 +2001,129 @@ function attendCompact() {
   if (keep.length) sh.getRange(2, 1, keep.length, w).setValues(keep);
   console.log('빈 줄 ' + (vals.length - keep.length) + '개 지움');
   return vals.length - keep.length;
+}
+
+/* ── 점검 중 · 학생코드 바꾸기 (12-04) ─────────────────────────
+ * 점검: 스크립트 속성 MAINT=on 이면 학부모용 시트에 쓰는 요청은 모두 「잠시 점검 중」(error 'maint').
+ *   읽기(parent_data·teacher_boot·fee_load·consult_list 등)는 그대로. 상담 신청(apply)·후기·관리 화면 접수 시트는 다른 시트라 그대로.
+ *   parent_login 도 멈춤 — 카카오 번호가 맞으면 연결 줄을 새로 쓰기 때문(이미 로그인한 학부모는 계속 봄).
+ *   편집기에서 maintSet('on') / maintSet('off') 로 켜고 끔(또는 스크립트 속성에 직접).
+ * 바꾸기: 편집기에서 codeRemap() — 「코드_바꿈」 탭(머리 옛코드 · 새코드, 이름 없음)대로 학생코드를 한 번에 바꿈.
+ *   codeRemap('back') = 새 → 옛(되돌리기). 같은 방향으로 두 번 돌려도 이미 바뀐 칸은 그대로(두 번째는 0개).
+ *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
+var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
+  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1 };
+var MAINT_MSG = '잠시 점검 중입니다. 조금 뒤 다시 해 주세요.';
+function maintOn_() { return String(prop_('MAINT') || '').trim().toLowerCase() === 'on'; }
+function maintSet(v) {
+  var on = String(v || '').toLowerCase() === 'on';
+  if (on) PropertiesService.getScriptProperties().setProperty('MAINT', 'on'); else PropertiesService.getScriptProperties().deleteProperty('MAINT');
+  console.log('MAINT ' + (on ? 'on — 쓰기 멈춤' : 'off — 쓰기 풂'));
+  return on;
+}
+var CR_TAB = '코드_바꿈';
+var CR_PLAIN = ['학생', '연결', '주간테스트', '출결', '면접피드백', '발송'];          // 「학생코드」 칸을 바꾸는 탭
+var CR_DOC = ['정산_등록', '정산_청구', '정산_회차', '정산_마감', '정산_강사', '정산_달력'];   // ID·자료(JSON) 안의 학생 열쇠를 바꾸는 탭(정산_기록은 지난 글이라 그대로)
+var CR_NEW = /^S[2-9A-HJ-NP-Z]{8}$/;
+// 바꿈 표 읽기 → {fwd: 옛→새, back: 새→옛} 또는 {err}
+function crTable_() {
+  var sh = pBook_().getSheetByName(CR_TAB);
+  if (!sh || sh.getLastRow() < 2) return { err: CR_TAB + ' 탭이 없거나 비어 있음' };
+  var head = pHead_(sh), io = head.indexOf('옛코드'), in_ = head.indexOf('새코드');
+  if (io < 0 || in_ < 0) { io = 0; in_ = 1; }
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(2, head.length)).getValues(), fwd = {}, back = {}, bad = 0, dupO = 0, dupN = 0, fmt = 0, n = 0;
+  vals.forEach(function (r) {
+    var o = String(r[io] || '').trim(), w = String(r[in_] || '').trim();
+    if (!o && !w) return;
+    if (!o || !w) { bad++; return; }
+    if (!CR_NEW.test(w)) fmt++;
+    if (fwd[o] !== undefined) dupO++; if (back[w] !== undefined) dupN++;
+    fwd[o] = w; back[w] = o; n++;
+  });
+  var cross = Object.keys(fwd).filter(function (o) { return back[o] !== undefined; }).length;   // 옛 코드가 새 코드 칸에도 있으면 꼬임
+  if (bad || dupO || dupN || fmt || cross || !n) return { err: '바꿈 표 확인: 줄 ' + n + ' · 한 칸만 빈 줄 ' + bad + ' · 옛 겹침 ' + dupO + ' · 새 겹침 ' + dupN + ' · 새 꼴 틀림 ' + fmt + ' · 옛=새 ' + cross };
+  return { fwd: fwd, back: back, n: n };
+}
+function crStr_(s, M) {
+  if (M[s] !== undefined) return M[s];
+  var i = s.indexOf('_');
+  return (i > 0 && M[s.slice(0, i)] !== undefined) ? M[s.slice(0, i)] + s.slice(i) : s;   // 줄 ID <열쇠>_e… · _c… · _r…
+}
+function crWalk_(v, M) {
+  if (typeof v === 'string') return crStr_(v, M);
+  if (Array.isArray(v)) return v.map(function (x) { return crWalk_(x, M); });
+  if (v && typeof v === 'object') { var o = {}; Object.keys(v).forEach(function (k) { o[crStr_(k, M)] = crWalk_(v[k], M); }); return o; }
+  return v;
+}
+// 연결 탭 점검: 줄 수 · 「사용」 줄 수 · 「사용」이면서 학생 탭에 있는 코드(살아 있는 연결) 수
+function crLinks_() {
+  var live = {}; pRows_(pSheet_('학생')).forEach(function (r) { if (r['학생코드']) live[String(r['학생코드'])] = 1; });
+  var rows = pRows_(pSheet_('연결')), use = rows.filter(function (r) { return r['상태'] === '사용'; });
+  return { 줄: rows.length, 사용: use.length, 이어짐: use.filter(function (r) { return live[String(r['학생코드'])]; }).length };
+}
+// 한 탭의 한 칸(또는 ID·자료 두 칸)을 바꿈. 읽기만 하려면 dry=true. 돌려줌 {줄, 바꿈, 남은옛, 이미새, 모름}
+function crTab_(tab, M, other, dry) {
+  var ss = pBook_(), sh = ss.getSheetByName(tab), res = { 탭: tab, 줄: 0, 바꿈: 0, 남은옛: 0, 이미새: 0, 모름: 0 };
+  if (!sh || sh.getLastRow() < 2) return res;
+  var head = pHead_(sh), n = sh.getLastRow() - 1;
+  res.줄 = n;
+  var key = function (s) { var i = s.indexOf('_'); return i > 0 ? s.slice(0, i) : s; };
+  var tally = function (s, isId) {   // 바꾸기 전 값 s 를 셈
+    if (!s) return; var k = isId ? key(s) : s;
+    if (M[k] !== undefined) res.남은옛++; else if (other[k] !== undefined) res.이미새++; else if (!/^신청:/.test(k)) res.모름++;
+  };
+  if (CR_DOC.indexOf(tab) < 0) {
+    var c = head.indexOf('학생코드'); if (c < 0) return res;
+    var rg = sh.getRange(2, c + 1, n, 1), vals = rg.getValues(), ch = 0;
+    var out = vals.map(function (r) {
+      var v = r[0]; if (typeof v !== 'string' || v === '') return [v];
+      var s = v.trim(); tally(s, false);
+      var w = M[s] !== undefined ? M[s] : s; if (w !== s) ch++;
+      return ["'" + w];
+    });
+    res.바꿈 = ch;
+    if (ch && !dry) rg.setValues(out);
+    return res;
+  }
+  var ci = head.indexOf('ID'), cd = head.indexOf('자료'); if (ci < 0 || cd < 0) return res;
+  var ids = sh.getRange(2, ci + 1, n, 1).getValues(), docs = sh.getRange(2, cd + 1, n, 1).getValues(), ch2 = 0, oi = [], od = [];
+  var person = tab === '정산_등록' || tab === '정산_청구';
+  for (var i = 0; i < n; i++) {
+    var id = String(ids[i][0] || '').trim(), raw = String(docs[i][0] || ''), nid = id, nraw = raw;
+    if (person) tally(id, true);
+    if (id) nid = crStr_(id, M);
+    if (raw) { try { var d = JSON.parse(raw), nd = crWalk_(d, M), s2 = JSON.stringify(nd); if (s2 !== JSON.stringify(d)) nraw = s2; } catch (err) { /* JSON 아닌 칸은 그대로 */ } }
+    if (nid !== id || nraw !== raw) ch2++;
+    oi.push([typeof ids[i][0] === 'string' && ids[i][0] !== '' ? "'" + nid : ids[i][0]]);
+    od.push([typeof docs[i][0] === 'string' && docs[i][0] !== '' ? "'" + nraw : docs[i][0]]);
+  }
+  res.바꿈 = ch2;
+  if (ch2 && !dry) { sh.getRange(2, ci + 1, n, 1).setValues(oi); sh.getRange(2, cd + 1, n, 1).setValues(od); }
+  return res;
+}
+// 편집기에서: codeRemap() 옛→새 · codeRemap('back') 새→옛 · codeRemap('check') 바꾸지 않고 셈만
+function codeRemap(dir) {
+  dir = String(dir || 'fwd');
+  var check = dir === 'check';
+  if (!check && !maintOn_()) { console.log('MAINT 가 on 이 아님 — maintSet(\'on\') 먼저'); return { ok: false, error: 'maint_off' }; }
+  var T = crTable_();
+  if (T.err) { console.log(T.err); return { ok: false, error: T.err }; }
+  var M = dir === 'back' ? T.back : T.fwd, other = dir === 'back' ? T.fwd : T.back;
+  var lock = LockService.getScriptLock();
+  if (!check && !lock.tryLock(30000)) { console.log('잠금 못 잡음 — 잠시 뒤 다시'); return { ok: false, error: 'busy' }; }
+  try {
+    var before = crLinks_(), tabs = [];
+    console.log('바꿈 표 ' + T.n + '줄 · 방향 ' + (dir === 'back' ? '새→옛' : '옛→새') + (check ? ' (셈만)' : ''));
+    console.log('연결 전: 줄 ' + before.줄 + ' · 사용 ' + before.사용 + ' · 이어짐 ' + before.이어짐);
+    CR_PLAIN.concat(CR_DOC).forEach(function (tab) {
+      var r = crTab_(tab, M, other, check); tabs.push(r);
+      console.log(tab + ': 줄 ' + r.줄 + ' · 바꿈 ' + r.바꿈 + ' · (전) 옛 ' + r.남은옛 + ' · 이미 새 ' + r.이미새 + ' · 표에 없음 ' + r.모름);
+    });
+    if (!check) SpreadsheetApp.flush();
+    var after = crLinks_();
+    console.log('연결 뒤: 줄 ' + after.줄 + ' · 사용 ' + after.사용 + ' · 이어짐 ' + after.이어짐 +
+                (after.줄 === before.줄 && after.사용 === before.사용 && after.이어짐 === before.이어짐 ? ' — 같음' : ' — ★ 다름: 되돌리기 검토'));
+    if (!check) pLog_('code_remap_' + (dir === 'back' ? 'back' : 'fwd'));
+    return { ok: true, dir: dir, n: T.n, before: before, after: after, tabs: tabs };
+  } finally { if (!check) lock.releaseLock(); }
 }

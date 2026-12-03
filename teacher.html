@@ -168,7 +168,7 @@
   const say = (id, t) => { $(id).textContent = t || ""; };
   function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
   const ERR = { not_ready: "출석부 로그인 준비 중입니다.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.",
-                busy: "잠시 뒤 다시 시도해 주세요.", expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.",
+                busy: "잠시 뒤 다시 시도해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.",
                 missing: "이름과 담당 과목을 넣어 주세요.", blocked: "사용이 멈춘 계정입니다. 원장님께 문의해 주세요.",
                 session: "로그인이 끝났습니다. 다시 로그인해 주세요.", forbidden: "이 반 출석부를 볼 권한이 없습니다.",
                 future: "오늘 뒤 날짜는 적을 수 없습니다.", old: "너무 지난 날짜입니다. 실장님께 문의해 주세요.",
@@ -283,7 +283,7 @@
    * 같은 반·날짜 저장은 줄 세움(앞 것이 끝나야 다음 것 — 덮어쓰기 순서 지킴). 안 보낸 것은 이 기기에만 잠시 둠(보내면 지움). */
   const S = { boot: null, by: {}, people: {}, sg: {}, date: "", ban: "", view: null, marks: {}, dirty: false, loading: "" };
   const Q = {};                                             // 반키|날짜 → { ban, date, next, running, state, err, failed }
-  const QERR = { net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨" };
+  const QERR = { net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨", maint: "점검 중 — 조금 뒤 「다시 보내기」" };
   function bad(r) {
     if (r && r.error === "session") { dropToken(); show("login"); say("t-msg", ERR.session); return true; }
     return false;
@@ -517,7 +517,7 @@
     else if (q && q.state === "ok") { s.textContent = "저장됨 ✓"; s.classList.add("ok"); }
     else if (q && q.state === "fail") {
       s.textContent = "저장 못 함 (" + (QERR[q.err] || ERR[q.err] || q.err) + ")"; s.classList.add("fail");
-      if (["net", "busy", "bad"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
+      if (["net", "busy", "bad", "maint"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
     }
     // 위 줄: 다른 반·날짜까지 모아서
     const all = Object.keys(Q).map(k => Q[k]), fail = all.filter(x => x.state === "fail"), sending = all.filter(x => x.state === "sending");

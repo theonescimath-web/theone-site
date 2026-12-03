@@ -127,7 +127,7 @@
   const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
   const say = (id, t) => { $(id).textContent = t || ""; };
   const ERR = { not_ready: "카카오 로그인 준비 중입니다.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.",
-                busy: "잠시 뒤 다시 시도해 주세요.", locked: "여러 번 틀려 잠시 잠겼습니다. 30분 뒤 다시 하시거나 학원으로 연락 주세요.",
+                busy: "잠시 뒤 다시 시도해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", locked: "여러 번 틀려 잠시 잠겼습니다. 30분 뒤 다시 하시거나 학원으로 연락 주세요.",
                 expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", notfound: "입력하신 정보로 찾지 못했습니다. 학원에 문의해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요.",
                 gone: "볼 수 있는 자료가 없습니다. 학원으로 연락 주세요.", bad: "다시 로그인해 주세요." };
   let ticket = null, picks = [], pick = 0;
