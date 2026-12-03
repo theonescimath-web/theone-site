@@ -91,13 +91,18 @@ function apply_(b) {
   var id = Utilities.getUuid().slice(0, 8);
   var now = new Date();
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  console.time('apply lock wait');
+  var got = lock.tryLock(5000);                 // 12-03: 20초 waitLock → 5초 tryLock. 못 잡아도 appendRow 는 함(신청을 잃지 않게)
+  console.timeEnd('apply lock wait');
   try {
+    console.time('apply write');
     sheet_(SHEET_CONSULT, HEAD_CONSULT).appendRow([
       now, d.type, d.campus, cell_(d.student), cell_(d.school), cell_(d.grade), cell_(d.tel), cell_(d.hope),
       cell_(d.memo), cell_(d.seminar), d.people, STATUS[0], '', id]);
-  } finally { lock.releaseLock(); }
+    console.timeEnd('apply write');
+  } finally { if (got) lock.releaseLock(); }
 
+  console.time('apply mail');
   try {
     MailApp.sendEmail({
       to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
@@ -115,6 +120,7 @@ function apply_(b) {
       ].join('\n')
     });
   } catch (err) { console.error('mail', err); }
+  console.timeEnd('apply mail');
   return { ok: true, id: id };
 }
 
@@ -136,7 +142,7 @@ function update_(b) {
   var sh = sheet_(SHEET_CONSULT, HEAD_CONSULT);
   var col = colIndex_(HEAD_CONSULT);
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(5000)) return { ok: false, error: 'busy' };     // 12-03: waitLock(20초) → tryLock(5초)
   try {
     var r = findRow_(sh, col['ID'], id);
     if (!r) return { ok: false, error: 'not found' };
@@ -196,17 +202,19 @@ function review_(b) {
   if (d.text.length < 10) return { ok: false, error: 'short' };
   var id = Utilities.getUuid().slice(0, 8);
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var got = lock.tryLock(5000);                 // 12-03: waitLock(20초) → tryLock(5초), 못 잡아도 appendRow
   try {
     sheet_(SHEET_REVIEW, HEAD_REVIEW).appendRow([new Date(), cell_(d.name), cell_(d.grade), cell_(d.subject), stars,
                                                  cell_(d.text), REVIEW_STATUS[0], id, d.kind]);
-  } finally { lock.releaseLock(); }
+  } finally { if (got) lock.releaseLock(); }
+  console.time('review mail');
   try {
     MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
       subject: '[홈페이지] 새 ' + d.kind + ' (승인 대기) — ' + d.grade + ' ' + d.subject,
       body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject + '\n\n' + d.text +
             '\n\n관리 화면에서 「승인」해야 홈페이지에 보입니다: https://theonemathsci.com/admin.html' });
   } catch (err) { console.error('mail', err); }
+  console.timeEnd('review mail');
   return { ok: true };
 }
 // 김철수 → 김○○ (첫 글자만 남김)
@@ -245,7 +253,7 @@ function reviewUpdate_(b) {
   if (!id || REVIEW_STATUS.indexOf(b.status) < 0) return { ok: false, error: 'bad' };
   var sh = sheet_(SHEET_REVIEW, HEAD_REVIEW), col = colIndex_(HEAD_REVIEW);
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(5000)) return { ok: false, error: 'busy' };     // 12-03: waitLock(20초) → tryLock(5초)
   try {
     var r = findRow_(sh, col['ID'], id);
     if (!r) return { ok: false, error: 'not found' };
@@ -276,7 +284,7 @@ function fmt_(v) {
 }
 function book_() {
   var id = prop_('SHEET_ID');
-  if (id) return SpreadsheetApp.openById(id);
+  if (id) { console.time('open 접수 sheet'); var bk = SpreadsheetApp.openById(id); console.timeEnd('open 접수 sheet'); return bk; }
   var ss = SpreadsheetApp.create('더원 홈페이지 접수');
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
   return ss;
@@ -396,13 +404,18 @@ function kakaoUserId_(code, redirect) {
                redirect_uri: redirect || prop_('KAKAO_REDIRECT_URI'), code: code };
   var secret = prop_('KAKAO_CLIENT_SECRET');
   if (secret) form.client_secret = secret;
+  // 재시도 없음: 한 번 실패하면 바로 null(화면이 「다시 눌러 주세요」). UrlFetchApp 엔 시간 한도 옵션이 없어 느리면 그대로 기다림 → 이름표로 잼
+  console.time('kakao token');
   var r = UrlFetchApp.fetch('https://kauth.kakao.com/oauth/token', {
     method: 'post', contentType: 'application/x-www-form-urlencoded;charset=utf-8', payload: form, muteHttpExceptions: true });
+  console.timeEnd('kakao token');
   if (r.getResponseCode() !== 200) { console.error('kakao token ' + r.getResponseCode()); return null; }
   var at = (JSON.parse(r.getContentText()) || {}).access_token;
   if (!at) return null;
+  console.time('kakao me');
   var me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
     method: 'get', headers: { Authorization: 'Bearer ' + at }, muteHttpExceptions: true });
+  console.timeEnd('kakao me');
   if (me.getResponseCode() !== 200) { console.error('kakao me ' + me.getResponseCode()); return null; }
   var j = JSON.parse(me.getContentText()) || {}, id = j.id;
   if (id === undefined || id === null) return null;
@@ -650,14 +663,16 @@ function pFlush_() {
   if (links.length) {
     console.time('write links');
     var lock = LockService.getScriptLock();
-    if (lock.tryLock(8000)) {
+    if (lock.tryLock(5000)) {
       try { var sh = pSheet_('연결'); sh.getRange(sh.getLastRow() + 1, 1, links.length, links[0].length).setValues(links); }
       finally { lock.releaseLock(); }
     } else console.error('link lock');
     console.timeEnd('write links');
   }
   if (log.length) {
+    console.time('write log');
     try { var lg = pSheet_('기록'); lg.getRange(lg.getLastRow() + 1, 1, log.length, 2).setValues(log); } catch (err) { console.error('plog'); }
+    console.timeEnd('write log');
   }
 }
 function pLinkedCodes_(kh) {
@@ -723,16 +738,19 @@ function parentSetup() {
  * 흐름: teacher.html 카카오 로그인(리다이렉트 KAKAO_TEACHER_REDIRECT_URI) → teacher_login(code)
  *   → 「선생님」 탭에 카카오해시 줄이 없으면 신청표(ticket 15분) → teacher_apply(이름·과목) → 상태 「대기」 + 학원 메일
  *   → 원장님이 admin.html 「선생님 계정」(비밀번호)에서 승인·역할·담당반 / 끊기 (tadmin_list · tadmin_update)
- *   → 승인이면 세션 토큰(CacheService 'tt_' 8시간). 요청마다 「선생님」 탭을 다시 봐서 끊기·역할 바뀜이 바로 먹음.
- * 권한(서버가 진실): 선생님 = 「선생님」 탭 담당반(쉼표, 학생 탭 반들 글자)만 · 고치기 7일까지 · 보기 62일까지
- *                    실장·원장 = 모든 반 · 지난 날 제한 없음. 미래 날짜는 아무도 못 적음.
+ *   → 승인이면 세션 토큰(CacheService 'tt_' 8시간) + 처음 자료 한 번에(boot: 볼 반 전부의 명단 + 지난 14일 출결).
+ *      화면은 받아 둔 범위 안에선 서버를 안 부름. 범위 밖 날짜만 teacher_roster. 다시 열 때는 teacher_boot.
+ *   요청마다 「선생님」 탭을 다시 봐서 끊기·역할 바뀜이 바로 먹음(토큰엔 카카오해시만).
+ * 권한(서버가 진실): 선생님(강사) = 담당반 중 클리닉 아닌 반 · 조교 = 담당반 중 「클리닉」 반(12-03 원장님 「클리닉은 조교 전용」)
+ *                    둘 다 고치기 7일까지 · 보기 62일까지 / 실장·원장 = 모든 반 · 지난 날 제한 없음. 미래 날짜는 아무도 못 적음.
  * 반 = 학생 탭 「반들」 글자. 같음 판정은 tBanKey_(띄어쓰기·-·가운뎃점·괄호 빼고 소문자).
  * 출결 원본 = 이 시트 「출결」 탭 하나(학부모 화면 parentData_ 가 같은 탭을 읽음). 저장 = 그날·그 반 줄을 한 번에 덮어씀.
- * 로그: console.time 이름표만(번호·해시·이름 없음). 기록 탭엔 종류·시각만. */
-var T_ROLES = ['선생님', '실장', '원장'];
+ * 로그: console.time 이름표만(번호·해시·이름 없음). 기록 탭엔 종류·시각만. 이름표 뜻은 설계.md 6절 표. */
+var T_ROLES = ['선생님', '조교', '실장', '원장'];
 var T_STATUS = ['대기', '승인', '끊음'];
 var T_MARKS = ['출석', '결석', '지각', '조퇴', '보강(영상)'];
-var T_SESSION_SEC = 28800, T_TICKET_SEC = 900, T_EDIT_DAYS = 7, T_VIEW_DAYS = 62, T_PENDING_MAX = 30, T_ROWS_MAX = 120;
+var T_SESSION_SEC = 28800, T_TICKET_SEC = 900, T_EDIT_DAYS = 7, T_VIEW_DAYS = 62, T_BOOT_DAYS = 14;
+var T_PENDING_MAX = 30, T_ROWS_MAX = 120, T_LOCK_MS = 8000;
 
 function teacherReady_() {
   return !!(prop_('KAKAO_REST_KEY') && prop_('KAKAO_TEACHER_REDIRECT_URI') && prop_('PARENT_SHEET_ID') && prop_('PARENT_SALT'));
@@ -750,7 +768,7 @@ function teacher_(action, b) {
 function teacherRoute_(action, b) {
   if (action === 'teacher_login') return tLogin_(b);
   if (action === 'teacher_apply') return tApply_(b);
-  if (action === 'teacher_home') return tHome_(b);
+  if (action === 'teacher_boot' || action === 'teacher_home') return tBootReq_(b);
   if (action === 'teacher_roster') return tRoster_(b);
   if (action === 'teacher_save') return tSave_(b);
   if (action === 'teacher_logout') { var t = str_(b.token, 80); if (/^[0-9a-f]{64}$/.test(t)) CacheService.getScriptCache().remove('tt_' + t); return { ok: true }; }
@@ -760,24 +778,32 @@ function teacherRoute_(action, b) {
 function tBanKey_(v) { return String(v || '').replace(/[\s\-·()（）]/g, '').toLowerCase(); }
 function tBans_(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(String); }
 function tToday_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'); }
+function tDayAdd_(d, n) { var t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function tIsClinic_(v) { return tBanKey_(v).indexOf('클리닉') >= 0; }
+// 담당반이 역할과 맞는지: 선생님(강사) = 클리닉 아닌 반 · 조교 = 클리닉 반 · 실장·원장 = 모두
+function tRoleOk_(role, ban) { if (role === '조교') return tIsClinic_(ban); if (role === '선생님') return !tIsClinic_(ban); return true; }
 function tFind_(kh) {
   var rows = pRowsT_('선생님');
   for (var i = 0; i < rows.length; i++) if (rows[i]['카카오해시'] === kh) return { i: i, r: rows[i] };
   return null;
 }
-// 토큰 → 지금 「선생님」 탭 줄(승인만). 토큰엔 카카오해시만 두고 역할·담당반은 매번 탭에서
+// 카카오해시 → 지금 「선생님」 탭 줄(승인만)
+function tMeOf_(kh) {
+  var hit = kh ? tFind_(kh) : null;
+  if (!hit || hit.r['상태'] !== '승인') return null;
+  var role = T_ROLES.indexOf(String(hit.r['역할'])) >= 0 ? String(hit.r['역할']) : '선생님';
+  var bans = tBans_(hit.r['담당반']).filter(function (bn) { return tRoleOk_(role, bn); });
+  return { k: kh, name: String(hit.r['이름'] || ''), subj: String(hit.r['과목'] || ''), role: role,
+           all: role === '실장' || role === '원장', bans: bans, keys: bans.map(tBanKey_) };
+}
 function tMe_(token) {
   token = str_(token, 80);
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   var v = CacheService.getScriptCache().get('tt_' + token), s = null;
   try { s = v ? JSON.parse(v) : null; } catch (err) { s = null; }
-  var hit = (s && s.k) ? tFind_(s.k) : null;
-  if (!hit || hit.r['상태'] !== '승인') return null;
-  var role = T_ROLES.indexOf(String(hit.r['역할'])) >= 0 ? String(hit.r['역할']) : '선생님';
-  var bans = tBans_(hit.r['담당반']);
-  return { k: s.k, name: String(hit.r['이름'] || ''), subj: String(hit.r['과목'] || ''), role: role, all: role !== '선생님', bans: bans, keys: bans.map(tBanKey_) };
+  return (s && s.k) ? tMeOf_(s.k) : null;
 }
-function tCan_(me, key) { return me.all || me.keys.indexOf(key) >= 0; }
+function tCan_(me, key) { return me.all || (me.keys.indexOf(key) >= 0 && tRoleOk_(me.role, key)); }
 // 재원 학생의 반들 → { 반키: { ban: 학생 탭 글자, n: 학생 수 } }
 function tClasses_() {
   var m = {};
@@ -798,7 +824,7 @@ function tStudents_(key) {
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
   return out;
 }
-// 날짜 검사: 형식·실제 날짜·미래 아님·선생님은 보기 62일, 고치기 7일
+// 날짜 검사: 형식·실제 날짜·미래 아님·선생님·조교는 보기 62일, 고치기 7일
 function tDay_(v, me) {
   var d = str_(v, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, error: 'date' };
@@ -811,15 +837,54 @@ function tDay_(v, me) {
   return { ok: true, d: d, edit: me.all || age <= T_EDIT_DAYS };
 }
 
+/* 처음 자료 한 번에: 볼 반 전부의 명단 + 지난 T_BOOT_DAYS 일 출결. 학생 이름은 people 에 한 번만
+ * classes: [{ ban, s: [학생코드…(이름순)], r: { 날짜: { 학생코드: [상태, 메모] } }, l: { 날짜: [적은사람, 적은시각] } }] */
+function tBoot_(me) {
+  var today = tToday_(), from = tDayAdd_(today, -(T_BOOT_DAYS - 1));
+  var students = pRowsT_('학생'), att = pRowsT_('출결');
+  console.time('boot build');
+  var people = {}, cls = {}, lastAt = {};
+  students.forEach(function (r) {
+    var c = String(r['학생코드'] || ''); if (r['상태'] === '퇴원' || !c) return;
+    tBans_(r['반들']).forEach(function (bn) {
+      var k = tBanKey_(bn); if (!k || !tCan_(me, k)) return;
+      if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} };
+      if (cls[k].s.indexOf(c) < 0) cls[k].s.push(c);
+      people[c] = String(r['표시이름'] || '');
+    });
+  });
+  if (!me.all) me.bans.forEach(function (bn) { var k = tBanKey_(bn); if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} }; });
+  var need = {};
+  att.forEach(function (r) {
+    var d = pDay_(r['날짜']); if (d < from || d > today) return;
+    var k = tBanKey_(r['반']), x = cls[k]; if (!x) return;
+    var c = String(r['학생코드'] || '').trim(); if (!c) return;
+    (x.r[d] = x.r[d] || {})[c] = [String(r['상태'] || ''), String(r['메모'] || '')];
+    if (people[c] === undefined) need[c] = 1;
+    var at = r['적은시각'] instanceof Date ? r['적은시각'] : null;
+    if (at && (!lastAt[k + '|' + d] || at > lastAt[k + '|' + d])) { lastAt[k + '|' + d] = at; x.l[d] = [String(r['적은사람'] || ''), fmt_(at)]; }
+  });
+  if (Object.keys(need).length) students.forEach(function (r) { var c = String(r['학생코드'] || ''); if (need[c]) people[c] = String(r['표시이름'] || ''); });
+  var list = Object.keys(cls).map(function (k) {
+    var x = cls[k]; x.s.sort(function (a, b) { return String(people[a] || '').localeCompare(String(people[b] || ''), 'ko'); }); return x; });
+  list.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
+  console.timeEnd('boot build');
+  return { ok: true, me: { name: me.name, role: me.role, subj: me.subj }, today: today, from: from,
+           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS, people: people, classes: list };
+}
+function tBootReq_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  return tBoot_(me);
+}
+
 function tLogin_(b) {
   var code = str_(b.code, 512);
   if (!code || !/^[\w-]+$/.test(code)) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
   pGlobalCount_();
   var ku = null;
-  console.time('kakao');
   try { ku = kakaoUserId_(code, prop_('KAKAO_TEACHER_REDIRECT_URI')); } catch (err) { console.error('kakao'); }
-  console.timeEnd('kakao');
   if (!ku) { pLog_('t_login_fail'); return { ok: false, error: 'kakao' }; }
   var kh = pHash_('k:' + ku.id); ku = null;                       // 회원번호·전화번호는 여기서 버림
   var hit = tFind_(kh);
@@ -834,7 +899,7 @@ function tLogin_(b) {
   pLog_('t_login_ok');
   var token = pRandom_();
   CacheService.getScriptCache().put('tt_' + token, JSON.stringify({ k: kh }), T_SESSION_SEC);
-  return { ok: true, token: token, ttl: T_SESSION_SEC };
+  return { ok: true, token: token, ttl: T_SESSION_SEC, boot: tBoot_(tMeOf_(kh)) };   // 로그인과 처음 자료를 한 번에(왕복 하나 줄임)
 }
 
 /* 처음 한 번: 이름·담당 과목 → 「선생님」 탭에 대기 줄 하나(카카오 계정 하나에 한 줄) */
@@ -849,36 +914,31 @@ function tApply_(b) {
   if (tFind_(kh)) { cache.remove('tx_' + ticket); return { ok: true, pending: true }; }
   if (pRowsT_('선생님').filter(function (r) { return r['상태'] === '대기'; }).length >= T_PENDING_MAX) return { ok: false, error: 'busy' };
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  console.time('lock wait');
+  var got = lock.tryLock(T_LOCK_MS);
+  console.timeEnd('lock wait');
+  if (!got) return { ok: false, error: 'busy' };
   try {
+    console.time('write apply');
     var sh = pSheet_('선생님'), head = pHead_(sh);
     var v = { 카카오해시: kh, 이름: cell_(name), 과목: cell_(subj), 역할: '선생님', 상태: '대기', 신청시각: new Date(), 승인시각: '', 담당반: '' };
     sh.getRange(sh.getLastRow() + 1, 1, 1, head.length).setValues([head.map(function (h) { return v[h] !== undefined ? v[h] : ''; })]);
+    console.timeEnd('write apply');
   } finally { lock.releaseLock(); }
   cache.remove('tx_' + ticket);
   pLog_('t_apply');
+  console.time('mail');
   try {
     MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
       subject: '[선생님 출석부] 새 계정 신청 — 승인 대기 (' + name + ' · ' + subj + ')',
       body: '선생님 출석부에 새 계정 신청이 들어왔습니다.\n\n이름: ' + name + '\n담당 과목: ' + subj +
             '\n\n관리 화면 「선생님 계정」에서 승인·역할·담당반을 정해 주세요: https://theonemathsci.com/admin.html\n시각: ' + fmt_(new Date()) });
   } catch (err) { console.error('mail'); }
+  console.timeEnd('mail');
   return { ok: true, pending: true };
 }
 
-/* 내 반 목록. 선생님은 담당반만(학생이 지금 없는 담당반도 0명으로 보임) */
-function tHome_(b) {
-  var me = tMe_(b.token);
-  if (!me) return { ok: false, error: 'session' };
-  var m = tClasses_(), list = [];
-  Object.keys(m).forEach(function (k) { if (tCan_(me, k)) list.push({ ban: m[k].ban, n: m[k].n }); });
-  if (!me.all) me.bans.forEach(function (bn) { if (!m[tBanKey_(bn)]) list.push({ ban: bn, n: 0 }); });
-  list.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
-  return { ok: true, me: { name: me.name, role: me.role, subj: me.subj }, classes: list, today: tToday_(),
-           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS };
-}
-
-/* 그날 그 반 명단 + 이미 적힌 값 */
+/* 받아 둔 범위(지난 14일) 밖 날짜: 그날 그 반 명단 + 이미 적힌 값 */
 function tRoster_(b) {
   var me = tMe_(b.token);
   if (!me) return { ok: false, error: 'session' };
@@ -920,7 +980,10 @@ function tSave_(b) {
   tStudents_(key).forEach(function (s) { info[s.c] = s; });
   var banName = (tClasses_()[key] || {}).ban || '';
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) return { ok: false, error: 'busy' };
+  console.time('lock wait');
+  var got = lock.tryLock(T_LOCK_MS);
+  console.timeEnd('lock wait');
+  if (!got) return { ok: false, error: 'busy' };
   var now = new Date(), saved = 0;
   try {
     console.time('read 출결(lock)');
@@ -977,7 +1040,7 @@ function tAdminList_() {
              bans: tBans_(r['담당반']) };
   });
   rows.reverse();
-  var m = tClasses_(), classes = Object.keys(m).map(function (k) { return { ban: m[k].ban, n: m[k].n }; });
+  var m = tClasses_(), classes = Object.keys(m).map(function (k) { return { ban: m[k].ban, n: m[k].n, clinic: tIsClinic_(k) }; });
   classes.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
   return { ok: true, rows: rows, classes: classes, roles: T_ROLES, status: T_STATUS };
 }
@@ -988,10 +1051,11 @@ function tAdminUpdate_(b) {
   var m = tClasses_(), bans = [], seen = {};
   (Array.isArray(b.bans) ? b.bans.slice(0, 80) : []).forEach(function (x) {
     var k = tBanKey_(str_(x, 60)); if (!k || seen[k]) return; seen[k] = 1;
-    bans.push(m[k] ? m[k].ban : str_(x, 60));                       // 학생 탭 글자로 맞춤(지금 학생 없는 반은 적은 그대로)
+    var bn = m[k] ? m[k].ban : str_(x, 60);                            // 학생 탭 글자로 맞춤(지금 학생 없는 반은 적은 그대로)
+    if (tRoleOk_(b.role, bn)) bans.push(bn);                           // 강사 = 클리닉 뺌 · 조교 = 클리닉만
   });
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
   try {
     var sh = pSheet_('선생님'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
     if (n < 2) return { ok: false, error: 'not found' };

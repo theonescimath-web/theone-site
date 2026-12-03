@@ -239,12 +239,15 @@ $("rowsR").addEventListener("change",async e=>{
 });
 
 /* ── 선생님 계정 (대기 → 승인·역할·담당반 / 끊기) ── */
-let TR=[],TCL=[],TROLES=["선생님","실장","원장"];
 const tkey=s=>String(s||"").replace(/[\s\-·()（）]/g,"").toLowerCase();
+let TR=[],TCL=[],TROLES=["선생님","조교","실장","원장"];
+/* 12-03 원장님 「클리닉은 조교선생님들 전용」: 조교 = 「클리닉」 반만 · 선생님(강사) = 클리닉 뺀 반 · 실장·원장 = 모든 반(고르기 안 씀) */
+const isClinic=b=>tkey(b).includes("클리닉");
+const roleOk=(role,b)=>role==="조교"?isClinic(b):role==="선생님"?!isClinic(b):true;
 /* 추천: 반 이름(요일 꼬리 뺌)이 data.js 수업명(또는 수업명+「내신」)과 같고 그 수업 강사 칸에 이 선생님 이름이 있으면 */
 function tRec(ban,name){
   const s=String(ban).trim(),m=s.match(/[\s\-]([월화수목금토일]{1,3})$/),kb=tkey(m?s.slice(0,m.index):s),nm=tkey(name);
-  if(!nm||typeof CLASSES==="undefined")return false;
+  if(!nm||typeof CLASSES==="undefined"||isClinic(ban))return false;
   return CLASSES.some(c=>{const kn=tkey(c.n);return (kn===kb||kn===kb+"내신")&&(c.tc||[]).some(t=>tkey(t)===nm)});
 }
 async function loadTeachers(){
@@ -259,15 +262,13 @@ function renderTeachers(){
   $("rowsT").innerHTML=rows.map(r=>{
     const mine=new Set(r.bans.map(tkey)),fresh=r.status==="대기"&&!r.bans.length;
     const gone=r.bans.filter(b=>!known.has(tkey(b)));
-    const opts=TCL.map(c=>{const rec=tRec(c.ban,r.name),on=mine.has(tkey(c.ban))||(fresh&&rec);
-      return `<label class="${rec?"rec":""}"><input type="checkbox" value="${esc(c.ban)}"${on?" checked":""}>${esc(c.ban)} <small>${esc(c.n)}명</small></label>`}).join("")
-      +gone.map(b=>`<label><input type="checkbox" value="${esc(b)}" checked>${esc(b)} <small>지금 학생 없음</small></label>`).join("");
+    const opts=pickHTML(r,r.role,mine,fresh,gone);
     return `<div class="tc st-${esc(r.status)}" data-id="${esc(r.id)}">
       <div class="h"><b>${esc(r.name)}</b><span class="muted">${esc(r.subj)}</span><span class="sp"></span><span class="muted" style="font-size:12.5px">신청 ${esc(r.at)}${r.okAt?` · 승인 ${esc(r.okAt)}`:""}</span></div>
       <div class="f"><span>상태 <b>${esc(r.status)}</b></span>
         <label>역할 <select data-k="role">${TROLES.map(x=>`<option${x===r.role?" selected":""}>${esc(x)}</option>`).join("")}</select></label></div>
       <div class="bans">담당반: ${r.bans.length?r.bans.map(esc).join(", "):"<i>없음</i>"}${gone.length?` <span class="warn">· 학생 탭에 없는 반 ${gone.length}개(반 이름이 바뀌었는지 확인)</span>`:""}</div>
-      <details${fresh?" open":""}><summary>담당반 고르기 (선생님 역할만 씀)</summary>
+      <details${fresh?" open":""}><summary>담당반 고르기 (선생님 = 클리닉 뺀 반 · 조교 = 클리닉 반만 · 실장·원장은 안 씀)</summary>
         <input type="search" data-k="filter" placeholder="반 이름으로 거르기" style="margin-top:6px;width:100%;max-width:280px">
         <div class="pick">${opts||'<span class="muted">학생 탭에 반이 없습니다.</span>'}</div></details>
       <div class="f">${r.status==="승인"?`<button class="btn pri" type="button" data-act="승인">저장</button><button class="btn line" type="button" data-act="끊음">끊기</button>`
@@ -275,7 +276,23 @@ function renderTeachers(){
         :`<button class="btn pri" type="button" data-act="승인">승인</button><button class="btn line" type="button" data-act="끊음">거절(끊기)</button>`}</div>
     </div>`}).join("")||`<p class="muted">선생님 계정 신청이 없습니다.</p>`;
 }
+function pickHTML(r,role,mine,fresh,gone){
+  if(role==="실장"||role==="원장")return '<span class="muted">실장·원장은 모든 반을 봅니다.</span>';
+  const list=TCL.filter(c=>roleOk(role,c.ban));
+  const html=list.map(c=>{const rec=role==="선생님"&&tRec(c.ban,r.name),on=mine.has(tkey(c.ban))||(fresh&&rec);
+      return `<label class="${rec?"rec":""}"><input type="checkbox" value="${esc(c.ban)}"${on?" checked":""}>${esc(c.ban)} <small>${esc(c.n)}명</small></label>`}).join("")
+    +gone.filter(b=>roleOk(role,b)).map(b=>`<label><input type="checkbox" value="${esc(b)}" checked>${esc(b)} <small>지금 학생 없음</small></label>`).join("");
+  return html||`<span class="muted">${role==="조교"?"학생 탭에 「클리닉」 반이 없습니다.":"학생 탭에 반이 없습니다."}</span>`;
+}
 $("fT").onchange=renderTeachers;$("reloadT").onclick=loadTeachers;
+/* 역할을 바꾸면 고르기 목록을 그 역할 것으로(이미 체크한 반은 남김) */
+$("rowsT").addEventListener("change",e=>{
+  if(e.target.dataset.k!=="role")return;
+  const card=e.target.closest(".tc"),r=TR.find(x=>x.id===card.dataset.id);if(!r)return;
+  const mine=new Set([...card.querySelectorAll(".pick input:checked")].map(i=>tkey(i.value)));
+  const known=new Set(TCL.map(c=>tkey(c.ban))),gone=r.bans.filter(b=>!known.has(tkey(b)));
+  card.querySelector(".pick").innerHTML=pickHTML(r,e.target.value,mine,false,gone);
+});
 $("rowsT").addEventListener("input",e=>{
   if(e.target.dataset.k!=="filter")return;
   const q=tkey(e.target.value);e.target.closest(".tc").querySelectorAll(".pick label").forEach(l=>{l.hidden=!!q&&!tkey(l.textContent).includes(q)});
@@ -284,7 +301,7 @@ $("rowsT").addEventListener("click",async e=>{
   const b=e.target.closest("button[data-act]");if(!b)return;
   const card=b.closest(".tc"),id=card.dataset.id,role=card.querySelector("[data-k=role]").value,status=b.dataset.act;
   const bans=[...card.querySelectorAll(".pick input:checked")].map(i=>i.value);
-  if(status==="승인"&&role==="선생님"&&!bans.length&&!confirm("담당반이 없으면 이 선생님 화면에 반이 하나도 안 보입니다. 그대로 저장할까요?"))return;
+  if(status==="승인"&&(role==="선생님"||role==="조교")&&!bans.length&&!confirm("담당반이 없으면 이 선생님 화면에 반이 하나도 안 보입니다. 그대로 저장할까요?"))return;
   card.querySelectorAll("button").forEach(x=>x.disabled=true);
   try{const r=await call({action:"tadmin_update",id,status,role,bans});const row=TR.find(x=>x.id===id);
     if(row){row.status=status;row.role=role;row.bans=r.bans||bans}renderTeachers();toast(status==="끊음"?"끊었습니다":"저장했습니다")}

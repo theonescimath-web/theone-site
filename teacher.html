@@ -61,6 +61,13 @@
   .savebar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
   .savebar .cnt{font-size:13.5px;color:var(--sub,#6b7280);flex:1;min-width:0}
   .savebar .cnt b{color:var(--ink,#111827)}
+  .savebar .sync{display:block;font-size:13px;font-weight:700;margin-top:2px}
+  .sync.sending{color:#6b7280}.sync.ok{color:#067647}.sync.fail{color:#b42318}
+  .sync button,.qline button{margin-left:6px;border:1px solid #b42318;background:#fff;color:#b42318;border-radius:8px;padding:3px 9px;font:inherit;font-size:13px;cursor:pointer}
+  .qline{background:#fef3f2;color:#b42318;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 12px}
+  .qline.sending{background:#f3f4f6;color:#6b7280}
+  .tp .cls button .q{font-size:12px;font-weight:700}
+  .tp .cls button .q.sending{color:#6b7280}.tp .cls button .q.fail{color:#b42318}
 </style>
 </head>
 <body data-page="">
@@ -106,6 +113,7 @@
       <span class="sp"></span>
       <button type="button" class="lnk" id="t-out">로그아웃</button>
     </div>
+    <p class="qline" id="t-q" hidden></p>
     <section class="box">
       <div class="row" style="margin-bottom:10px">
         <label class="f" style="margin:0">날짜<input type="date" id="t-date"></label>
@@ -125,7 +133,7 @@
 </main>
 
 <div class="savebar" id="t-bar" hidden><div class="in">
-  <span class="cnt" id="t-cnt" role="status"></span>
+  <span class="cnt"><span id="t-cnt"></span><span class="sync" id="t-sync" role="status" aria-live="polite"></span></span>
   <button type="button" class="pri" id="t-save">저장</button>
 </div></div>
 
@@ -170,12 +178,12 @@
     if (!kakaoReady(c)) { say("t-msg", ERR.not_ready); return; }
     const a = new Uint8Array(16); crypto.getRandomValues(a);
     const state = Array.from(a, x => x.toString(16).padStart(2, "0")).join("");
-    ss.set("t_state", state);
+    ss.set("t_state", state); leaving = true;            // 안 보낸 저장은 이 기기에 남아 로그인 뒤 이어 보냄 → 떠남 경고 안 띄움
     location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code" +
       "&client_id=" + encodeURIComponent(c.id) + "&redirect_uri=" + encodeURIComponent(c.redirect) + "&state=" + encodeURIComponent(state);
   };
 
-  let ticket = null;
+  let ticket = null, leaving = false;
   async function fromKakao(q) {
     history.replaceState(null, "", location.pathname);
     const want = ss.get("t_state"); ss.del("t_state");
@@ -184,7 +192,7 @@
     say("t-msg", "확인하는 중… (처음엔 10초쯤 걸릴 수 있어요)");
     try {
       const r = await apiPost({ action: "teacher_login", code: q.get("code") || "" }, 40000);
-      if (r.ok) { setToken(r.token, r.ttl); say("t-msg", ""); return home(); }
+      if (r.ok) { setToken(r.token, r.ttl); say("t-msg", ""); return useBoot(r.boot); }   // 로그인 응답에 처음 자료가 같이 옴
       if (r.error === "need_apply") { ticket = r.ticket; say("t-msg", ""); show("apply"); const i = $("t-apply-form").querySelector("input"); if (i) i.focus(); return; }
       if (r.error === "pending") { waitScreen(r.name); return; }
       say("t-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
@@ -237,35 +245,57 @@
   }
   const mins = hm => { const m = String(hm || "").match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
 
-  /* ── 출석부 ── */
-  const S = { home: null, date: "", ban: "", roster: null, marks: {}, dirty: false, saving: false };
+  /* ── 출석부 ──
+   * 로그인(또는 다시 열기) 때 볼 반 전부의 명단 + 지난 14일 출결을 한 번에 받아 둠(boot).
+   * 반 누르기·받아 둔 범위 안 날짜 바꾸기는 서버를 안 부름. 범위 밖 날짜만 teacher_roster.
+   * 저장은 누르면 바로 화면에 반영(회색 「보내는 중」) → 뒤에서 보냄 → 초록 「저장됨」 / 빨강 「다시 보내기」.
+   * 같은 반·날짜 저장은 줄 세움(앞 것이 끝나야 다음 것 — 덮어쓰기 순서 지킴). 안 보낸 것은 이 기기에만 잠시 둠(보내면 지움). */
+  const S = { boot: null, by: {}, people: {}, date: "", ban: "", view: null, marks: {}, dirty: false, loading: "" };
+  const Q = {};                                             // 반키|날짜 → { ban, date, next, running, state, err, failed }
+  const QERR = { net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨" };
   function bad(r) {
-    if (r && r.error === "session") { dropToken(); S.ban = ""; show("login"); say("t-msg", ERR.session); return true; }
+    if (r && r.error === "session") { dropToken(); show("login"); say("t-msg", ERR.session); return true; }
     return false;
   }
-  async function home() {
+  const age = d => Math.round((Date.parse(S.boot.today + "T00:00:00Z") - Date.parse(d + "T00:00:00Z")) / 86400000);
+  const canEdit = d => d <= S.boot.today && (!S.boot.editDays || age(d) <= S.boot.editDays);
+  const inBoot = d => d >= S.boot.from && d <= S.boot.today;
+  const qk = (ban, d) => key(ban) + "|" + d;
+
+  async function home() {                                   // 다시 열기·새로고침: 서버에서 처음 자료
     const t = token(); if (!t) { show("login"); return; }
-    show("main"); $("t-who").textContent = "불러오는 중…";
+    show("main"); $("t-who").textContent = "불러오는 중…"; $("t-classes").replaceChildren(el("p", "불러오는 중…", "empty"));
     try {
-      const r = await apiPost({ action: "teacher_home", token: t }, 40000);
+      const r = await apiPost({ action: "teacher_boot", token: t }, 40000);
       if (!r.ok) { if (!bad(r)) $("t-who").textContent = ERR[r.error] || "불러오지 못했습니다."; return; }
-      S.home = r;
-      const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
-      const d = $("t-date"); d.max = r.today;
-      if (r.viewDays) { const x = new Date(r.today + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - r.viewDays); d.min = x.toISOString().slice(0, 10); } else d.removeAttribute("min");
-      if (!S.date || S.date > r.today) S.date = r.today;
-      d.value = S.date;
-      drawClasses();
-      if (S.ban) openBan(S.ban, true);
+      useBoot(r);
     } catch (e) { $("t-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }
   }
+  function useBoot(r) {
+    if (!r || !r.ok) return home();
+    S.boot = r; S.by = {}; S.people = Object.assign({}, r.people || {});
+    (r.classes || []).forEach(c => { c.got = {}; S.by[key(c.ban)] = c; });
+    show("main");
+    const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
+    const d = $("t-date"); d.max = r.today;
+    if (r.viewDays) d.min = new Date(Date.parse(r.today + "T00:00:00Z") - r.viewDays * 86400000).toISOString().slice(0, 10); else d.removeAttribute("min");
+    if (!S.date || S.date > r.today) S.date = r.today;
+    d.value = S.date;
+    outboxLoad();
+    // 받은 자료 위에 아직 안 보낸 저장을 다시 얹음(화면이 내가 누른 값을 보이게)
+    Object.values(Q).forEach(q => { const rows = q.next || q.failed || q.sending; if (rows) applyLocal(q.ban, q.date, rows); });
+    drawClasses();
+    if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; $("t-sheet").hidden = true; $("t-bar").hidden = true; }
+    syncUI();
+    Object.keys(Q).forEach(k => { const q = Q[k]; if (q.state === "fail" && q.err === "session") retry(k); });   // 다시 로그인했으면 이어 보냄
+  }
   function drawClasses() {
-    const box = $("t-classes"), list = (S.home && S.home.classes) || [];
+    const box = $("t-classes"), list = (S.boot && S.boot.classes) || [];
     box.replaceChildren(); box.className = "";
     if (!list.length) { box.className = "empty"; box.textContent = "담당 반이 아직 없습니다. 원장님께 담당 반을 정해 달라고 말씀해 주세요."; return; }
-    const day = DAYS[new Date(S.date + "T00:00:00").getDay()], isToday = S.date === S.home.today;
+    const day = DAYS[new Date(S.date + "T00:00:00").getDay()], isToday = S.date === S.boot.today;
     const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
-    const items = list.map(c => Object.assign({}, c, sched(c.ban, day)));
+    const items = list.map(c => Object.assign({ ban: c.ban, n: c.s.length }, sched(c.ban, day)));
     const on = items.filter(c => c.days.includes(day)), off = items.filter(c => !c.days.includes(day));
     on.sort((a, b) => { const x = mins(a.t), y = mins(b.t);
       if (x == null || y == null) return (x == null) - (y == null) || a.ban.localeCompare(b.ban, "ko");
@@ -273,94 +303,180 @@
     const grid = arr => { const g = el("div", null, "cls"); arr.forEach(c => {
       const b = el("button", null, on.includes(c) ? "today" : ""); b.type = "button"; b.dataset.ban = c.ban; b.setAttribute("aria-pressed", String(c.ban === S.ban));
       b.append(el("b", c.ban), el("small", [c.t, c.days.length ? c.days.join("") : "", c.n + "명"].filter(Boolean).join(" · ")));
+      const q = Q[qk(c.ban, S.date)];
+      if (q && (q.state === "sending" || q.state === "fail")) b.appendChild(el("span", q.state === "fail" ? "저장 못 함" : "보내는 중…", "q " + q.state));
       b.onclick = () => openBan(c.ban); g.appendChild(b); }); return g; };
-    if (on.length) { box.append(el("h3", (isToday ? "오늘" : S.date.slice(5).replace("-", "/")) + "(" + day + ") 수업"), grid(on)); }
-    if (off.length) { box.append(el("h3", on.length ? "다른 반" : "반"), grid(off)); }
+    if (on.length) box.append(el("h3", (isToday ? "오늘" : S.date.slice(5).replace("-", "/")) + "(" + day + ") 수업"), grid(on));
+    if (off.length) box.append(el("h3", on.length ? "다른 반" : "반"), grid(off));
   }
-  function leaveOk() { return !S.dirty || confirm("저장하지 않은 출석이 있습니다. 버리고 넘어갈까요?"); }
+  function leaveOk() { return !S.dirty || confirm("저장 단추를 누르지 않은 출석이 있습니다. 버리고 넘어갈까요?"); }
+
+  /* 반 열기: 받아 둔 범위면 바로, 밖이면 그 날만 서버에서 받아 붙임 */
   async function openBan(ban, keep) {
     if (!keep && ban !== S.ban && !leaveOk()) return;
-    const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
-    S.ban = ban; S.dirty = false; S.roster = null; S.marks = {};
+    const c = S.by[key(ban)]; if (!c) return;
+    S.ban = ban; S.dirty = false; S.view = null; S.marks = {};
     $("t-classes").querySelectorAll("button[data-ban]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ban === ban)));
-    $("t-sheet").hidden = false; $("t-bar").hidden = false; say("t-sheet-h", ban + " · " + S.date);
-    say("t-last", ""); $("t-ro").hidden = true; $("t-list").replaceChildren(el("p", "불러오는 중…", "empty")); counts();
+    $("t-sheet").hidden = false; $("t-bar").hidden = false;
+    const d = S.date;
+    if (inBoot(d) || c.got[d]) return drawRoster(c, d);
+    say("t-sheet-h", ban + " · " + d); say("t-last", ""); $("t-ro").hidden = true;
+    $("t-list").replaceChildren(el("p", "지난 기록 불러오는 중…", "empty")); counts(); syncUI();
+    const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
+    const want = qk(ban, d); S.loading = want;
     try {
-      const r = await apiPost({ action: "teacher_roster", token: t, ban, date: S.date }, 40000);
-      if (S.ban !== ban) return;
-      if (!r.ok) { if (!bad(r)) $("t-list").replaceChildren(el("p", ERR[r.error] || "불러오지 못했습니다.", "empty")); return; }
-      S.roster = r;
-      r.students.forEach(s => { const v = r.recs[s.c]; S.marks[s.c] = { s: v && MARKS.includes(v.s) ? v.s : (v && v.s === "보강" ? "보강(영상)" : "출석"), m: v ? v.m : "", was: !!v }; });
-      drawRoster();
-    } catch (e) { $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
+      const r = await apiPost({ action: "teacher_roster", token: t, ban, date: d }, 40000);
+      if (!r.ok) { if (!bad(r) && S.loading === want) $("t-list").replaceChildren(el("p", ERR[r.error] || "불러오지 못했습니다.", "empty")); return; }
+      const recs = {}; Object.keys(r.recs || {}).forEach(k => { recs[k] = [r.recs[k].s, r.recs[k].m]; });
+      (r.students || []).forEach(s => { S.people[s.c] = s.n; if (s.x && !recs[s.c]) recs[s.c] = ["", ""]; });
+      if (!c.r[d]) c.r[d] = recs;                            // 그 사이 내가 저장한 값이 있으면 그것을 둠
+      if (r.last && !c.l[d]) c.l[d] = [r.last.by, r.last.at];
+      c.got[d] = 1;
+      if (S.ban === ban && S.date === d) drawRoster(c, d);
+    } catch (e) { if (S.loading === want) $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
   }
-  function drawRoster() {
-    const r = S.roster, box = $("t-list"); box.replaceChildren();
-    say("t-sheet-h", r.ban + " · " + r.date);
-    say("t-last", r.last ? "마지막 저장: " + r.last.by + " · " + r.last.at : "이 날 아직 저장한 기록이 없습니다. 모두 「출석」으로 놓여 있습니다.");
-    $("t-ro").hidden = r.canEdit; if (!r.canEdit) say("t-ro", "읽기만 — " + ERR.locked_day);
-    if (!r.students.length) { box.appendChild(el("p", "이 반에 등록된 재원 학생이 없습니다.", "empty")); counts(); return; }
-    r.students.forEach(s => {
-      const v = S.marks[s.c], d = el("div", null, "st"); d.dataset.c = s.c;
-      const nm = el("div", s.n || "(이름 없음)", "nm"); if (s.x) nm.appendChild(el("small", "지금 명단 밖(그날 기록 있음)")); d.appendChild(nm);
-      const ch = el("div", null, "chips"); ch.setAttribute("role", "group"); ch.setAttribute("aria-label", (s.n || "") + " 출결");
-      MARKS.forEach(m => { const b = el("button", m); b.type = "button"; b.dataset.s = m; b.setAttribute("aria-pressed", String(v.s === m)); b.disabled = !r.canEdit; ch.appendChild(b); });
-      d.appendChild(ch);
-      const mi = el("input", null, "memo"); mi.value = v.m || ""; mi.maxLength = 200; mi.placeholder = "메모 (선택)"; mi.setAttribute("aria-label", (s.n || "") + " 메모"); mi.disabled = !r.canEdit; d.appendChild(mi);
-      box.appendChild(d);
+  function drawRoster(c, d) {
+    const recs = c.r[d] || {}, codes = c.s.slice();
+    Object.keys(recs).forEach(k => { if (codes.indexOf(k) < 0) codes.push(k); });
+    const edit = canEdit(d), box = $("t-list");
+    S.view = { ban: c.ban, date: d, canEdit: edit, codes };
+    S.marks = {};
+    codes.forEach(k => { const v = recs[k]; const s = v && v[0] === "보강" ? "보강(영상)" : (v && MARKS.includes(v[0]) ? v[0] : "출석"); S.marks[k] = { s, m: v ? v[1] || "" : "" }; });
+    say("t-sheet-h", c.ban + " · " + d);
+    const l = c.l[d];
+    say("t-last", l ? "마지막 저장: " + l[0] + " · " + l[1] : "이 날 아직 저장한 기록이 없습니다. 모두 「출석」으로 놓여 있습니다.");
+    $("t-ro").hidden = edit; if (!edit) say("t-ro", "읽기만 — " + ERR.locked_day);
+    box.replaceChildren();
+    if (!codes.length) { box.appendChild(el("p", "이 반에 등록된 재원 학생이 없습니다.", "empty")); counts(); syncUI(); return; }
+    codes.forEach(k => {
+      const v = S.marks[k], row = el("div", null, "st"); row.dataset.c = k;
+      const nmText = S.people[k] || "(이름 없음)", nm = el("div", nmText, "nm");
+      if (c.s.indexOf(k) < 0) nm.appendChild(el("small", "지금 명단 밖(그날 기록 있음)"));
+      row.appendChild(nm);
+      const ch = el("div", null, "chips"); ch.setAttribute("role", "group"); ch.setAttribute("aria-label", nmText + " 출결");
+      MARKS.forEach(m => { const b = el("button", m); b.type = "button"; b.dataset.s = m; b.setAttribute("aria-pressed", String(v.s === m)); b.disabled = !edit; ch.appendChild(b); });
+      row.appendChild(ch);
+      const mi = el("input", null, "memo"); mi.value = v.m; mi.maxLength = 200; mi.placeholder = "메모 (선택)"; mi.setAttribute("aria-label", nmText + " 메모"); mi.disabled = !edit;
+      row.appendChild(mi); box.appendChild(row);
     });
-    counts();
+    counts(); syncUI();
   }
   $("t-list").addEventListener("click", e => {
     const b = e.target.closest(".chips button"); if (!b || b.disabled) return;
-    const row = b.closest(".st"), c = row.dataset.c;
-    S.marks[c].s = b.dataset.s; S.dirty = true; row.classList.add("ch");
+    const row = b.closest(".st"), k = row.dataset.c;
+    S.marks[k].s = b.dataset.s; S.dirty = true; row.classList.add("ch");
     row.querySelectorAll(".chips button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-    counts();
+    counts(); syncUI();
   });
   $("t-list").addEventListener("input", e => {
     if (!e.target.classList.contains("memo")) return;
-    const row = e.target.closest(".st"); S.marks[row.dataset.c].m = e.target.value; S.dirty = true; row.classList.add("ch"); counts();
+    const row = e.target.closest(".st"); S.marks[row.dataset.c].m = e.target.value; S.dirty = true; row.classList.add("ch"); counts(); syncUI();
   });
   function counts() {
     const n = {}; MARKS.forEach(m => { n[m] = 0; });
     Object.values(S.marks).forEach(v => { n[v.s] = (n[v.s] || 0) + 1; });
     const c = $("t-cnt"); c.replaceChildren();
-    if (!S.roster) { c.textContent = S.ban ? "불러오는 중…" : ""; $("t-save").disabled = true; return; }
+    if (!S.view) { c.textContent = S.ban ? "불러오는 중…" : ""; $("t-save").disabled = true; return; }
     MARKS.filter(m => n[m] || m === "출석").forEach((m, i) => { if (i) c.appendChild(document.createTextNode(" · ")); c.appendChild(document.createTextNode(m + " ")); c.appendChild(el("b", n[m])); });
-    if (S.dirty) c.appendChild(document.createTextNode(" · 저장 안 함"));
-    $("t-save").disabled = S.saving || !S.roster.canEdit || !S.roster.students.length;
-    $("t-save").textContent = S.roster.last ? "고쳐 저장" : "저장";
+    $("t-save").disabled = !S.view.canEdit || !S.view.codes.length;
   }
-  $("t-save").onclick = async () => {
-    const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
-    if (!S.roster || S.saving) return;
-    S.saving = true; counts(); say("t-home-msg", "");
-    const r0 = S.roster, rows = r0.students.map(s => ({ c: s.c, s: S.marks[s.c].s, m: (S.marks[s.c].m || "").trim() }));
-    let err = "";
-    try {
-      const r = await apiPost({ action: "teacher_save", token: t, ban: r0.ban, date: r0.date, rows }, 40000);
-      if (!r.ok) { if (!bad(r)) err = ERR[r.error] || "저장하지 못했습니다. 다시 눌러 주세요."; return; }
-      S.dirty = false; r0.last = r.last;
-      $("t-list").querySelectorAll(".st.ch").forEach(x => x.classList.remove("ch"));
-      say("t-last", "마지막 저장: " + r.last.by + " · " + r.last.at);
-      toast(r0.ban + " " + r.saved + "명 저장했습니다");
-    } catch (e) { err = "연결이 늦습니다. 저장됐는지 새로고침으로 확인해 주세요."; }
-    finally { S.saving = false; if (S.roster === r0) { counts(); if (err) $("t-cnt").textContent = err; } }
+
+  /* ── 저장: 바로 반영 + 뒤에서 보냄 ── */
+  function applyLocal(ban, d, rows) {                       // 받아 둔 자료를 내가 누른 값으로
+    const c = S.by[key(ban)]; if (!c) return;
+    const recs = {}; rows.forEach(x => { recs[x.c] = [x.s, x.m]; });
+    c.r[d] = recs; c.got[d] = 1;
+  }
+  $("t-save").onclick = () => {
+    if (!S.view || !S.view.canEdit) return;
+    const v = S.view, rows = v.codes.map(k => ({ c: k, s: S.marks[k].s, m: (S.marks[k].m || "").trim() }));
+    applyLocal(v.ban, v.date, rows);
+    S.dirty = false; $("t-list").querySelectorAll(".st.ch").forEach(x => x.classList.remove("ch"));
+    send(v.ban, v.date, rows);
   };
+  function send(ban, d, rows) {
+    const k = qk(ban, d), q = Q[k] || (Q[k] = { ban, date: d, next: null, running: false, state: "", err: "", failed: null, sending: null });
+    q.next = rows; q.state = "sending"; q.err = ""; q.failed = null;
+    outboxSave(); syncUI(); pump(k);
+  }
+  async function pump(k) {
+    const q = Q[k]; if (!q || q.running || !q.next) return;
+    const rows = q.next; q.next = null; q.running = true; q.sending = rows;
+    let err = "", last = null;
+    try {
+      const t = token(); if (!t) throw new Error("session");
+      const r = await apiPost({ action: "teacher_save", token: t, ban: q.ban, date: q.date, rows }, 40000);
+      if (r && r.ok) last = r.last; else err = (r && r.error) || "bad";
+    } catch (e) { err = e && e.message === "session" ? "session" : "net"; }
+    q.running = false; q.sending = null;
+    if (q.next) { pump(k); return; }                         // 그 사이 다시 누른 저장 → 이어서(순서 지킴)
+    if (err) { q.state = "fail"; q.err = err; q.failed = rows; if (err === "session") dropToken(); }
+    else {
+      q.state = "ok"; q.failed = null;
+      const c = S.by[key(q.ban)]; if (c && last) c.l[q.date] = [last.by, last.at];
+      if (S.view && qk(S.view.ban, S.view.date) === k && last) say("t-last", "마지막 저장: " + last.by + " · " + last.at);
+    }
+    outboxSave(); syncUI();
+  }
+  function retry(k) { const q = Q[k]; if (!q || !q.failed) return; q.next = q.failed; q.failed = null; q.state = "sending"; q.err = ""; outboxSave(); syncUI(); pump(k); }
+  function syncUI() {
+    const s = $("t-sync"); s.replaceChildren(); s.className = "sync";
+    const q = S.view ? Q[qk(S.view.ban, S.view.date)] : null;
+    if (S.dirty) { s.textContent = "저장 단추를 눌러야 보냅니다"; s.classList.add("sending"); }
+    else if (q && q.state === "sending") { s.textContent = "보내는 중…"; s.classList.add("sending"); }
+    else if (q && q.state === "ok") { s.textContent = "저장됨 ✓"; s.classList.add("ok"); }
+    else if (q && q.state === "fail") {
+      s.textContent = "저장 못 함 (" + (QERR[q.err] || ERR[q.err] || q.err) + ")"; s.classList.add("fail");
+      if (["net", "busy", "bad"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
+    }
+    // 위 줄: 다른 반·날짜까지 모아서
+    const all = Object.keys(Q).map(k => Q[k]), fail = all.filter(x => x.state === "fail"), sending = all.filter(x => x.state === "sending");
+    const ql = $("t-q"); ql.replaceChildren(); ql.className = "qline";
+    if (fail.length) {
+      ql.textContent = "보내지 못한 저장 " + fail.length + "건: " + fail.map(x => x.ban + " " + x.date.slice(5)).join(", ");
+      const b = el("button", "모두 다시 보내기"); b.type = "button"; b.onclick = () => Object.keys(Q).forEach(k => { if (Q[k].state === "fail") retry(k); }); ql.appendChild(b);
+      if (fail.some(x => x.err === "session")) ql.appendChild(document.createTextNode(" · 로그인이 끝났으면 로그아웃 뒤 카카오 로그인 → 자동으로 이어 보냅니다."));
+      ql.hidden = false;
+    } else if (sending.length) { ql.textContent = "보내는 중 " + sending.length + "건…"; ql.classList.add("sending"); ql.hidden = false; }
+    else ql.hidden = true;
+    if (S.boot) drawClassesMarks();
+  }
+  function drawClassesMarks() {                              // 반 단추의 「보내는 중/저장 못 함」 꼬리만 고침
+    $("t-classes").querySelectorAll("button[data-ban]").forEach(b => {
+      const old = b.querySelector(".q"); if (old) old.remove();
+      const q = Q[qk(b.dataset.ban, S.date)];
+      if (q && (q.state === "sending" || q.state === "fail")) b.appendChild(el("span", q.state === "fail" ? "저장 못 함" : "보내는 중…", "q " + q.state));
+    });
+  }
+  /* 안 보낸 저장은 이 기기에만 잠시(다시 로그인해도 이어 보내게). 보내면 지움. 학생코드·출결·메모만, 이름 없음 */
+  function outboxSave() {
+    const o = {}; Object.keys(Q).forEach(k => { const q = Q[k], rows = q.next || q.sending || q.failed; if (rows && q.state !== "ok") o[k] = { ban: q.ban, date: q.date, rows }; });
+    if (Object.keys(o).length) ls.set("t_outbox", JSON.stringify(o)); else ls.del("t_outbox");
+  }
+  function outboxLoad() {
+    let o = null; try { o = JSON.parse(ls.get("t_outbox") || "null"); } catch (e) { o = null; }
+    if (!o) return;
+    Object.keys(o).forEach(k => { if (Q[k] || !o[k] || !Array.isArray(o[k].rows)) return;
+      Q[k] = { ban: o[k].ban, date: o[k].date, next: null, running: false, state: "fail", err: "session", failed: o[k].rows, sending: null }; });
+  }
+  const unsent = () => Object.values(Q).some(q => q.running || q.next || q.state === "fail");
   $("t-date").onchange = e => {
     const v = e.target.value;
     if (!v || !leaveOk()) { e.target.value = S.date; return; }
-    S.date = v; S.dirty = false; drawClasses(); if (S.ban) openBan(S.ban, true);
+    S.date = v; S.dirty = false; drawClasses(); if (S.ban) openBan(S.ban, true); else syncUI();
   };
-  $("t-reload").onclick = () => { if (leaveOk()) { S.dirty = false; home(); } };
+  $("t-reload").onclick = () => {
+    if (Object.values(Q).some(q => q.running || q.next)) { say("t-home-msg", "보내는 중인 저장이 끝난 뒤 새로고침해 주세요."); return; }
+    if (leaveOk()) { say("t-home-msg", ""); S.dirty = false; home(); }
+  };
   $("t-out").onclick = async () => {
+    if (unsent() && !confirm("아직 보내지 못한 저장이 있습니다. 이 기기에 남겨 두고 다음 로그인 때 이어 보냅니다. 로그아웃할까요?")) return;
     if (!leaveOk()) return;
-    const t = token(); dropToken(); S.ban = ""; S.dirty = false; S.roster = null; S.marks = {};
+    const t = token(); dropToken(); S.ban = ""; S.dirty = false; S.view = null; S.marks = {};
     $("t-sheet").hidden = true; show("login"); say("t-msg", "로그아웃했습니다.");
     if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
   };
-  window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if (!leaving && (S.dirty || unsent())) { e.preventDefault(); e.returnValue = ""; } });
 
   /* 시작 */
   const q = new URLSearchParams(location.search);
