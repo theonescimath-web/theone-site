@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>입시 일정 | 더원 수학·과학학원</title>
-<meta name="description" content="울산과학고·부산과학고·부산일과학고·창원과학고·경남과학고·한국과학영재학교·대구과학고·현대청운고·포항제철고·울산외고·부산외고 입시 일정(작년 기준 예정)과 D-day.">
+<meta name="description" content="현 중2(2028학년도 입시) 과학고·영재학교·자사고·외고 일정 — 울산과학고·부산과학고·부산일과학고·창원과학고·경남과학고·한국과학영재학교·대구과학고·현대청운고·포항제철고·울산외고·부산외고. 2026년 기준 예상 일정, 2028학년도 전형 발표 뒤 갱신.">
 <link rel="icon" href="img/mark128.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://theonemathsci.com/calendar.html">
   <meta property="og:type" content="website">
   <meta property="og:title" content="입시 일정 | 더원 수학·과학학원">
-  <meta property="og:description" content="울산과학고·부산과학고·부산일과학고·창원과학고·경남과학고·한국과학영재학교·대구과학고·현대청운고·포항제철고·울산외고·부산외고 입시 일정(작년 기준 예정)과 D-day.">
+  <meta property="og:description" content="현 중2(2028학년도 입시) 과학고·영재학교·자사고·외고 일정 — 울산과학고·부산과학고·부산일과학고·창원과학고·경남과학고·한국과학영재학교·대구과학고·현대청운고·포항제철고·울산외고·부산외고. 2026년 기준 예상 일정, 2028학년도 전형 발표 뒤 갱신.">
   <meta property="og:image" content="https://theonemathsci.com/img/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -32,6 +32,7 @@
 .adm .dd{display:inline-block;margin-top:4px;font:700 12px var(--f-num);color:var(--brand);background:#f1f6fd;border-radius:99px;padding:1px 8px}
 .adm .dd.past{color:var(--mute);background:var(--soft)}
 .adm .tbd{color:var(--mute)}
+.adm .est{display:inline-block;font-size:11px;font-weight:700;color:#9a5b00;background:#fff1d6;border-radius:4px;padding:0 5px;vertical-align:1px}
 .adm .sch b{display:block}
 .src{font-size:13px;color:var(--mute);line-height:1.7}
 .src a{text-decoration:underline}
@@ -43,12 +44,12 @@
 <section class="ph"><div class="wrap">
   <div class="crumb"><a href="index.html">홈</a> › 입시 일정</div>
   <h1>과학고·영재학교·자사고·외고 입시 일정</h1>
-  <p>원서 접수부터 최종 발표까지, 학교별 일정을 한 쪽에 모았습니다. 날짜는 오늘 기준으로 D-day 를 셉니다.</p>
+  <p>현 중2(2028학년도 입시)를 위한 일정표입니다. 2026년 기준 일정이며, 2028학년도 전형이 발표되면 갱신합니다.</p>
 </div></section>
 
 <main class="sec"><div class="wrap">
   <div class="notice" id="admNote" style="margin-bottom:18px"></div>
-  <h2 style="font-size:20px;margin:0 0 12px">다가오는 일정</h2>
+  <h2 style="font-size:20px;margin:0 0 12px">올해 남은 일정 <small style="font-size:13px;color:var(--mute);font-weight:500">(2027학년도 전형 — 현 중2 일정을 짐작하는 바탕)</small></h2>
   <div class="cal-up" id="admUp"></div>
   <div id="admTables"></div>
   <p class="src" id="admSrc"></p>
@@ -63,22 +64,21 @@
   const A=ADMISSIONS,esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const today=new Date();today.setHours(0,0,0,0);
   const md=s=>{const d=new Date(s+"T00:00:00");return `${d.getMonth()+1}.${d.getDate()}`};
-  /* 올해 날짜: y 가 있으면 그것, 없으면 작년 날짜를 1년 뒤로(작년 기준 예정) */
-  const plan=e=>{if(e.y)return{d:new Date(e.y+"T00:00:00"),est:false};if(!e.d)return null;const d=new Date(e.d+"T00:00:00");d.setFullYear(d.getFullYear()+1);return{d,est:true}};
-  const dday=d=>{const n=Math.round((d-today)/86400000);return n===0?"D-day":n>0?`D-${n}`:`D+${-n}`};
+  /* 날짜는 올해(2026년 · 2027학년도) 일정 그대로 — 연도를 옮기지 않음. 2028학년도 요강이 나오면 그 단계에 y: "2027-08-25" 로 바꿔 넣음 */
+  const plan=e=>{if(e.y)return{d:new Date(e.y+"T00:00:00"),est:false};if(!e.d)return null;return{d:new Date(e.d+"T00:00:00"),est:true}};
+  /* 지난 날짜는 음수 D 대신 「지난해 기준」 */
+  const dday=d=>{const n=Math.round((d-today)/86400000);return n===0?"D-day":n>0?`D-${n}`:"지난해 기준"};
   document.getElementById("admNote").innerHTML=`<b>${esc(A.title)}</b><br>${esc(A.note)} <small style="display:block;color:var(--mute);margin-top:4px">자료 기준일 ${esc(A.updated)} · 확인하지 못한 날짜는 「발표 예정」으로 비워 두었습니다.</small>`;
   const up=[];
   const head=`<thead><tr><th>학교</th>${A.steps.map(s=>`<th>${esc(s)}</th>`).join("")}</tr></thead>`;
   const rows=list=>list.map(sc=>`<tr><td class="sch"><b>${esc(sc.n)}</b><small>${esc(sc.t)}</small></td>${A.steps.map((st,i)=>{const e=sc.ev[i]||{},p=plan(e);
       if(!p)return `<td><span class="tbd">발표 예정</span>${e.x?`<small>${esc(e.x)}</small>`:""}${e.s!=null?`<small>출처 ${e.s+1}</small>`:""}</td>`;
       const n=Math.round((p.d-today)/86400000);if(n>=0)up.push({n,d:p.d,sc,st,est:p.est});
-      /* 2027학년도 전형이 아직 안 끝난 날짜(예: 자사고·외고 12월)는 이번 D-day 도 */
-      const cur=e.d&&!e.y?new Date(e.d+"T00:00:00"):null,cn=cur?Math.round((cur-today)/86400000):-1;if(cn>=0)up.push({n:cn,d:cur,sc,st,est:false,now:true});
-      return `<td>${esc(md(e.y||e.d))}${e.d2?` ~ ${esc(md(e.d2))}`:""}${p.est?`<small>2027학년도 요강(${e.d.slice(0,4)}) 날짜 · ${p.d.getFullYear()} 예정</small>`:""}${e.x?`<small>${esc(e.x)}</small>`:""}${cn>=0?`<small><b>이번 2027학년도 ${dday(cur)}</b></small>`:""}<span class="dd${n<0?" past":""}">${dday(p.d)}</span><small>출처 ${e.s+1}</small></td>`}).join("")}</tr>`).join("");
+      return `<td>${p.est?`<span class="est">예상</span> `:""}${esc(md(e.y||e.d))}${e.d2?` ~ ${esc(md(e.y2||e.d2))}`:""}${p.est?`<small>${e.d.slice(0,4)}년 일정 기준</small>`:""}${e.x?`<small>${esc(e.x)}</small>`:""}<span class="dd${n<0?" past":""}">${dday(p.d)}</span><small>출처 ${e.s+1}</small></td>`}).join("")}</tr>`).join("");
   document.getElementById("admTables").innerHTML=(A.cats||[["",""]]).map(([c,label])=>{const list=A.schools.filter(sc=>!c||sc.c===c);if(!list.length)return"";
     return `<h2 style="font-size:20px;margin:22px 0 12px">${esc(label||"학교별 일정")}</h2><div class="tbl-wrap"><table class="tbl adm" style="min-width:760px">${head}<tbody>${rows(list)}</tbody></table></div>`}).join("");
   up.sort((a,b)=>a.n-b.n);
-  document.getElementById("admUp").innerHTML=up.slice(0,4).map(u=>`<div><b class="dd">${dday(u.d)}</b><span>${esc(u.sc.n)} · ${esc(u.st)}</span><small>${u.d.getFullYear()}.${u.d.getMonth()+1}.${u.d.getDate()}${u.now?" (2027학년도 · 지금 진행 중)":u.est?" (작년 기준 예정)":""} · ${esc(u.sc.t)}</small></div>`).join("")||`<div><span>다가오는 일정이 없습니다.</span></div>`;
+  document.getElementById("admUp").innerHTML=up.slice(0,4).map(u=>`<div><b class="dd">${dday(u.d)}</b><span>${esc(u.sc.n)} · ${esc(u.st)}</span><small>${u.d.getFullYear()}.${u.d.getMonth()+1}.${u.d.getDate()}${u.est?" (올해 일정 · 예상 날짜의 바탕)":""} · ${esc(u.sc.t)}</small></div>`).join("")||`<div><span>올해 남은 일정이 없습니다.</span></div>`;
   document.getElementById("admSrc").innerHTML="출처 — "+A.SRC.map((s,i)=>`${i+1}. <a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.l)}</a>`).join(" · ")+"<br>요강은 학교·교육청 사정으로 바뀔 수 있습니다. 지원 전에 각 학교 입학 공지를 꼭 확인하세요.";
 })();
 </script>

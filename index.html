@@ -242,7 +242,7 @@ const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const series=[...new Set(BOOKS.map(b=>b.series))],tabs=document.getElementById("bookTabs"),shelf=document.getElementById("shelf");
   tabs.innerHTML=['전체',...series].map((n,i)=>`<button aria-pressed="${i===0}" data-s="${i?n:''}">${n}</button>`).join("");
-  shelf.innerHTML=BOOKS.map((b,i)=>`<button type="button" class="bk2" data-i="${i}" data-s="${esc(b.series)}"><span class="cv2"><img src="${b.img}" alt="${esc(b.series+' '+b.t)} 표지" loading="lazy" width="480" height="679"></span><small>${esc(b.series)}</small><b>${esc(b.t)}</b>${b.p?'<em class="pvb">미리보기</em>':""}</button>`).join("");
+  shelf.innerHTML=BOOKS.map((b,i)=>`<button type="button" class="bk2" data-i="${i}" data-s="${esc(b.series)}"><span class="cv2${b.img?"":" txt"}">${b.img?`<img src="${b.img}" alt="${esc(b.series+' '+b.t)} 표지" loading="lazy" width="480" height="679">`:`<span class="cvt"><small>${esc(b.series)}</small><b>${esc(b.t)}</b></span>`}</span><small>${esc(b.series)}</small><b>${esc(b.t)}</b>${b.p?'<em class="pvb">미리보기</em>':""}</button>`).join("");
   tabs.querySelectorAll("button").forEach(t=>t.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===t)));shelf.querySelectorAll(".bk2").forEach(c=>c.hidden=!!t.dataset.s&&c.dataset.s!==t.dataset.s)});
   const dlg=document.getElementById("bDlg"),tr=document.getElementById("pvTrack"),cap=document.getElementById("pvCap"),cv=document.getElementById("bdImg");
   /* 열 때마다 새 「토큰」 — 앞서 본 교재의 늦은 스크롤·타이머가 새 창을 건드리지 못하게 */
@@ -251,7 +251,7 @@ const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
   function resetView(my){if(my!==tok)return;dlg.scrollTop=0;tr.scrollLeft=0;pvCap(0)}
   shelf.addEventListener("click",e=>{const c=e.target.closest(".bk2");if(!c)return;const b=BOOKS[+c.dataset.i],my=++tok;
     cur=b;pvI=0;clearTimeout(pvB);
-    cv.removeAttribute("src");cv.src=b.img;cv.alt=b.series+" "+b.t+" 표지";
+    cv.removeAttribute("src");cv.parentElement.hidden=!b.img;if(b.img){cv.src=b.img;cv.alt=b.series+" "+b.t+" 표지"}
     document.getElementById("bdS").textContent=b.series;document.getElementById("bdT").textContent=b.t;
     document.getElementById("bdD").textContent=b.d;document.getElementById("bdU").textContent=b.u;
     document.getElementById("bdUh").hidden=document.getElementById("bdU").hidden=!b.u;
