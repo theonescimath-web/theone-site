@@ -40,6 +40,23 @@
   .sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:150px}
   .sum b{display:block;font-size:20px}
+  .tcards{display:grid;gap:12px}
+  .tc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .tc.st-대기{box-shadow:inset 3px 0 0 #e5484d}.tc.st-승인{box-shadow:inset 3px 0 0 #2f9e44}.tc.st-끊음{box-shadow:inset 3px 0 0 #9ca3af;opacity:.85}
+  .tc .h{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+  .tc .h b{font-size:16px}
+  .tc .h .sp{flex:1}
+  .tc .f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .tc select,.tc input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--bg)}
+  .tc .bans{font-size:13.5px;color:var(--sub)}
+  .tc details{margin:6px 0}
+  .tc summary{cursor:pointer;font-weight:700;font-size:14px}
+  .tc .pick{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 10px}
+  .tc .pick label{display:flex;gap:6px;align-items:center;font-size:13.5px;padding:3px 0}
+  .tc .pick label small{color:var(--mute)}
+  .tc .pick label.rec{font-weight:700}
+  .tc .pick label[hidden]{display:none}
+  .tc .warn{color:var(--red);font-size:13px}
   @media (max-width:760px){
     .tw{border:0;max-height:none;overflow:visible}
     table.at,.at tbody,.at tr,.at td{display:block;width:100%}
@@ -72,6 +89,7 @@
       <button type="button" aria-pressed="true" data-v="consult">상담 신청</button>
       <button type="button" aria-pressed="false" data-v="seminar">설명회 명단</button>
       <button type="button" aria-pressed="false" data-v="review">수강 후기</button>
+      <button type="button" aria-pressed="false" data-v="teacher">선생님 계정</button>
     </div>
 
     <section data-view="consult">
@@ -100,10 +118,21 @@
       <p class="muted" style="margin:0 0 10px;font-size:13px">「승인」한 후기·합격 수기만 홈페이지(메인·합격·성과)에 이름을 가려(김○○) 보입니다. 바꾼 뒤 홈페이지에 보이기까지 최대 10분.</p>
       <div class="tw"><table class="at"><thead><tr><th>접수 시각</th><th>종류</th><th>이름</th><th>학년</th><th>과목</th><th>별점</th><th>후기</th><th>상태</th></tr></thead><tbody id="rowsR"></tbody></table></div>
     </section>
+
+    <section data-view="teacher" hidden>
+      <div class="bar">
+        <button class="btn line" type="button" id="reloadT">새로고침</button>
+        <select id="fT" aria-label="선생님 상태 거르기"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>끊음</option></select>
+        <span class="cnt" id="cntT"></span>
+      </div>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">선생님이 <a href="teacher.html">teacher.html</a>에서 카카오 로그인 후 신청하면 「대기」로 들어옵니다. 역할: 선생님 = 담당반만 · 7일 지난 날은 읽기만 / 실장 = 모든 반 / 원장 = 모든 반. 담당반의 <b>굵은 글씨</b>는 홈페이지 시간표(data.js)의 강사 칸으로 본 추천(틀릴 수 있음 — 확인해 주세요). 「끊기」는 다음 요청부터 바로 막힙니다.</p>
+      <div id="rowsT" class="tcards"></div>
+    </section>
   </div>
 </div>
 
 <script src="js/site.js"></script>
+<script src="js/data.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -133,7 +162,7 @@ $("atabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
   $("atabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
   document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==b.dataset.v);
   const v=VIEWS[b.dataset.v];if(v&&v.onShow)v.onShow()});
-const VIEWS={consult:{load:loadConsult},seminar:{onShow:renderSeminar},review:{load:loadReviews}};
+const VIEWS={consult:{load:loadConsult},seminar:{onShow:renderSeminar},review:{load:loadReviews},teacher:{load:loadTeachers}};
 function loadAll(){Object.values(VIEWS).forEach(v=>v.load&&v.load())}
 
 /* ── 상담 신청 ── */
@@ -207,6 +236,59 @@ $("rowsR").addEventListener("change",async e=>{
   try{await call({action:"review_update",id,status:v});if(row)row.status=v;renderReviews();toast("저장했습니다")}
   catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");if(row)el.value=row.status}}
   finally{el.disabled=false}
+});
+
+/* ── 선생님 계정 (대기 → 승인·역할·담당반 / 끊기) ── */
+let TR=[],TCL=[],TROLES=["선생님","실장","원장"];
+const tkey=s=>String(s||"").replace(/[\s\-·()（）]/g,"").toLowerCase();
+/* 추천: 반 이름(요일 꼬리 뺌)이 data.js 수업명(또는 수업명+「내신」)과 같고 그 수업 강사 칸에 이 선생님 이름이 있으면 */
+function tRec(ban,name){
+  const s=String(ban).trim(),m=s.match(/[\s\-]([월화수목금토일]{1,3})$/),kb=tkey(m?s.slice(0,m.index):s),nm=tkey(name);
+  if(!nm||typeof CLASSES==="undefined")return false;
+  return CLASSES.some(c=>{const kn=tkey(c.n);return (kn===kb||kn===kb+"내신")&&(c.tc||[]).some(t=>tkey(t)===nm)});
+}
+async function loadTeachers(){
+  $("cntT").textContent="불러오는 중…";
+  try{const r=await call({action:"tadmin_list"});TR=r.rows||[];TCL=r.classes||[];if(r.roles)TROLES=r.roles;renderTeachers()}
+  catch(err){if(err.message!=="auth")$("cntT").textContent=err.message==="not_ready"?"학부모용 시트(PARENT_SHEET_ID·PARENT_SALT)가 아직 연결되지 않았습니다.":"불러오지 못했습니다 — 새로고침을 눌러 주세요."}
+}
+function renderTeachers(){
+  const f=$("fT").value,rows=TR.filter(r=>!f||r.status===f);
+  $("cntT").textContent=`${rows.length}명 / 전체 ${TR.length}명 · 대기 ${TR.filter(r=>r.status==="대기").length}명`;
+  const known=new Set(TCL.map(c=>tkey(c.ban)));
+  $("rowsT").innerHTML=rows.map(r=>{
+    const mine=new Set(r.bans.map(tkey)),fresh=r.status==="대기"&&!r.bans.length;
+    const gone=r.bans.filter(b=>!known.has(tkey(b)));
+    const opts=TCL.map(c=>{const rec=tRec(c.ban,r.name),on=mine.has(tkey(c.ban))||(fresh&&rec);
+      return `<label class="${rec?"rec":""}"><input type="checkbox" value="${esc(c.ban)}"${on?" checked":""}>${esc(c.ban)} <small>${esc(c.n)}명</small></label>`}).join("")
+      +gone.map(b=>`<label><input type="checkbox" value="${esc(b)}" checked>${esc(b)} <small>지금 학생 없음</small></label>`).join("");
+    return `<div class="tc st-${esc(r.status)}" data-id="${esc(r.id)}">
+      <div class="h"><b>${esc(r.name)}</b><span class="muted">${esc(r.subj)}</span><span class="sp"></span><span class="muted" style="font-size:12.5px">신청 ${esc(r.at)}${r.okAt?` · 승인 ${esc(r.okAt)}`:""}</span></div>
+      <div class="f"><span>상태 <b>${esc(r.status)}</b></span>
+        <label>역할 <select data-k="role">${TROLES.map(x=>`<option${x===r.role?" selected":""}>${esc(x)}</option>`).join("")}</select></label></div>
+      <div class="bans">담당반: ${r.bans.length?r.bans.map(esc).join(", "):"<i>없음</i>"}${gone.length?` <span class="warn">· 학생 탭에 없는 반 ${gone.length}개(반 이름이 바뀌었는지 확인)</span>`:""}</div>
+      <details${fresh?" open":""}><summary>담당반 고르기 (선생님 역할만 씀)</summary>
+        <input type="search" data-k="filter" placeholder="반 이름으로 거르기" style="margin-top:6px;width:100%;max-width:280px">
+        <div class="pick">${opts||'<span class="muted">학생 탭에 반이 없습니다.</span>'}</div></details>
+      <div class="f">${r.status==="승인"?`<button class="btn pri" type="button" data-act="승인">저장</button><button class="btn line" type="button" data-act="끊음">끊기</button>`
+        :r.status==="끊음"?`<button class="btn line" type="button" data-act="승인">다시 승인</button>`
+        :`<button class="btn pri" type="button" data-act="승인">승인</button><button class="btn line" type="button" data-act="끊음">거절(끊기)</button>`}</div>
+    </div>`}).join("")||`<p class="muted">선생님 계정 신청이 없습니다.</p>`;
+}
+$("fT").onchange=renderTeachers;$("reloadT").onclick=loadTeachers;
+$("rowsT").addEventListener("input",e=>{
+  if(e.target.dataset.k!=="filter")return;
+  const q=tkey(e.target.value);e.target.closest(".tc").querySelectorAll(".pick label").forEach(l=>{l.hidden=!!q&&!tkey(l.textContent).includes(q)});
+});
+$("rowsT").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-act]");if(!b)return;
+  const card=b.closest(".tc"),id=card.dataset.id,role=card.querySelector("[data-k=role]").value,status=b.dataset.act;
+  const bans=[...card.querySelectorAll(".pick input:checked")].map(i=>i.value);
+  if(status==="승인"&&role==="선생님"&&!bans.length&&!confirm("담당반이 없으면 이 선생님 화면에 반이 하나도 안 보입니다. 그대로 저장할까요?"))return;
+  card.querySelectorAll("button").forEach(x=>x.disabled=true);
+  try{const r=await call({action:"tadmin_update",id,status,role,bans});const row=TR.find(x=>x.id===id);
+    if(row){row.status=status;row.role=role;row.bans=r.bans||bans}renderTeachers();toast(status==="끊음"?"끊었습니다":"저장했습니다")}
+  catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");card.querySelectorAll("button").forEach(x=>x.disabled=false)}}
 });
 
 /* 시작 */

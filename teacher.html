@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>선생님 출석부 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<!-- 선생님 전용 전자 출석부 (12-03). 메뉴·sitemap 에 넣지 않음, 분석 도구 없음, robots.txt Disallow.
+     학생 자료는 이 파일에 없음 — 승인된 선생님이 로그인한 뒤 앱스 스크립트(teacher_*)에서 담당 반 것만 받아 그림.
+     js/data.js 는 반 요일·시간(정렬용)에만 씀. 권한은 서버(「선생님」 탭 담당반)가 정함. -->
+<style>
+  .tp{max-width:760px;margin:0 auto;padding:20px 16px 110px}
+  .tp .box{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:18px;margin-bottom:14px}
+  .tp h2{font-size:17px;font-weight:900;margin:0 0 10px}
+  .tp h3{font-size:14px;font-weight:700;color:var(--sub,#6b7280);margin:16px 0 8px}
+  .tp h3:first-child{margin-top:0}
+  .tp .sub{color:var(--sub,#6b7280);font-size:14px;line-height:1.7;margin:0 0 12px}
+  .tp .msg{font-size:14px;color:#b45309;min-height:20px;margin:8px 0 0}
+  .kk{display:inline-flex;align-items:center;gap:8px;background:#fee500;color:#191919;border:0;border-radius:10px;padding:12px 20px;font:700 15px/1 inherit;cursor:pointer}
+  .kk:disabled{opacity:.5;cursor:default}
+  .tp button:focus-visible,.tp input:focus-visible,.kk:focus-visible{outline:2px solid var(--brand,#1f5f8b);outline-offset:2px}
+  .tp input{font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line,#d1d5db);border-radius:10px;min-width:0}
+  .tp label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sub,#6b7280);margin-bottom:10px}
+  .tp .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tp .sp{flex:1}
+  .tp .lnk{background:none;border:1px solid var(--line,#d1d5db);border-radius:10px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
+  .tp .pri{background:var(--brand,#1f5f8b);border:1px solid var(--brand,#1f5f8b);color:#fff;border-radius:10px;padding:10px 18px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .tp .pri:disabled{opacity:.5;cursor:default}
+  .tp .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  .tp .who{font-weight:900;font-size:17px}
+  .tp .who small{font-weight:500;color:var(--sub,#6b7280);font-size:13px;margin-left:6px}
+  .tp .cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .tp .cls button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:1px solid var(--line,#d1d5db);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer;color:inherit}
+  .tp .cls button b{font-size:15px}
+  .tp .cls button small{font-size:12.5px;color:var(--sub,#6b7280)}
+  .tp .cls button.today{border-color:var(--brand,#1f5f8b);box-shadow:inset 3px 0 0 var(--brand,#1f5f8b)}
+  .tp .cls button[aria-pressed="true"]{background:#eef5fb;border-color:var(--brand,#1f5f8b)}
+  .tp .empty{color:var(--sub,#6b7280);font-size:14px}
+  .tp .st{border-top:1px solid var(--line,#eef0f3);padding:10px 0;display:grid;gap:6px}
+  .tp .st:first-child{border-top:0}
+  .tp .st .nm{font-weight:700;font-size:15.5px}
+  .tp .st .nm small{font-weight:500;color:var(--sub,#6b7280);font-size:12.5px;margin-left:6px}
+  .tp .chips{display:flex;gap:5px;flex-wrap:wrap}
+  .tp .chips button{border:1px solid var(--line,#d1d5db);background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer;color:inherit;min-height:36px}
+  .tp .chips button[aria-pressed="true"][data-s="출석"]{background:#067647;border-color:#067647;color:#fff}
+  .tp .chips button[aria-pressed="true"][data-s="결석"]{background:#b42318;border-color:#b42318;color:#fff}
+  .tp .chips button[aria-pressed="true"][data-s="지각"]{background:#b54708;border-color:#b54708;color:#fff}
+  .tp .chips button[aria-pressed="true"][data-s="조퇴"]{background:#6941c6;border-color:#6941c6;color:#fff}
+  .tp .chips button[aria-pressed="true"][data-s="보강(영상)"]{background:var(--brand,#1f5f8b);border-color:var(--brand,#1f5f8b);color:#fff}
+  .tp .chips button:disabled{cursor:default;opacity:.75}
+  .tp .st input.memo{width:100%;font-size:15px;padding:7px 10px}
+  .tp .st.ch{background:#f6fafd}
+  .tp .meta{font-size:13px;color:var(--sub,#6b7280);margin:0 0 8px}
+  .tp .ro{background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 8px}
+  .savebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line,#e5e7eb);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:20}
+  .savebar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+  .savebar .cnt{font-size:13.5px;color:var(--sub,#6b7280);flex:1;min-width:0}
+  .savebar .cnt b{color:var(--ink,#111827)}
+</style>
+</head>
+<body data-page="">
+<div id="site-header"></div>
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › 선생님 출석부</div>
+  <h1>선생님 출석부</h1>
+  <p>더원 선생님 전용입니다. 카카오 계정으로 로그인하고, 원장님 승인 뒤 담당 반 출석을 적습니다.</p>
+</div></section>
+
+<main class="tp">
+  <!-- 1. 로그인 -->
+  <section class="box" id="t-login">
+    <h2>로그인</h2>
+    <p class="sub">처음이면 카카오 로그인 뒤 이름과 담당 과목을 한 번 넣고, 원장님 승인을 기다립니다. 승인되면 담당 반이 보입니다. 한 번 로그인하면 8시간 동안 이어집니다.</p>
+    <button type="button" class="kk" id="t-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
+    <p class="msg" id="t-msg" role="status"></p>
+  </section>
+
+  <!-- 2. 처음 한 번: 신청 -->
+  <section class="box" id="t-apply" hidden>
+    <h2>선생님 계정 신청</h2>
+    <p class="sub">이름과 담당 과목을 넣어 주세요. 원장님이 확인해 승인하면 담당 반 출석부가 열립니다.</p>
+    <form id="t-apply-form" autocomplete="off" novalidate>
+      <label class="f">이름<input name="name" maxlength="20" required></label>
+      <label class="f">담당 과목<input name="subject" maxlength="30" placeholder="예: 물리, 중등 수학" required></label>
+      <div class="row"><button type="button" class="lnk" id="t-apply-cancel">취소</button><span class="sp"></span><button type="submit" class="pri">신청</button></div>
+    </form>
+    <p class="msg" id="t-apply-msg" role="status"></p>
+  </section>
+
+  <!-- 3. 승인 대기 -->
+  <section class="box" id="t-wait" hidden>
+    <h2>승인 대기</h2>
+    <p class="sub" id="t-wait-text">신청을 받았습니다. 원장님이 승인하면 다시 「카카오로 로그인」을 눌러 주세요.</p>
+    <button type="button" class="lnk" id="t-wait-back">처음으로</button>
+  </section>
+
+  <!-- 4. 출석부 -->
+  <section id="t-main" hidden>
+    <div class="top">
+      <span class="who" id="t-who"></span>
+      <span class="sp"></span>
+      <button type="button" class="lnk" id="t-out">로그아웃</button>
+    </div>
+    <section class="box">
+      <div class="row" style="margin-bottom:10px">
+        <label class="f" style="margin:0">날짜<input type="date" id="t-date"></label>
+        <span class="sp"></span>
+        <button type="button" class="lnk" id="t-reload">새로고침</button>
+      </div>
+      <div id="t-classes" class="empty">불러오는 중…</div>
+      <p class="msg" id="t-home-msg" role="status"></p>
+    </section>
+    <section class="box" id="t-sheet" hidden>
+      <h2 id="t-sheet-h"></h2>
+      <p class="meta" id="t-last"></p>
+      <p class="ro" id="t-ro" hidden></p>
+      <div id="t-list"></div>
+    </section>
+  </section>
+</main>
+
+<div class="savebar" id="t-bar" hidden><div class="in">
+  <span class="cnt" id="t-cnt" role="status"></span>
+  <button type="button" class="pri" id="t-save">저장</button>
+</div></div>
+
+<div id="site-footer"></div>
+<script src="js/site.js"></script>
+<script src="js/data.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const store = s => ({ get(k) { try { return s().getItem(k); } catch (e) { return null; } },
+                        set(k, v) { try { s().setItem(k, v); } catch (e) {} },
+                        del(k) { try { s().removeItem(k); } catch (e) {} } });
+  const ss = store(() => sessionStorage), ls = store(() => localStorage);
+  const say = (id, t) => { $(id).textContent = t || ""; };
+  function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
+  const ERR = { not_ready: "출석부 로그인 준비 중입니다.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.",
+                busy: "잠시 뒤 다시 시도해 주세요.", expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.",
+                missing: "이름과 담당 과목을 넣어 주세요.", blocked: "사용이 멈춘 계정입니다. 원장님께 문의해 주세요.",
+                session: "로그인이 끝났습니다. 다시 로그인해 주세요.", forbidden: "이 반 출석부를 볼 권한이 없습니다.",
+                future: "오늘 뒤 날짜는 적을 수 없습니다.", old: "너무 지난 날짜입니다. 실장님께 문의해 주세요.",
+                locked_day: "7일이 지난 날은 실장·원장만 고칠 수 있습니다.", date: "날짜를 다시 골라 주세요.",
+                mark: "출결 값이 맞지 않습니다. 새로고침해 주세요.", bad: "다시 시도해 주세요.", sheet: "출결 시트 머리줄을 확인해야 합니다. 원장님께 알려 주세요." };
+  const MARKS = ["출석", "결석", "지각", "조퇴", "보강(영상)"];
+
+  /* 토큰은 localStorage 에 끝 시각과 함께(8시간). 카카오 값·학생 자료는 저장 안 함 */
+  function token() { const t = ls.get("t_token"), e = Number(ls.get("t_exp") || 0); if (!t || e < Date.now()) { ls.del("t_token"); ls.del("t_exp"); return null; } return t; }
+  function setToken(t, ttl) { ls.set("t_token", t); ls.set("t_exp", String(Date.now() + Math.max(60, (ttl || 28800) - 60) * 1000)); }
+  function dropToken() { ls.del("t_token"); ls.del("t_exp"); }
+
+  let kcfg = null;
+  async function loadCfg() {
+    if (kcfg) return kcfg;
+    if (!apiReady()) return null;
+    try { const r = await apiGet("teacher_config"); if (r && r.ok && r.ready) kcfg = { id: String(r.clientId || ""), redirect: String(r.redirect || "") }; } catch (e) {}
+    return kcfg;
+  }
+  const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
+  function show(which) { ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban; }
+
+  $("t-kakao").onclick = async () => {
+    const c = await loadCfg();
+    if (!kakaoReady(c)) { say("t-msg", ERR.not_ready); return; }
+    const a = new Uint8Array(16); crypto.getRandomValues(a);
+    const state = Array.from(a, x => x.toString(16).padStart(2, "0")).join("");
+    ss.set("t_state", state);
+    location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code" +
+      "&client_id=" + encodeURIComponent(c.id) + "&redirect_uri=" + encodeURIComponent(c.redirect) + "&state=" + encodeURIComponent(state);
+  };
+
+  let ticket = null;
+  async function fromKakao(q) {
+    history.replaceState(null, "", location.pathname);
+    const want = ss.get("t_state"); ss.del("t_state");
+    if (q.get("error")) { say("t-msg", "카카오 로그인을 취소했습니다."); return; }
+    if (!want || q.get("state") !== want) { say("t-msg", "로그인 확인이 맞지 않습니다. 다시 눌러 주세요."); return; }
+    say("t-msg", "확인하는 중… (처음엔 10초쯤 걸릴 수 있어요)");
+    try {
+      const r = await apiPost({ action: "teacher_login", code: q.get("code") || "" }, 40000);
+      if (r.ok) { setToken(r.token, r.ttl); say("t-msg", ""); return home(); }
+      if (r.error === "need_apply") { ticket = r.ticket; say("t-msg", ""); show("apply"); const i = $("t-apply-form").querySelector("input"); if (i) i.focus(); return; }
+      if (r.error === "pending") { waitScreen(r.name); return; }
+      say("t-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
+    } catch (e) { say("t-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }
+  }
+  function waitScreen(name) {
+    say("t-wait-text", (name ? name + " 선생님, " : "") + "신청이 접수돼 원장님 승인을 기다리고 있습니다. 승인되면 다시 「카카오로 로그인」을 눌러 주세요.");
+    show("wait");
+  }
+  $("t-wait-back").onclick = () => show("login");
+  $("t-apply-cancel").onclick = () => { ticket = null; show("login"); };
+  $("t-apply-form").onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target, name = f.name.value.trim(), subject = f.subject.value.trim();
+    if (name.length < 2 || !subject) { say("t-apply-msg", ERR.missing); (name.length < 2 ? f.name : f.subject).focus(); return; }
+    if (!ticket) { say("t-apply-msg", ERR.expired); return; }
+    say("t-apply-msg", "보내는 중…");
+    try {
+      const r = await apiPost({ action: "teacher_apply", ticket, name, subject }, 40000);
+      if (r.ok) { ticket = null; f.reset(); say("t-apply-msg", ""); waitScreen(name); return; }
+      say("t-apply-msg", ERR[r.error] || ERR.bad);
+      if (r.error === "expired") { ticket = null; show("login"); say("t-msg", ERR.expired); }
+    } catch (e) { say("t-apply-msg", "연결이 늦습니다. 잠시 뒤 다시 눌러 주세요."); }
+  };
+
+  /* ── 반 요일·시간 (정렬용) — 반 이름 끝 요일 꼬리 → 없으면 data.js 에서 딱 하나 맞는 반 ── */
+  const DAYS = "일월화수목금토";
+  const key = s => String(s || "").replace(/[\s\-·()（）]/g, "").toLowerCase();
+  function expandDays(d) {
+    d = String(d || "");
+    const m = d.match(/([월화수목금토일])\s*~\s*([월화수목금토일])/);
+    if (m) { const a = "월화수목금토일".indexOf(m[1]), b = "월화수목금토일".indexOf(m[2]); return "월화수목금토일".slice(a, b + 1).split(""); }
+    return d.split("").filter(c => DAYS.includes(c));
+  }
+  function timeFor(t, day) {
+    const lines = String(t || "").split("\n"), hit = lines.find(l => { const m = l.match(/^([월화수목금토일·\s~]+)\s\d/); return m && expandDays(m[1]).includes(day); }) || lines[0] || "";
+    const m = hit.match(/(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/);
+    return m ? m[1] + "~" + m[2] : "";
+  }
+  function sched(ban, day) {
+    const s = String(ban).trim(), m = s.match(/[\s\-]([월화수목금토일]{1,3})$/);
+    let days = m ? m[1].split("") : [];
+    const kb = key(m ? s.slice(0, m.index) : s);
+    const all = (typeof CLASSES !== "undefined" && Array.isArray(CLASSES)) ? CLASSES : [];
+    const cand = all.filter(c => { const kn = key(c.n); return kn === kb || kn === kb + "내신"; })
+                    .filter(c => !days.length || days.some(d => expandDays(c.d).includes(d)));
+    let t = "";
+    if (cand.length === 1) { if (!days.length) days = expandDays(cand[0].d); if (days.includes(day)) t = timeFor(cand[0].t, day); }
+    return { days, t };
+  }
+  const mins = hm => { const m = String(hm || "").match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+
+  /* ── 출석부 ── */
+  const S = { home: null, date: "", ban: "", roster: null, marks: {}, dirty: false, saving: false };
+  function bad(r) {
+    if (r && r.error === "session") { dropToken(); S.ban = ""; show("login"); say("t-msg", ERR.session); return true; }
+    return false;
+  }
+  async function home() {
+    const t = token(); if (!t) { show("login"); return; }
+    show("main"); $("t-who").textContent = "불러오는 중…";
+    try {
+      const r = await apiPost({ action: "teacher_home", token: t }, 40000);
+      if (!r.ok) { if (!bad(r)) $("t-who").textContent = ERR[r.error] || "불러오지 못했습니다."; return; }
+      S.home = r;
+      const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
+      const d = $("t-date"); d.max = r.today;
+      if (r.viewDays) { const x = new Date(r.today + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - r.viewDays); d.min = x.toISOString().slice(0, 10); } else d.removeAttribute("min");
+      if (!S.date || S.date > r.today) S.date = r.today;
+      d.value = S.date;
+      drawClasses();
+      if (S.ban) openBan(S.ban, true);
+    } catch (e) { $("t-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }
+  }
+  function drawClasses() {
+    const box = $("t-classes"), list = (S.home && S.home.classes) || [];
+    box.replaceChildren(); box.className = "";
+    if (!list.length) { box.className = "empty"; box.textContent = "담당 반이 아직 없습니다. 원장님께 담당 반을 정해 달라고 말씀해 주세요."; return; }
+    const day = DAYS[new Date(S.date + "T00:00:00").getDay()], isToday = S.date === S.home.today;
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const items = list.map(c => Object.assign({}, c, sched(c.ban, day)));
+    const on = items.filter(c => c.days.includes(day)), off = items.filter(c => !c.days.includes(day));
+    on.sort((a, b) => { const x = mins(a.t), y = mins(b.t);
+      if (x == null || y == null) return (x == null) - (y == null) || a.ban.localeCompare(b.ban, "ko");
+      return isToday ? Math.abs(x - nowMin) - Math.abs(y - nowMin) : x - y; });
+    const grid = arr => { const g = el("div", null, "cls"); arr.forEach(c => {
+      const b = el("button", null, on.includes(c) ? "today" : ""); b.type = "button"; b.dataset.ban = c.ban; b.setAttribute("aria-pressed", String(c.ban === S.ban));
+      b.append(el("b", c.ban), el("small", [c.t, c.days.length ? c.days.join("") : "", c.n + "명"].filter(Boolean).join(" · ")));
+      b.onclick = () => openBan(c.ban); g.appendChild(b); }); return g; };
+    if (on.length) { box.append(el("h3", (isToday ? "오늘" : S.date.slice(5).replace("-", "/")) + "(" + day + ") 수업"), grid(on)); }
+    if (off.length) { box.append(el("h3", on.length ? "다른 반" : "반"), grid(off)); }
+  }
+  function leaveOk() { return !S.dirty || confirm("저장하지 않은 출석이 있습니다. 버리고 넘어갈까요?"); }
+  async function openBan(ban, keep) {
+    if (!keep && ban !== S.ban && !leaveOk()) return;
+    const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
+    S.ban = ban; S.dirty = false; S.roster = null; S.marks = {};
+    $("t-classes").querySelectorAll("button[data-ban]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ban === ban)));
+    $("t-sheet").hidden = false; $("t-bar").hidden = false; say("t-sheet-h", ban + " · " + S.date);
+    say("t-last", ""); $("t-ro").hidden = true; $("t-list").replaceChildren(el("p", "불러오는 중…", "empty")); counts();
+    try {
+      const r = await apiPost({ action: "teacher_roster", token: t, ban, date: S.date }, 40000);
+      if (S.ban !== ban) return;
+      if (!r.ok) { if (!bad(r)) $("t-list").replaceChildren(el("p", ERR[r.error] || "불러오지 못했습니다.", "empty")); return; }
+      S.roster = r;
+      r.students.forEach(s => { const v = r.recs[s.c]; S.marks[s.c] = { s: v && MARKS.includes(v.s) ? v.s : (v && v.s === "보강" ? "보강(영상)" : "출석"), m: v ? v.m : "", was: !!v }; });
+      drawRoster();
+    } catch (e) { $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
+  }
+  function drawRoster() {
+    const r = S.roster, box = $("t-list"); box.replaceChildren();
+    say("t-sheet-h", r.ban + " · " + r.date);
+    say("t-last", r.last ? "마지막 저장: " + r.last.by + " · " + r.last.at : "이 날 아직 저장한 기록이 없습니다. 모두 「출석」으로 놓여 있습니다.");
+    $("t-ro").hidden = r.canEdit; if (!r.canEdit) say("t-ro", "읽기만 — " + ERR.locked_day);
+    if (!r.students.length) { box.appendChild(el("p", "이 반에 등록된 재원 학생이 없습니다.", "empty")); counts(); return; }
+    r.students.forEach(s => {
+      const v = S.marks[s.c], d = el("div", null, "st"); d.dataset.c = s.c;
+      const nm = el("div", s.n || "(이름 없음)", "nm"); if (s.x) nm.appendChild(el("small", "지금 명단 밖(그날 기록 있음)")); d.appendChild(nm);
+      const ch = el("div", null, "chips"); ch.setAttribute("role", "group"); ch.setAttribute("aria-label", (s.n || "") + " 출결");
+      MARKS.forEach(m => { const b = el("button", m); b.type = "button"; b.dataset.s = m; b.setAttribute("aria-pressed", String(v.s === m)); b.disabled = !r.canEdit; ch.appendChild(b); });
+      d.appendChild(ch);
+      const mi = el("input", null, "memo"); mi.value = v.m || ""; mi.maxLength = 200; mi.placeholder = "메모 (선택)"; mi.setAttribute("aria-label", (s.n || "") + " 메모"); mi.disabled = !r.canEdit; d.appendChild(mi);
+      box.appendChild(d);
+    });
+    counts();
+  }
+  $("t-list").addEventListener("click", e => {
+    const b = e.target.closest(".chips button"); if (!b || b.disabled) return;
+    const row = b.closest(".st"), c = row.dataset.c;
+    S.marks[c].s = b.dataset.s; S.dirty = true; row.classList.add("ch");
+    row.querySelectorAll(".chips button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    counts();
+  });
+  $("t-list").addEventListener("input", e => {
+    if (!e.target.classList.contains("memo")) return;
+    const row = e.target.closest(".st"); S.marks[row.dataset.c].m = e.target.value; S.dirty = true; row.classList.add("ch"); counts();
+  });
+  function counts() {
+    const n = {}; MARKS.forEach(m => { n[m] = 0; });
+    Object.values(S.marks).forEach(v => { n[v.s] = (n[v.s] || 0) + 1; });
+    const c = $("t-cnt"); c.replaceChildren();
+    if (!S.roster) { c.textContent = S.ban ? "불러오는 중…" : ""; $("t-save").disabled = true; return; }
+    MARKS.filter(m => n[m] || m === "출석").forEach((m, i) => { if (i) c.appendChild(document.createTextNode(" · ")); c.appendChild(document.createTextNode(m + " ")); c.appendChild(el("b", n[m])); });
+    if (S.dirty) c.appendChild(document.createTextNode(" · 저장 안 함"));
+    $("t-save").disabled = S.saving || !S.roster.canEdit || !S.roster.students.length;
+    $("t-save").textContent = S.roster.last ? "고쳐 저장" : "저장";
+  }
+  $("t-save").onclick = async () => {
+    const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
+    if (!S.roster || S.saving) return;
+    S.saving = true; counts(); say("t-home-msg", "");
+    const r0 = S.roster, rows = r0.students.map(s => ({ c: s.c, s: S.marks[s.c].s, m: (S.marks[s.c].m || "").trim() }));
+    let err = "";
+    try {
+      const r = await apiPost({ action: "teacher_save", token: t, ban: r0.ban, date: r0.date, rows }, 40000);
+      if (!r.ok) { if (!bad(r)) err = ERR[r.error] || "저장하지 못했습니다. 다시 눌러 주세요."; return; }
+      S.dirty = false; r0.last = r.last;
+      $("t-list").querySelectorAll(".st.ch").forEach(x => x.classList.remove("ch"));
+      say("t-last", "마지막 저장: " + r.last.by + " · " + r.last.at);
+      toast(r0.ban + " " + r.saved + "명 저장했습니다");
+    } catch (e) { err = "연결이 늦습니다. 저장됐는지 새로고침으로 확인해 주세요."; }
+    finally { S.saving = false; if (S.roster === r0) { counts(); if (err) $("t-cnt").textContent = err; } }
+  };
+  $("t-date").onchange = e => {
+    const v = e.target.value;
+    if (!v || !leaveOk()) { e.target.value = S.date; return; }
+    S.date = v; S.dirty = false; drawClasses(); if (S.ban) openBan(S.ban, true);
+  };
+  $("t-reload").onclick = () => { if (leaveOk()) { S.dirty = false; home(); } };
+  $("t-out").onclick = async () => {
+    if (!leaveOk()) return;
+    const t = token(); dropToken(); S.ban = ""; S.dirty = false; S.roster = null; S.marks = {};
+    $("t-sheet").hidden = true; show("login"); say("t-msg", "로그아웃했습니다.");
+    if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
+  };
+  window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* 시작 */
+  const q = new URLSearchParams(location.search);
+  $("t-kakao").disabled = true;
+  loadCfg().then(c => { if (kakaoReady(c)) $("t-kakao").disabled = false; else say("t-msg", ERR.not_ready); });
+  if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
+  else if (token()) home();
+  else show("login");
+})();
+</script>
+</body>
+</html>
