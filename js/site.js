@@ -82,6 +82,7 @@ function footerHTML() {
   <div class="ci">
     ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
     <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
+    <p>울산: 상호 주식회사 더원수학과학 · 대표자 최유하 · 사업자등록번호 669-86-03571 · 울산광역시 남구 문수로 346, 2층 1호(옥동)</p>
   </div>
   <p class="cp-r">© THE ONE Math &amp; Science Academy · theonemathsci.com</p>
 </div></footer>
