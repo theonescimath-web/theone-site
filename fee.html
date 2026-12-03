@@ -204,7 +204,7 @@ var 정산셈=(function(){
 
   var S={role:'',plan:{},enroll:{},pay:{},cal:{},run:{},students:[],TT:[],반표:{},옴:false,
          탭:'plan',월:오늘().slice(0,7),손:{},보기:'반',찾기:'',퇴원도:false,문제만:false,편집:null,수납폼:null,환불폼:null,환불날:오늘(),새등록:false,
-         학생목록:null,확정중:false,확정확인:0,수납거름:'남음',밀림:false,알림:true,바쁨:false};
+         학생목록:null,옛도:false,nf:{q:'',k:'',s:''},확정중:false,확정확인:0,수납거름:'남음',밀림:false,알림:true,바쁨:false};
   function 원장(){ return S.role==='원장'; }
 
   function gate(t,link){
@@ -261,11 +261,13 @@ var 정산셈=(function(){
   }
 
   /* ---- 자료 모으기 ---- */
-  function 등록줄(){ return 값들(S.enroll).filter(function(r){ return !r.취소; }); }
+  /* 옛 등록(학원관리에서 옮긴 742줄, 옛등록=true)은 기록으로만 — 청구·반 목록·중복 검사에서 뺌. ②에서 「옛 등록 보기」로만 봄 */
+  function 새것(r){ return !r.취소 && !r.옛등록; }
+  function 등록줄(){ return 값들(S.enroll).filter(function(r){ return !r.취소 && (S.옛도 || !r.옛등록); }); }
   function 학생키(r){ return r.학생||String(r.id).split('_')[0]; }
-  function 학생별(맵){ var m={}; Object.keys(맵).forEach(function(id){ var r=맵[id]; if(r.취소) return; var k=학생키(r); (m[k]=m[k]||[]).push(r); }); return m; }
+  function 학생별(맵){ var m={}; Object.keys(맵).forEach(function(id){ var r=맵[id]; if(!새것(r)) return; var k=학생키(r); (m[k]=m[k]||[]).push(r); }); return m; }
   function 반들(){
-    var 수={}; 등록줄().forEach(function(r){ if(C.반상태(r,오늘())!=='퇴원') 수[r.반]=(수[r.반]||0)+1; });
+    var 수={}; 값들(S.enroll).filter(새것).forEach(function(r){ if(C.반상태(r,오늘())!=='퇴원') 수[r.반]=(수[r.반]||0)+1; });
     var 모={}; S.TT.forEach(function(t){ 모[t.코드]=1; }); Object.keys(수).forEach(function(c){ 모[c]=1; });
     return {코드:Object.keys(모).filter(Boolean),수:수};
   }
@@ -282,6 +284,7 @@ var 정산셈=(function(){
     var p=F('fe-panel'); if(!p) return;
     var 판=원장() ? {plan:판수강료,enr:판등록,bill:판청구,pay:판수납,due:판미수}[S.탭] : {pay:판수납,due:판미수}[S.탭];
     p.innerHTML=판 ? 판() : 판준비(S.탭);
+    if(S.탭==='enr' && S.새등록){ 학생목록받기(); 학생고름(); }
   }
   root.addEventListener('focusout',function(){ setTimeout(function(){ if(S.밀림 && !입력중()) 그리기(); },150); });
 
@@ -348,7 +351,8 @@ var 정산셈=(function(){
     var 문=0;
     function 한줄(r){
       var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p), 할=숫(r.할인), 표시='';
-      if(!숫(r.단가)){ 표시+=배지(p?'1회 비어 있음 → 요금표 '+돈(단.값):'1회 비어 있음','빨'); 문++; }
+      if(r.옛등록) 표시+=배지('옛 등록·청구 제외');
+      else if(!숫(r.단가)){ 표시+=배지(p?'1회 비어 있음 → 요금표 '+돈(단.값):'1회 비어 있음','빨'); 문++; }
       else if(p && 숫(p.값) && 단.값!==(r.구분&&p.구분값&&숫(p.구분값[r.구분])?숫(p.구분값[r.구분]):숫(p.값))) 표시+=배지('요금표와 다름','노');
       if(다섯[r.id]){ 표시+=배지('다섯 과목 할인 '+돈(다섯[r.id].지금)+' → '+돈(다섯[r.id].맞음),'빨'); 문++; }
       var 열린=S.편집===r.id;
@@ -377,42 +381,46 @@ var 정산셈=(function(){
       return '<tr class="묶음"><td colspan="10">'+머+'</td></tr>'+g.map(한줄).join(''); }).join('');
     var 새=S.새등록?새등록폼():'';
     return '<div class="card"><h3>② 수강 등록</h3>'+
-      '<div class="흐림" style="margin-bottom:8px">1회 수강료가 비었거나 다섯 과목 할인이 규칙과 다른 줄은 빨강입니다.</div>'+
+      '<div class="흐림" style="margin-bottom:8px">12월부터 새로 등록합니다 — 「새 등록」에서 학생과 요금표 반을 골라 넣으세요(같은 학생 여러 반은 이어서). 학원관리에서 옮긴 옛 등록은 기록으로만 두고 청구에 넣지 않습니다. 1회 수강료가 비었거나 다섯 과목 할인이 규칙과 다른 줄은 빨강입니다.</div>'+
       '<div class="줄"><button type="button" data-act="en-view" data-v="반" aria-pressed="'+(S.보기==='반')+'"'+(S.보기==='반'?' class="주"':'')+'>반별</button>'+
       '<button type="button" data-act="en-view" data-v="학생" aria-pressed="'+(S.보기==='학생')+'"'+(S.보기==='학생'?' class="주"':'')+'>학생별</button>'+
       '<input type="search" id="fe-find" placeholder="이름·학교·반 찾기" value="'+esc(S.찾기)+'" aria-label="찾기">'+
       '<label class="작"><input type="checkbox" id="fe-out"'+(S.퇴원도?' checked':'')+'> 퇴원 포함</label>'+
       '<label class="작"><input type="checkbox" id="fe-bad"'+(S.문제만?' checked':'')+'> 빨간 줄만</label>'+
+      '<label class="작"><input type="checkbox" id="fe-old"'+(S.옛도?' checked':'')+'> 옛 등록 보기(기록, '+값들(S.enroll).filter(function(r){ return r.옛등록 && !r.취소; }).length+'줄)</label>'+
       '<span style="flex:1"></span><button type="button" class="주" data-act="en-new">'+(S.새등록?'새 등록 닫기':'새 등록')+'</button></div>'+새+
       '<div class="합"><span>보이는 줄 <b>'+줄.length+'</b></span><span>빨간 표시 <b>'+문+'</b></span></div>'+
       '<div class="표"><table><thead><tr><th>'+(S.보기==='반'?'학생':'반')+'</th><th>상태</th><th class="n">1회(할인 전)</th><th class="n">1회 할인</th><th class="n">실제 1회</th><th>구분</th><th>시작</th><th>종료</th><th>표시</th><th></th></tr></thead><tbody>'+
-      (몸||'<tr><td colspan="10" class="흐림">등록 줄이 없습니다. 「새 등록」으로 넣으세요.</td></tr>')+'</tbody></table></div></div>';
+      (몸||'<tr><td colspan="10" class="흐림">새 등록 줄이 없습니다. 「새 등록」으로 넣으세요.</td></tr>')+'</tbody></table></div></div>';
   }
   function 새등록폼(){
-    var 반옵=반들().코드.map(function(c){ return '<option value="'+esc(c)+'">'; }).join('');
+    var 반옵=Object.keys(S.plan).sort(function(a,b){ return a.localeCompare(b,'ko'); }).map(function(c){ var t=S.반표[c]||{};
+      return '<option value="'+esc(c)+'">'+esc(c+(t.때?' · '+t.때:(요일글(t)?' · '+요일글(t):''))+' · '+돈(S.plan[c].값))+'</option>'; }).join('');
+    var 시작=S.nf.s||(오늘().slice(0,7)+'-01');
     return '<div class="card" style="margin:0 0 10px"><div class="칸">'+
-      '<label>학생 찾기<input id="nf-q" placeholder="이름 두 글자 이상" autocomplete="off"></label>'+
+      '<label>학생 찾기<input id="nf-q" placeholder="이름 두 글자 이상" autocomplete="off" value="'+esc(S.nf.q)+'"></label>'+
       '<label>학생<select id="nf-who"><option value="">위에 이름을 적으세요</option></select></label>'+
-      '<label>반 (수업 코드)<input id="nf-ban" list="nf-bans" autocomplete="off"></label><datalist id="nf-bans">'+반옵+'</datalist>'+
+      '<label>반 (요금표 '+Object.keys(S.plan).length+'개)<select id="nf-ban"><option value="">고르세요</option>'+반옵+'</select></label>'+
       '<label>구분<select id="nf-g"><option>기존</option><option>재등록·신규</option></select></label>'+
       '<label>1회 수강료(할인 전)<input class="돈" id="nf-p" inputmode="numeric"></label>'+
       '<label>1회 할인<input class="돈" id="nf-d" inputmode="numeric"></label><label>할인 사유<input id="nf-dw"></label>'+
-      '<label>시작<input type="date" id="nf-s" value="'+오늘()+'"></label>'+
+      '<label>시작<input type="date" id="nf-s" value="'+esc(시작)+'"></label>'+
       '<button type="button" class="주" data-act="en-add">등록</button></div><div class="경고" id="nf-warn"></div>'+
-      '<div class="작">명단 = 학부모용 시트 「학생」 탭 + 이미 등록된 학생. 반을 고르면 요금표 값이 1회 수강료에 들어갑니다. 같은 학생의 같은 반이 이미 있으면 넣지 않습니다.</div></div>';
+      '<div class="작">명단 = 학부모용 시트 「학생」 탭(+ 새로 등록한 학생). 시작일 기본 = 이달 1일(달 중간이면 그날로 — 남은 수업만 청구). 반을 고르면 요금표 값이 1회 수강료에 들어갑니다. 같은 학생의 같은 반이 이미 있으면 넣지 않습니다.</div></div>';
   }
   function 학생목록받기(){
     if(S.학생목록) return;
     var 모={}, 넣=function(n,s,g,c){ if(!n) return; var k=열쇠({n:n,s:s||''}); if(!모[k]) 모[k]={k:k,n:n,s:s||'',g:g||'',c:c||''}; else if(c && !모[k].c) 모[k].c=c; };
-    등록줄().forEach(function(r){ 넣(r.이름,r.학교,'',r.학생코드||''); });
     (S.students||[]).forEach(function(x){ 넣(x.n,x.s,x.g,x.c); });
+    값들(S.enroll).filter(새것).forEach(function(r){ 넣(r.이름,r.학교,'',r.학생코드||''); });
     S.학생목록=값들(모);
   }
   function 학생고름(){
     var sel=F('nf-who'), q=((F('nf-q')||{}).value||'').trim(); if(!sel || !S.학생목록) return;
     var 맞=q.length<2?[]:S.학생목록.filter(function(x){ return (x.n+' '+x.s).indexOf(q)>=0; }).slice(0,40);
     sel.innerHTML='<option value="">'+(q.length<2?'이름 두 글자 이상':(맞.length?'고르세요 ('+맞.length+')':'맞는 학생 없음'))+'</option>';
-    맞.forEach(function(x){ var o=document.createElement('option'); o.value=x.k; o.textContent=x.n+(x.s?' · '+x.s:'')+(x.g?' · '+x.g:''); sel.appendChild(o); });
+    맞.forEach(function(x){ var o=document.createElement('option'); o.value=x.k; o.textContent=x.n+(x.s?' · '+x.s:'')+(x.g?' · '+x.g:''); if(x.k===S.nf.k) o.selected=true; sel.appendChild(o); });
+    if(맞.length===1 && !S.nf.k){ sel.value=맞[0].k; S.nf.k=맞[0].k; }
   }
   function 새반값(){
     var c=((F('nf-ban')||{}).value||'').trim(), p=S.plan[c], g=(F('nf-g')||{}).value||'기존'; if(!c) return;
@@ -429,7 +437,7 @@ var 정산셈=(function(){
       시작:F('nf-s').value||'',종료:'',담당:'',메모:'홈페이지 정산에서 등록',만든때:지금때(),plan:S.plan[반]?S.plan[반]._id:''};
     말('저장하는 중…');
     try{ await 저장('enroll',[{id:row.id,doc:row,base:'',why:'등록 '+반+' '+돈(단)+(할?'−'+돈(할):'')}]);
-      S.새등록=false; 말('등록했습니다.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+      S.nf.s=row.시작; 말(x.n+' · '+반+' 등록했습니다 — 같은 학생의 다른 반을 이어서 고르세요.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
   }
   async function 등록고침(id,고칠){
     var 앞=S.enroll[id]; if(!앞) throw new Error('not found');
@@ -647,7 +655,7 @@ var 정산셈=(function(){
     else if(a==='en-edit'){ S.편집=S.편집===tr.dataset.id?null:tr.dataset.id; 그리기(true); }
     else if(a==='en-save') 등록저장(S.편집);
     else if(a==='en-five') 다섯맞춤(tr.dataset.id);
-    else if(a==='en-new'){ S.새등록=!S.새등록; 그리기(true); if(S.새등록){ 학생목록받기(); 학생고름(); } }
+    else if(a==='en-new'){ S.새등록=!S.새등록; if(!S.새등록) S.nf={q:'',k:'',s:''}; 그리기(true); }
     else if(a==='en-add') 새등록저장();
     else if(a==='cal-add'){ var 날=F('cal-day').value; if(!날 || 날.slice(0,7)!==S.월){ 말('이 달('+S.월+')의 날을 골라 주세요.'); return; }
       var 휴=(달력(S.월).휴강일||[]).slice(); 휴.push({날:날,반들:F('cal-ban').value?[F('cal-ban').value]:[],사유:(F('cal-why').value||'').trim()});
@@ -671,6 +679,9 @@ var 정산셈=(function(){
     if(id==='bl-d'||id==='bl-due'){ 손(S.월)[id==='bl-d'?'_청구일':'_기한']=el.value; return; }
     if(id==='fe-out'){ S.퇴원도=el.checked; 그리기(true); return; }
     if(id==='fe-bad'){ S.문제만=el.checked; 그리기(true); return; }
+    if(id==='fe-old'){ S.옛도=el.checked; 그리기(true); return; }
+    if(id==='nf-who'){ S.nf.k=el.value; return; }
+    if(id==='nf-s'){ S.nf.s=el.value; return; }
     if(id==='fe-alim'||id==='pf-alim'){ S.알림=el.checked; return; }
     if(id==='rf-d'){ if(el.value){ S.환불날=el.value; 그리기(true); } return; }
     if(id==='nf-ban'||id==='nf-g'){ 새반값(); return; }
@@ -684,7 +695,7 @@ var 정산셈=(function(){
   var 찾기틀=null;
   root.addEventListener('input',function(e){
     if(e.target.id==='fe-find'){ clearTimeout(찾기틀); var v=e.target.value; 찾기틀=setTimeout(function(){ S.찾기=v; 그리기(true); var f=F('fe-find'); if(f){ f.focus(); try{ f.setSelectionRange(v.length,v.length); }catch(_){} } },250); }
-    else if(e.target.id==='nf-q') 학생고름();
+    else if(e.target.id==='nf-q'){ S.nf.q=e.target.value; S.nf.k=''; 학생고름(); }
     else if(e.target.id==='rf-a'){ var law=e.target.dataset.law, w=F('rf-warn'), v=돈읽기(e.target.value);
       if(w) w.textContent=(law!=='' && v<Number(law)) ? '법정 최소 '+돈(Number(law))+'원보다 적습니다 — 확인하세요.' : ''; }
   });
