@@ -531,7 +531,8 @@ function pHash_(v) {
 }
 function pRandom_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); }
 // 번호: 숫자만(하이픈·공백 무시), +82 10… → 010…
-function pTel_(v) { var d = String(v || '').replace(/\D/g, ''); if (/^82(1\d{8,9})$/.test(d)) d = '0' + d.slice(2); return d; }
+function pTel_(v) { var d = String(v || '').replace(/\D/g, ''); if (/^82(1\d{8,9})$/.test(d)) d = '0' + d.slice(2); if (/^1[016789]\d{7,8}$/.test(d)) d = '0' + d;   // 시트가 숫자로 읽어 앞 0 이 빠진 휴대폰
+  return d; }
 // 학교: 띄어쓰기·괄호 무시, 「고등학교/고」「중학교/중」「과학고/과고」 같은 꼴 차이를 너그럽게
 function pSchool_(v) {
   var t = String(v || '').replace(/\(.*?\)/g, '').replace(/\s+/g, '').toLowerCase();
