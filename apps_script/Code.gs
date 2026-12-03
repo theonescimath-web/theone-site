@@ -401,7 +401,25 @@ function parentRoute_(action, b) {
 
 /* 카카오: 인가 코드 → {id: 회원번호, tel: 카카오계정 전화번호(숫자만, 없으면 '')}. 토큰·전화번호는 여기서만 쓰고 버림(저장·로그 안 함). 실패면 null */
 // redirect: 인가 때 쓴 리다이렉트와 같아야 함(학부모 = KAKAO_REDIRECT_URI, 선생님 = KAKAO_TEACHER_REDIRECT_URI)
-function kakaoUserId_(code, redirect) {
+// 카카오톡 채널 공개 ID(공개 값 — 채널 주소에 드러남). 부산은 스크립트 속성 KAKAO_CHANNEL_BUSAN 에 넣으면 같이 봄
+var P_CH_ULSAN = '_eMUrn';
+function pChannelIds_() { var o = { us: P_CH_ULSAN }, b = prop_('KAKAO_CHANNEL_BUSAN'); if (b) o.bs = String(b).trim(); return o; }
+// 채널 관계(ADDED·BLOCKED·NONE). 동의항목 「카카오톡 채널 추가 상태 및 내역」(plusfriends)을 동의 안 했으면 {} — 실패해도 로그인은 그대로
+function kakaoChannels_(at) {
+  var ids = pChannelIds_(), want = Object.keys(ids).map(function (k) { return ids[k]; }), out = {};
+  try {
+    console.time('kakao channels');
+    var r = UrlFetchApp.fetch('https://kapi.kakao.com/v2/api/talk/channels?channel_public_ids=' + encodeURIComponent(JSON.stringify(want)), {
+      method: 'get', headers: { Authorization: 'Bearer ' + at }, muteHttpExceptions: true });
+    console.timeEnd('kakao channels');
+    if (r.getResponseCode() !== 200) return out;
+    ((JSON.parse(r.getContentText()) || {}).channels || []).forEach(function (c) {
+      Object.keys(ids).forEach(function (k) { if (ids[k] === c.channel_public_id) out[k] = String(c.relation || ''); });
+    });
+  } catch (err) { console.error('kakao channels'); }
+  return out;
+}
+function kakaoUserId_(code, redirect, wantCh) {
   var form = { grant_type: 'authorization_code', client_id: prop_('KAKAO_REST_KEY'),
                redirect_uri: redirect || prop_('KAKAO_REDIRECT_URI'), code: code };
   var secret = prop_('KAKAO_CLIENT_SECRET');
@@ -422,7 +440,7 @@ function kakaoUserId_(code, redirect) {
   var j = JSON.parse(me.getContentText()) || {}, id = j.id;
   if (id === undefined || id === null) return null;
   var tel = pTel_((j.kakao_account || {}).phone_number || '');          // 「+82 10-1234-5678」 → 01012345678
-  return { id: String(id), tel: /^01\d{8,9}$/.test(tel) ? tel : '' };
+  return { id: String(id), tel: /^01\d{8,9}$/.test(tel) ? tel : '', ch: wantCh ? kakaoChannels_(at) : null };
 }
 
 function parentLogin_(b) {
@@ -431,7 +449,7 @@ function parentLogin_(b) {
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
   var ku = null;
   console.time('kakao');
-  try { ku = kakaoUserId_(code); } catch (err) { console.error('kakao'); }
+  try { ku = kakaoUserId_(code, null, true); } catch (err) { console.error('kakao'); }
   console.timeEnd('kakao');
   if (!ku) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
   var kh = pHash_('k:' + ku.id);
@@ -444,10 +462,10 @@ function parentLogin_(b) {
     th = '';
   }
   var codes = pLinkedCodes_(kh);
-  if (codes.length) { pTouchLinks_(kh); pLog_('login_ok'); return pSession_(kh, codes); }
+  if (codes.length) { pTouchLinks_(kh); pLog_('login_ok'); var so = pSession_(kh, codes); so.ch = ku.ch || {}; so.chIds = pChannelIds_(); return so; }
   var ticket = pRandom_();
   CacheService.getScriptCache().put('px_' + ticket, kh, P_TICKET_SEC);
-  return { ok: false, error: 'need_register', ticket: ticket };
+  return { ok: false, error: 'need_register', ticket: ticket, ch: ku.ch || {}, chIds: pChannelIds_() };
 }
 
 /* 가입: 한 번에 학생 여럿(형제) — 학생마다 한 번 시도로 셈. 결과는 학생마다 맞음/못 찾음만(어느 칸인지 안 알림) */

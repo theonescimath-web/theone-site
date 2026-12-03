@@ -9,7 +9,7 @@ const SITE = {
     { id: "us", label: "울산", tel: "052-915-1321", addr: "울산 남구 문수로 346, 2층", blog: "theonemathsciulsan" },
     { id: "bs", label: "부산 본원", tel: "051-506-8881", addr: "부산 동래구 여고로 1 삼주빌딩 8층", blog: "theonemathsci" }
   ],
-  kakao: "http://pf.kakao.com/_eMUrn/chat", // 울산 카카오톡 채널 1:1 채팅. 부산 채널은 주소 몰라 전화로
+  kakao: "https://pf.kakao.com/_eMUrn/chat", // 울산 카카오톡 채널 1:1 채팅. 부산 채널은 주소 몰라 전화로
   draft: "DRAFT v5",
   // 접수 서버(구글 Apps Script 웹 앱) 주소. 설치 뒤 받은 https://script.google.com/macros/s/…/exec 를 여기에.
   // 자리값(APPS_SCRIPT_URL)인 동안은 상담 신청서 대신 전화·카톡 안내가 뜬다. (apps_script/설치.md)

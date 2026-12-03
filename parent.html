@@ -19,6 +19,8 @@
   .pp .sub{color:var(--sub,#6b7280);font-size:14px;line-height:1.7;margin:0 0 12px}
   .pp .in-row{font-size:14px;color:var(--sub,#6b7280);padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line,#eef0f3);align-items:center}
   .pp .why{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.6;margin:0 0 10px}
+  .pp .chbar{background:#fee500;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14.5px}
+  .pp .chbar a{background:#191600;color:#fee500;border-radius:10px;padding:8px 14px;font-weight:800;text-decoration:none}
   .pp .msg{font-size:14px;color:#b45309;min-height:20px;margin:8px 0 0}
   .kk{display:inline-flex;align-items:center;gap:8px;background:#fee500;color:#191919;border:0;border-radius:10px;padding:12px 20px;font:700 15px/1 inherit;cursor:pointer}
   .kk:disabled{opacity:.5;cursor:default}
@@ -88,6 +90,7 @@
 
   <!-- 3. 로그인 뒤 -->
   <section id="p-main" hidden>
+    <div class="chbar" id="p-ch" hidden></div>
     <div class="top">
       <span class="who" id="p-who"></span>
       <select id="p-pick" aria-label="자녀 고르기" hidden></select>
@@ -158,7 +161,7 @@
     try {
       const r = await apiPost({ action: "parent_login", code: q.get("code") || "" }, 40000);
       if (r.ok) return signedIn(r);
-      if (r.error === "need_register") { ticket = r.ticket; say("p-msg", ""); openRegister("first"); return; }
+      if (r.error === "need_register") { keepCh(r); ticket = r.ticket; say("p-msg", ""); openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
     } catch (e) { say("p-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }   // 카카오 code 는 한 번만 쓸 수 있어 로그인부터 다시
   }
@@ -223,7 +226,22 @@
     } catch (e) { say("p-link-msg", "연결이 늦습니다. 잠시 뒤 다시 눌러 주세요."); }
   };
 
+  /* 카카오톡 채널: 로그인 때 서버가 알려 준 관계(ADDED 면 숨김). 값은 sessionStorage 에만 */
+  function keepCh(r) { if (r && r.chIds) ss.set("p_ch", JSON.stringify({ ch: r.ch || {}, ids: r.chIds })); }
+  function drawCh() {
+    const box = $("p-ch"); let o = null; try { o = JSON.parse(ss.get("p_ch") || "null"); } catch (e) {}
+    box.replaceChildren(); box.hidden = true; if (!o || !o.ids) return;
+    const busan = (picks || []).some(x => String(x).indexOf("부산") >= 0), ulsan = !busan || (picks || []).some(x => String(x).indexOf("울산") >= 0);
+    const want = [];
+    if (ulsan && o.ids.us && o.ch.us !== "ADDED") want.push(["더원 울산", o.ids.us]);
+    if (busan && o.ids.bs && o.ch.bs !== "ADDED") want.push(["더원 부산 본원", o.ids.bs]);
+    if (!want.length) return;
+    const t = document.createElement("span"); t.textContent = "카카오톡 채널을 추가하시면 학원 공지와 상담을 카톡으로 받으실 수 있어요."; t.style.flex = "1"; box.appendChild(t);
+    want.forEach(([label, id]) => { const a = document.createElement("a"); a.href = "https://pf.kakao.com/" + encodeURIComponent(id) + "/friend"; a.target = "_blank"; a.rel = "noopener"; a.textContent = label + " 채널 추가"; box.appendChild(a); });
+    box.hidden = false;
+  }
   function signedIn(r) {
+    keepCh(r);
     ss.set("p_token", r.token);                                    // 토큰만 둠(코드·카카오 값은 저장 안 함)
     picks = r.picks || []; pick = 0;
     return load();
@@ -235,7 +253,7 @@
     try {
       const r = await apiPost({ action: "parent_data", token, pick }, 40000);
       if (!r.ok) { ss.del("p_token"); show("login"); say("p-msg", ERR[r.error] || "다시 로그인해 주세요."); return; }
-      picks = r.picks || picks; draw(r);
+      picks = r.picks || picks; draw(r); drawCh();
     } catch (e) { $("p-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }
   }
 
@@ -271,7 +289,7 @@
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
   $("p-out2").onclick = () => { ticket = null; $("p-out").onclick(); };
   $("p-out").onclick = async () => {
-    const token = ss.get("p_token"); ss.del("p_token"); show("login"); say("p-msg", "로그아웃했습니다.");
+    const token = ss.get("p_token"); ss.del("p_token"); ss.del("p_ch"); show("login"); say("p-msg", "로그아웃했습니다.");
     if (token) { try { await apiPost({ action: "parent_logout", token }); } catch (e) {} }
   };
 

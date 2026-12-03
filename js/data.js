@@ -3,7 +3,7 @@
    개설 뒤에는 이 파일을 관리자 화면이나 시트에서 만들어지게 바꾸면 된다. */
 
 const BLOG = "https://blog.naver.com/theonemathsciulsan/";
-const KAKAO = "http://pf.kakao.com/_eMUrn/chat";
+const KAKAO = "https://pf.kakao.com/_eMUrn/chat";
 
 /* ── 반 묶음 (2026-12-02) ──────────
    그림 5장(고2·고1·중3 졸업반·겨울 집중반·고등과학, 원장님 「이게 이번달 시간표야」)이 우선,

@@ -913,7 +913,7 @@ const NEWS=[
 },
 {
 "t": "p",
-"x": "http://pf.kakao.com/_eMUrn/friend"
+"x": "https://pf.kakao.com/_eMUrn/friend"
 }
 ]
 },
