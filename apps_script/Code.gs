@@ -813,13 +813,13 @@ function tClasses_() {
   });
   return m;
 }
-// 그 반 재원 명단 [{c: 학생코드, n: 표시이름, br: 지점}] (이름순)
+// 그 반 재원 명단 [{c: 학생코드, n: 표시이름, g: 학교·학년(동명 구별용), br: 지점}] (이름순)
 function tStudents_(key) {
   var out = [];
   pRowsT_('학생').forEach(function (r) {
     if (r['상태'] === '퇴원' || !r['학생코드']) return;
     if (tBans_(r['반들']).some(function (b) { return tBanKey_(b) === key; }))
-      out.push({ c: String(r['학생코드']), n: String(r['표시이름'] || ''), br: String(r['지점'] || '') });
+      out.push({ c: String(r['학생코드']), n: String(r['표시이름'] || ''), g: pGradeLabel_(r['학교'], r['학년']), br: String(r['지점'] || '') });
   });
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
   return out;
@@ -838,19 +838,20 @@ function tDay_(v, me) {
 }
 
 /* 처음 자료 한 번에: 볼 반 전부의 명단 + 지난 T_BOOT_DAYS 일 출결. 학생 이름은 people 에 한 번만
+ * sg: 학생코드 → 「학교 학년」(12-03 원장님 — 한 반에 같은 이름이 있으면 화면이 이름 옆에 작게 붙여 구별. 승인된 선생님 응답에만, 번호 없음)
  * classes: [{ ban, s: [학생코드…(이름순)], r: { 날짜: { 학생코드: [상태, 메모] } }, l: { 날짜: [적은사람, 적은시각] } }] */
 function tBoot_(me) {
   var today = tToday_(), from = tDayAdd_(today, -(T_BOOT_DAYS - 1));
   var students = pRowsT_('학생'), att = pRowsT_('출결');
   console.time('boot build');
-  var people = {}, cls = {}, lastAt = {};
+  var people = {}, sg = {}, cls = {}, lastAt = {};
   students.forEach(function (r) {
     var c = String(r['학생코드'] || ''); if (r['상태'] === '퇴원' || !c) return;
     tBans_(r['반들']).forEach(function (bn) {
       var k = tBanKey_(bn); if (!k || !tCan_(me, k)) return;
       if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} };
       if (cls[k].s.indexOf(c) < 0) cls[k].s.push(c);
-      people[c] = String(r['표시이름'] || '');
+      people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']);
     });
   });
   if (!me.all) me.bans.forEach(function (bn) { var k = tBanKey_(bn); if (!cls[k]) cls[k] = { ban: bn, s: [], r: {}, l: {} }; });
@@ -864,13 +865,13 @@ function tBoot_(me) {
     var at = r['적은시각'] instanceof Date ? r['적은시각'] : null;
     if (at && (!lastAt[k + '|' + d] || at > lastAt[k + '|' + d])) { lastAt[k + '|' + d] = at; x.l[d] = [String(r['적은사람'] || ''), fmt_(at)]; }
   });
-  if (Object.keys(need).length) students.forEach(function (r) { var c = String(r['학생코드'] || ''); if (need[c]) people[c] = String(r['표시이름'] || ''); });
+  if (Object.keys(need).length) students.forEach(function (r) { var c = String(r['학생코드'] || ''); if (need[c]) { people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']); } });
   var list = Object.keys(cls).map(function (k) {
     var x = cls[k]; x.s.sort(function (a, b) { return String(people[a] || '').localeCompare(String(people[b] || ''), 'ko'); }); return x; });
   list.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
   console.timeEnd('boot build');
   return { ok: true, me: { name: me.name, role: me.role, subj: me.subj }, today: today, from: from,
-           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS, people: people, classes: list };
+           editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS, people: people, sg: sg, classes: list };
 }
 function tBootReq_(b) {
   var me = tMe_(b.token);
@@ -958,7 +959,7 @@ function tRoster_(b) {
   // 그날 적혔지만 지금 명단에 없는 학생(반 옮김·퇴원)도 보이게
   var miss = Object.keys(recs).filter(function (c) { return !have[c]; });
   if (miss.length) pRowsT_('학생').forEach(function (r) {
-    var c = String(r['학생코드'] || ''); if (miss.indexOf(c) >= 0) students.push({ c: c, n: String(r['표시이름'] || ''), x: 1 }); });
+    var c = String(r['학생코드'] || ''); if (miss.indexOf(c) >= 0) students.push({ c: c, n: String(r['표시이름'] || ''), g: pGradeLabel_(r['학교'], r['학년']), x: 1 }); });
   students.forEach(function (s) { delete s.br; });
   return { ok: true, ban: (tClasses_()[key] || {}).ban || str_(b.ban, 60), date: day.d, canEdit: day.edit,
            students: students, recs: recs, last: last ? { by: last.by, at: fmt_(last.at) } : null };
