@@ -125,7 +125,7 @@
         <select id="fT" aria-label="선생님 상태 거르기"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>끊음</option></select>
         <span class="cnt" id="cntT"></span>
       </div>
-      <p class="muted" style="margin:0 0 10px;font-size:13px">선생님이 <a href="teacher.html">teacher.html</a>에서 카카오 로그인 후 신청하면 「대기」로 들어옵니다. 역할: 선생님 = 담당반만 · 7일 지난 날은 읽기만 / 실장 = 모든 반 / 원장 = 모든 반. 담당반의 <b>굵은 글씨</b>는 홈페이지 시간표(data.js)의 강사 칸으로 본 추천(틀릴 수 있음 — 확인해 주세요). 「끊기」는 다음 요청부터 바로 막힙니다.</p>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">선생님이 <a href="teacher.html">teacher.html</a>에서 카카오 로그인 후 신청하면 「대기」로 들어옵니다. 역할: 선생님 = 담당반만 · 7일 지난 날은 읽기만 / 실장 = 모든 반 / 원장 = 모든 반. 담당반의 <b>굵은 글씨</b>는 추천 — 반 이름 괄호 「(○○T)」의 선생님 이름이 같으면, 없으면 홈페이지 시간표(data.js) 강사 칸으로 봄(틀릴 수 있음 — 확인해 주세요). 「끊기」는 다음 요청부터 바로 막힙니다.</p>
       <div id="rowsT" class="tcards"></div>
     </section>
   </div>
@@ -245,9 +245,25 @@ let TR=[],TCL=[],TROLES=["선생님","조교","실장","원장"];
 const isClinic=b=>tkey(b).includes("클리닉");
 const roleOk=(role,b)=>role==="조교"?isClinic(b):role==="선생님"?!isClinic(b):true;
 /* 추천: 반 이름(요일 꼬리 뺌)이 data.js 수업명(또는 수업명+「내신」)과 같고 그 수업 강사 칸에 이 선생님 이름이 있으면 */
+/* 반 이름 → {base, tc}: 끝 괄호 「(김장표T)」「(추T+편T)」 = 선생님, 앞 요일 묶음·끝 요일 꼬리는 뗌 (teacher.html banParts 와 같은 규칙) */
+function banParts(ban){
+  let s=String(ban||"").trim(),tc=[];
+  const p=s.match(/\(([^()]*)\)\s*$/);
+  if(p){tc=p[1].split("+").map(x=>x.trim().replace(/T$/i,"").trim()).filter(Boolean);s=s.slice(0,p.index).trim()}
+  const a=s.match(/^([월화수목금토일]{1,3})\s+/);if(a)s=s.slice(a[0].length);
+  const z=s.match(/[\s\-]([월화수목금토일]{1,3})$/);if(z)s=s.slice(0,z.index);
+  return {base:s.trim(),tc};
+}
+/* 추천 ① 반 이름 괄호의 선생님 이름(○○T)이 이 선생님 이름과 같으면 — 「추T」처럼 성만이면 추천 안 함(김T 가 여럿)
+ *      ② 없으면 data.js: 수업명(또는 +「내신」)이 같고 그 수업 강사 칸에 이 선생님 이름 */
 function tRec(ban,name){
-  const s=String(ban).trim(),m=s.match(/[\s\-]([월화수목금토일]{1,3})$/),kb=tkey(m?s.slice(0,m.index):s),nm=tkey(name);
-  if(!nm||typeof CLASSES==="undefined"||isClinic(ban))return false;
+  const nm=tkey(name);
+  if(!nm||isClinic(ban))return false;
+  const bp=banParts(ban);
+  if(bp.tc.some(t=>tkey(t)===nm))return true;
+  if(bp.tc.some(t=>tkey(t).length>=2))return false;          // 괄호에 다른 선생님 이름이 적혀 있으면 data.js 로 다시 추천하지 않음
+  if(typeof CLASSES==="undefined")return false;
+  const kb=tkey(bp.base);
   return CLASSES.some(c=>{const kn=tkey(c.n);return (kn===kb||kn===kb+"내신")&&(c.tc||[]).some(t=>tkey(t)===nm)});
 }
 async function loadTeachers(){

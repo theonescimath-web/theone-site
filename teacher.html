@@ -232,13 +232,25 @@
     const m = hit.match(/(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/);
     return m ? m[1] + "~" + m[2] : "";
   }
+  /* 반 이름 → {base, days, tc}. 12-03 엑셀 시트 이름 꼴: 「화목 공수심화(김장표T)」「21기 물리(김창옥T)」「20기 생명-금(최유하T)」「목 면접(추T+편T)」
+   * 끝 괄호 = 선생님(○○T, + 로 여럿) · 앞 요일 묶음(띄어쓰기 앞) · 끝 요일 꼬리(띄어쓰기나 - 뒤) 둘 다 읽음 */
+  function banParts(ban) {
+    let s = String(ban || "").trim(), tc = [], days = [];
+    const p = s.match(/\(([^()]*)\)\s*$/);
+    if (p) { tc = p[1].split("+").map(x => x.trim().replace(/T$/i, "").trim()).filter(Boolean); s = s.slice(0, p.index).trim(); }
+    const a = s.match(/^([월화수목금토일]{1,3})\s+/); if (a) { days = a[1].split(""); s = s.slice(a[0].length); }
+    const z = s.match(/[\s\-]([월화수목금토일]{1,3})$/); if (z) { days = days.concat(z[1].split("")); s = s.slice(0, z.index); }
+    return { base: s.trim(), days: days.filter((d, i) => days.indexOf(d) === i), tc };
+  }
+  /* 요일 = 반 이름에서. 시간 = data.js 에서 딱 하나 맞는 반이 있을 때만(이름 같고 요일 안 어긋나고, 둘 이상이면 괄호 선생님으로 한 번 더 거름) — 없으면 요일만으로 정렬 */
   function sched(ban, day) {
-    const s = String(ban).trim(), m = s.match(/[\s\-]([월화수목금토일]{1,3})$/);
-    let days = m ? m[1].split("") : [];
-    const kb = key(m ? s.slice(0, m.index) : s);
+    const bp = banParts(ban);
+    let days = bp.days;
+    const kb = key(bp.base), tcs = bp.tc.map(key);
     const all = (typeof CLASSES !== "undefined" && Array.isArray(CLASSES)) ? CLASSES : [];
-    const cand = all.filter(c => { const kn = key(c.n); return kn === kb || kn === kb + "내신"; })
-                    .filter(c => !days.length || days.some(d => expandDays(c.d).includes(d)));
+    let cand = all.filter(c => { const kn = key(c.n); return kn === kb || kn === kb + "내신"; })
+                  .filter(c => !days.length || days.some(d => expandDays(c.d).includes(d)));
+    if (cand.length > 1 && tcs.length) cand = cand.filter(c => (c.tc || []).some(t => tcs.includes(key(t))));
     let t = "";
     if (cand.length === 1) { if (!days.length) days = expandDays(cand[0].d); if (days.includes(day)) t = timeFor(cand[0].t, day); }
     return { days, t };
