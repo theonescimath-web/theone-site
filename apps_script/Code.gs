@@ -329,7 +329,8 @@ function setup() {
  *   → parent_login(code): 카카오 토큰 교환 → 회원번호 → (연결돼 있으면) 세션 토큰 2시간
  *                         (처음이면) 가입표(ticket 15분) → 가입 화면
  *   → parent_register(ticket 또는 token, students[]): 학생 이름·학교·학년·보호자 휴대폰·학생 휴대폰을 「학생」 탭과 대조
- *       이름·학년 정확히 + 학교 너그럽게 + 보호자 번호 맞음 + (기록에 학생 번호가 있으면) 학생 번호도 맞음 → 바로 연결(승인 없음)
+ *       이름·학년 정확히 + 학교 너그럽게 + 보호자 번호 맞음 + (학생 번호를 넣었고 기록에도 있으면) 학생 번호도 맞음 → 바로 연결(승인 없음)
+ *       12-03 원장님: 학생 휴대폰 칸은 선택 — 비우면 보호자 번호만으로 연결
  *       기록 학년이 「21기」 같은 울산과고 기수면 P_COHORT 표로 학년을 바꿔 맞춤
  *       기록에 학생 번호가 없는 학생은 보호자 번호만으로 → 연결 줄 「맞춤」= 보호자만
  *       틀리면 어느 칸인지 말하지 않음. 번호는 숫자만 비교, 응답에 번호를 돌려주지 않음.
@@ -564,10 +565,12 @@ function pMatch_(rows, x) {
     var preIn = /^\d{2}기$/.test(pGrade_(r['학년'])) && /^중/.test(pGradeNow_(r['학년']));
     if (!preIn && pSchool_(r['학교']) !== school) return false;
     if (!r['보호자번호해시'] || r['보호자번호해시'] !== gh) return false;
-    return !r['학생번호해시'] || r['학생번호해시'] === sh;                  // 기록에 학생 번호가 없으면 보호자 번호만
+    // 12-03 원장님: 학생 휴대폰 칸을 비우면 보호자 번호만으로. 넣었으면 기록과 맞아야 함(기록에 학생 번호가 없으면 볼 것 없음)
+    if (!sh || !r['학생번호해시']) return true;
+    return r['학생번호해시'] === sh;
   });
   if (hits.length !== 1) return null;                                      // 둘 이상 맞으면(동명이인 등) 잇지 않음
-  return { code: hits[0]['학생코드'], match: hits[0]['학생번호해시'] ? '둘 다' : '보호자만' };
+  return { code: hits[0]['학생코드'], match: (sh && hits[0]['학생번호해시']) ? '둘 다' : '보호자만' };
 }
 function pLinkAdd_(kh, code, match) {
   var lock = LockService.getScriptLock();

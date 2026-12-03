@@ -174,7 +174,8 @@
     const g = f("학년", "grade", { tag: "select", required: "" });
     g.appendChild(el("option", "고르세요")).value = ""; GRADES.forEach(x => { g.appendChild(el("option", x)).value = x; });
     f("보호자 휴대폰", "gtel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000", required: "" });
-    f("학생 휴대폰 (없으면 비움)", "stel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000" });
+    const stl = f("학생 휴대폰 (선택)", "stel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000" });
+    stl.parentNode.appendChild(el("small", "비워 두면 보호자 번호로 확인합니다. 넣으시면 학원 기록과 같아야 합니다.", "hint"));
     return d;
   }
   function renumber() { [...$("p-kids").children].forEach((d, i) => { d.querySelector(".kh span").textContent = "학생 " + (i + 1); }); }
