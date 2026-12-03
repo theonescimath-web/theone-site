@@ -264,8 +264,9 @@
 
   /* 시작 */
   const q = new URLSearchParams(location.search);
-  if (!kakaoReady()) { $("p-kakao").disabled = true; say("p-msg", ERR.not_ready); show("login"); }
-  else if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
+  $("p-kakao").disabled = true;                                   // 설정(parent_config) 받을 때까지
+  loadCfg().then(c => { if (kakaoReady(c)) $("p-kakao").disabled = false; else say("p-msg", ERR.not_ready); });
+  if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
   else if (ss.get("p_token")) load();
   else show("login");
 })();
