@@ -125,6 +125,7 @@
     <div class="top">
       <span class="who" id="t-who"></span>
       <span class="sp"></span>
+      <a class="lnk" id="t-counsel" href="counsel.html" hidden>수강 상담</a>
       <button type="button" class="lnk" id="t-out">로그아웃</button>
     </div>
     <p class="qline" id="t-q" hidden></p>
@@ -311,6 +312,7 @@
     (r.classes || []).forEach(c => { c.got = {}; c.r = c.r || {}; c.l = c.l || {}; c.s = c.s || null; c.full = false; S.by[key(c.ban)] = c; });
     show("main");
     const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
+    $("t-counsel").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
     const d = $("t-date"); d.max = r.today;
     if (r.viewDays) d.min = new Date(Date.parse(r.today + "T00:00:00Z") - r.viewDays * 86400000).toISOString().slice(0, 10); else d.removeAttribute("min");
     if (!S.date || S.date > r.today) S.date = r.today;

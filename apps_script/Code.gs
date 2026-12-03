@@ -36,6 +36,7 @@ function doPost(e) {
     if (action === 'review') return out_(review_(body));
     if (action.indexOf('parent_') === 0) return out_(parent_(action, body));   // 학부모 화면 (자기 비밀번호 대신 카카오·세션 토큰)
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
+    if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
@@ -362,7 +363,8 @@ var PH = {
   공지: ['공지ID', '날짜', '지점', '반', '제목', '본문', '보임', '끝날짜'],
   면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID'],
   기록: ['시각', '종류'],
-  선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반']   // 12-03 선생님 출석부 계정
+  선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반'],  // 12-03 선생님 출석부 계정
+  상담: ['ID', '이름', '학교', '학년', '구분', '연락처', '상태', '과목', '테스트', '다음', '기록', '만든때', '고친때', '누가']   // 12-03 수강 상담 기록(과목·기록 = JSON 글자)
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
 var P_FAIL_MAX = 5, P_FAIL_LOCK_SEC = 1800, P_DAY_MAX = 20, P_GLOBAL_HOUR_MAX = 300, P_REG_MAX = 4;
@@ -1119,6 +1121,136 @@ function tAdminUpdate_(b) {
     sh.getRange(at + 2, 1, 1, head.length).setValues([row.map(function (x) { return typeof x === 'string' ? cell_(x) : x; })]);
   } finally { lock.releaseLock(); }
   return { ok: true, bans: bans };
+}
+
+/* ══ 수강 상담 기록 (counsel.html) — 12-03 원장님 「상담기록도 홈페이지에서」 ═══════════════════
+ * 학원관리 아티팩트 「수강 상담」 탭(mk_consult.py · db consult)을 옮김. 원장·실장만(선생님 출석부 세션 tt_ 토큰 그대로 — 따로 로그인 없음).
+ * 시트 = 학부모용 시트 「상담」 탭(PH['상담']). 학생 한 명 한 줄, 과목·기록은 JSON 글자 한 칸.
+ * 액션: consult_list · consult_save(doc) · consult_delete(id) — doPost 에서 비밀번호 검사 앞. 서버가 역할 확인(선생님·조교 거부).
+ * 한 요청: 시트 한 번 열기 · 탭 getValues 한 번 · 저장은 그 줄만 setValues(ID 로 찾고 없으면 붙임) · tryLock 8초.
+ * 글자 칸은 앞에 ' 를 붙여 씀(번호·날짜처럼 보이는 글자가 숫자·날짜로 바뀌지 않게).
+ * 로그: console.time 이름표만(이름·번호 없음). 연락처는 응답(원장·실장에게만)과 시트에만. */
+var C_STATUS = ['확정', '상담 중', '테스트만', '미연락', '등록 안 함'];
+function consult_(action, b) {
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('consult ' + action);
+  try {
+    var me = tMe_((b || {}).token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    if (action === 'consult_list') return cList_();
+    if (action === 'consult_save') return cSave_(b, me);
+    if (action === 'consult_delete') return cDelete_(b);
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('consult ' + action); P_REQ.on = false; }
+}
+function cTxt_(v) { v = String(v == null ? '' : v); return v ? "'" + v : ''; }
+function cJson_(v, d) { try { var o = JSON.parse(String(v || '')); return Array.isArray(o) ? o : d; } catch (err) { return d; } }
+function cDoc_(r) {
+  return { id: String(r['ID'] || ''), 이름: String(r['이름'] || ''), 학교: String(r['학교'] || ''), 학년: String(r['학년'] || ''),
+           구분: String(r['구분'] || ''), 연락처: String(r['연락처'] || ''), 상태: String(r['상태'] || ''), 과목: cJson_(r['과목'], []),
+           테스트: String(r['테스트'] || ''), 다음: String(r['다음'] || ''), 기록: cJson_(r['기록'], []),
+           만든때: fmt_(r['만든때']), 고친때: fmt_(r['고친때']), 누가: String(r['누가'] || '') };
+}
+function cList_() {
+  var rows = pRowsT_('상담');
+  console.time('consult build');
+  var list = rows.filter(function (r) { return String(r['ID'] || '').trim(); }).map(cDoc_);
+  console.timeEnd('consult build');
+  return { ok: true, rows: list, status: C_STATUS };
+}
+// 받은 doc → 시트 한 줄(머리 순서). 값 다듬기·길이 자르기
+function cClean_(d) {
+  d = d || {};
+  var subj = (Array.isArray(d.과목) ? d.과목 : []).slice(0, 30).map(function (x) { return str_(x, 30); }).filter(String);
+  var rec = (Array.isArray(d.기록) ? d.기록 : []).slice(0, 200).map(function (r) {
+    r = r || {}; var day = str_(r.날, 10);
+    return { 날: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '', 방법: str_(r.방법, 10), 내용: str_(r.내용, 2000) };
+  }).filter(function (r) { return r.날 || r.내용; });
+  return { 이름: str_(d.이름, 30), 학교: str_(d.학교, 40), 학년: str_(d.학년, 20), 구분: str_(d.구분, 20), 연락처: str_(d.연락처, 200),
+           상태: str_(d.상태, 20), 과목: subj, 테스트: str_(d.테스트, 200), 다음: str_(d.다음, 2000), 기록: rec };
+}
+function cRowOut_(head, id, v, made, now, who) {
+  var m = { ID: cTxt_(id), 이름: cTxt_(v.이름), 학교: cTxt_(v.학교), 학년: cTxt_(v.학년), 구분: cTxt_(v.구분), 연락처: cTxt_(v.연락처),
+            상태: cTxt_(v.상태), 과목: cTxt_(JSON.stringify(v.과목)), 테스트: cTxt_(v.테스트), 다음: cTxt_(v.다음),
+            기록: cTxt_(JSON.stringify(v.기록)), 만든때: made || now, 고친때: now, 누가: cTxt_(who) };
+  return head.map(function (h) { return m[h] !== undefined ? m[h] : ''; });
+}
+// 읽은 줄에서 ID 로 줄 번호(시트 줄) 찾기. 없으면 0
+function cFindRow_(vals, col, id) {
+  for (var i = 0; i < vals.length; i++) if (String(vals[i][col['ID']]).trim() === id) return i + 2;
+  return 0;
+}
+function cSave_(b, me) {
+  var d = b.doc || {}, id = str_(d.id, 40);
+  if (id && !/^c[0-9a-z]{4,30}$/.test(id)) return { ok: false, error: 'bad' };
+  if (!id) id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  var v = cClean_(d);
+  if (!v.이름) return { ok: false, error: 'missing' };
+  var lock = LockService.getScriptLock();
+  console.time('lock wait');
+  var got = lock.tryLock(8000);
+  console.timeEnd('lock wait');
+  if (!got) return { ok: false, error: 'busy' };
+  var now = new Date(), row;
+  try {
+    console.time('read 상담(lock)');
+    var sh = pSheet_('상담'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [];
+    console.timeEnd('read 상담(lock)');
+    if (col['ID'] === undefined) return { ok: false, error: 'sheet' };
+    var at = cFindRow_(vals, col, id);
+    var made = at && col['만든때'] !== undefined ? vals[at - 2][col['만든때']] : '';
+    row = cRowOut_(head, id, v, made || now, now, me.name);
+    console.time('write 상담');
+    sh.getRange(at || n + 1, 1, 1, head.length).setValues([row]);
+    console.timeEnd('write 상담');
+  } finally { lock.releaseLock(); }
+  pLog_('c_save');
+  var out = { id: id, 만든때: fmt_(made || now), 고친때: fmt_(now), 누가: me.name };
+  Object.keys(v).forEach(function (k) { out[k] = v[k]; });
+  return { ok: true, doc: out };
+}
+function cDelete_(b) {
+  var id = str_(b.id, 40);
+  if (!/^c[0-9a-z]{4,30}$/.test(id)) return { ok: false, error: 'bad' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return { ok: false, error: 'busy' };
+  try {
+    var sh = pSheet_('상담'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    if (n < 2 || col['ID'] === undefined) return { ok: false, error: 'not found' };
+    var at = cFindRow_(sh.getRange(2, 1, n - 1, head.length).getValues(), col, id);
+    if (!at) return { ok: false, error: 'not found' };
+    sh.deleteRow(at);
+  } finally { lock.releaseLock(); }
+  pLog_('c_delete');
+  return { ok: true };
+}
+/* 편집기에서 한 번: 「상담_가져오기」 탭 A열(한 칸에 {"id":…,"doc":{…}} JSON 한 건, 첫 줄은 머리 「JSON」)을 「상담」 탭에 넣고
+ * 가져오기 탭은 바로 비움. 같은 ID 가 이미 있으면 그 줄을 덮음. (PC 의 검수/_작업세션/상담_시트붙이기_1203.tsv 를 붙여 넣음)
+ * JSON 한 칸으로 옮기는 까닭: 칸마다 붙이면 시트가 연락처·테스트 일정 같은 글자를 숫자·날짜로 바꿀 수 있어서 */
+function consultImport() {
+  var ss = pBook_(), raw = ss.getSheetByName('상담_가져오기');
+  if (!raw || raw.getLastRow() < 2) { console.log('상담_가져오기 탭이 비어 있습니다'); return 0; }
+  var src = raw.getRange(2, 1, raw.getLastRow() - 1, 1).getValues();
+  var sh = pSheet_('상담'), head = pHead_(sh), col = colIndex_(head), now = new Date(), put = 0, bad = 0;
+  var n = sh.getLastRow(), vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [], add = [];
+  src.forEach(function (x) {
+    var o = null; try { o = JSON.parse(String(x[0] || '')); } catch (err) { o = null; }
+    if (!o || !o.doc || !/^c[0-9a-z]{4,30}$/.test(String(o.id || ''))) { if (String(x[0] || '').trim()) bad++; return; }
+    var v = cClean_(o.doc), made = o.doc.만든때 ? new Date(o.doc.만든때) : now, mod = o.doc.고친때 ? new Date(o.doc.고친때) : now;
+    if (isNaN(made.getTime())) made = now; if (isNaN(mod.getTime())) mod = now;
+    var row = cRowOut_(head, o.id, v, made, mod, '학원관리에서 옮김');
+    var at = cFindRow_(vals, col, o.id);
+    if (at) vals[at - 2] = row; else add.push(row);
+    put++;
+  });
+  if (vals.length) sh.getRange(2, 1, vals.length, head.length).setValues(vals.map(function (r) { return r.map(function (c) { return typeof c === 'string' && c && c.charAt(0) !== "'" ? "'" + c : c; }); }));
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, head.length).setValues(add);
+  raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();   // 연락처가 든 원문 지움
+  console.log('상담 ' + put + '건 넣음 · 읽지 못한 줄 ' + bad + '개 · 가져오기 탭 비움');
+  return put;
 }
 
 /* 편집기에서만: 출결 탭의 빈 줄(덮어쓰기로 비운 줄)을 지움 — 손님 없는 시간에 */

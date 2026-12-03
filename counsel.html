@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>수강 상담 기록 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<!-- 원장·실장 전용 수강 상담 기록 (12-03, 학원관리 아티팩트 「수강 상담」 탭을 옮김). 메뉴·sitemap 에 없음, 분석 도구 없음, robots.txt Disallow.
+     로그인은 선생님 출석부(teacher.html)의 카카오 로그인 세션을 그대로 씀(같은 주소라 토큰을 함께 봄) — 따로 카카오 리다이렉트 없음.
+     학생 자료는 이 파일에 없음 — 앱스 스크립트 consult_* 가 원장·실장 역할일 때만 돌려줌. 값은 모두 textContent·value 로만 넣음. -->
+<style>
+  .cp{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+  .cp .box{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:16px;margin-bottom:12px}
+  .cp .sub,.cp .mut{color:var(--sub,#6b7280);font-size:13.5px;line-height:1.6}
+  .cp .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .cp input,.cp select,.cp textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line,#d1d5db);border-radius:10px;min-width:0;background:#fff;color:inherit;box-sizing:border-box}
+  .cp textarea{width:100%;resize:vertical}
+  .cp #c-q{flex:1 1 200px}
+  .cp button{font:inherit;font-size:14px;border:1px solid var(--line,#d1d5db);background:#fff;color:inherit;border-radius:10px;padding:8px 12px;cursor:pointer}
+  .cp button.pri{background:var(--brand,#0b4a9c);border-color:var(--brand,#0b4a9c);color:#fff;font-weight:700}
+  .cp button.danger{color:#b42318;border-color:#b42318}
+  .cp button.danger.sure{background:#b42318;color:#fff}
+  .cp button:disabled{opacity:.5;cursor:default}
+  .cp button:focus-visible,.cp input:focus-visible,.cp select:focus-visible,.cp textarea:focus-visible{outline:2px solid var(--brand,#0b4a9c);outline-offset:1px}
+  .cp .cnt button{border-radius:999px;padding:6px 12px;font-size:13.5px}
+  .cp .cnt button[aria-pressed="true"]{background:var(--brand,#0b4a9c);border-color:var(--brand,#0b4a9c);color:#fff}
+  .cp .cnt b{margin-left:4px}
+  .cp #c-msg{font-size:13.5px;color:#b45309;min-height:18px;margin-top:8px}
+  .cp .list{display:flex;flex-direction:column;gap:8px}
+  .cp .it{border:1px solid var(--line,#e5e7eb);border-radius:12px;background:#fff}
+  .cp .it.open{border-color:var(--brand,#0b4a9c)}
+  .cp .sum{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;width:100%;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:transparent}
+  .cp .sum .nm{font-weight:700;font-size:15.5px}
+  .cp .sum .sm{font-size:12.5px;color:var(--sub,#6b7280)}
+  .cp .sum .sj{font-size:13px}
+  .cp .sum .nx{flex:1 1 100%;font-size:13px;color:var(--sub,#6b7280);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cp .st{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;border:1px solid currentColor}
+  .cp .st[data-s="확정"]{color:#067647}.cp .st[data-s="상담 중"]{color:var(--brand,#0b4a9c)}.cp .st[data-s="테스트만"]{color:#b54708}
+  .cp .st[data-s="미연락"]{color:#6b7280}.cp .st[data-s="등록 안 함"]{color:#b42318}
+  .cp .dc{font-size:12px;font-weight:700;color:#067647}
+  .cp .ed{border-top:1px solid var(--line,#e5e7eb);padding:12px;display:flex;flex-direction:column;gap:12px}
+  .cp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .cp label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--sub,#6b7280)}
+  .cp fieldset{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px 10px;margin:0}
+  .cp legend{font-size:12.5px;color:var(--sub,#6b7280);padding:0 4px}
+  .cp .subs{display:flex;flex-wrap:wrap;gap:6px 14px}
+  .cp .subs label{display:inline-flex;gap:5px;align-items:center;font-size:14px;white-space:nowrap}
+  .cp .subs input{width:auto;padding:0}
+  .cp .rec{display:grid;grid-template-columns:150px 100px 1fr 40px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line,#eef0f3)}
+  .cp .rec input,.cp .rec select{width:100%}
+  @media(max-width:600px){.cp .rec{grid-template-columns:1fr 92px 40px}.cp .rec .ct{grid-column:1/-1;order:3}}
+  .cp .foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .cp .empty{padding:14px;text-align:center;color:var(--sub,#6b7280)}
+  body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
+</style>
+</head>
+<body data-page="" class="cpage">
+<div id="site-header"></div>
+<main class="cp">
+  <div class="row" style="margin-bottom:10px"><h1 style="font-size:21px;margin:0">수강 상담 기록</h1><span style="flex:1"></span><a href="teacher.html" class="mut">출석부로</a></div>
+  <section class="box" id="c-gate"><p class="sub" id="c-gate-t">확인하는 중…</p></section>
+  <div id="c-body" hidden>
+    <section class="box">
+      <div class="row cnt" id="c-count" role="group" aria-label="상태별로 거르기"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="c-q" type="search" placeholder="이름·학교·연락처 찾기" aria-label="학생 찾기" autocomplete="off">
+        <button type="button" class="pri" data-act="new">학생 더하기</button>
+        <button type="button" data-act="csv">엑셀로 받기</button>
+        <button type="button" data-act="reload">새로고침</button>
+      </div>
+      <div id="c-msg" role="status"></div>
+    </section>
+    <div class="list" id="c-list"></div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script src="js/site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const STATUS = ["확정", "상담 중", "테스트만", "미연락", "등록 안 함"];
+  const SUBJ = ["공통수학", "물리", "화학", "생명", "지구", "미적분2 기본", "미적분2 심화", "대수 기본", "대수 심화", "확통", "기하", "정보", "특강"];
+  const SHORT = { "공통수학": "공수", "물리": "물", "화학": "화", "생명": "생", "지구": "지", "미적분2 기본": "미2기", "미적분2 심화": "미2심", "대수 기본": "대기", "대수 심화": "대심" };
+  const ALL4 = ["공통수학", "물리", "화학", "생명"], HOW = ["전화", "카톡", "방문", "신청서"], KIND = ["과고 합격자반", "일반"];
+  const ERR = { session: "출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.", forbidden: "원장·실장 계정만 볼 수 있습니다.",
+                busy: "서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요.", missing: "학생 이름을 적어 주세요.", not_ready: "준비 중입니다.", bad: "다시 시도해 주세요.", "not found": "이미 지워진 학생입니다." };
+  function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
+  const say = t => { $("c-msg").textContent = t || ""; };
+  const two = n => (n < 10 ? "0" : "") + n;
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const arr = v => Array.isArray(v) ? v : [];
+  const dc = v => ALL4.every(s => arr(v.과목).includes(s));
+  /* 출석부와 같은 토큰(localStorage t_token, 8시간) */
+  function token() { try { const t = localStorage.getItem("t_token"), e = Number(localStorage.getItem("t_exp") || 0); return t && e > Date.now() ? t : null; } catch (e) { return null; } }
+
+  const S = { rows: {}, filter: "", q: "", open: null, fresh: null, dirty: false, sure: "" };
+  function gate(t, link) {
+    $("c-body").hidden = true; $("c-gate").hidden = false;
+    const p = $("c-gate-t"); p.textContent = t;
+    if (link) { p.append(" "); const a = el("a", "출석부에서 로그인"); a.href = "teacher.html"; p.appendChild(a); }
+  }
+  async function call(data) {
+    const t = token(); if (!t) { gate("출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다.", true); throw new Error("session"); }
+    const r = await apiPost(Object.assign({ token: t }, data), 40000);
+    if (!r || !r.ok) {
+      const e = (r && r.error) || "bad";
+      if (e === "session") gate(ERR.session, true); else if (e === "forbidden") gate(ERR.forbidden, true);
+      throw new Error(e);
+    }
+    return r;
+  }
+  async function load() {
+    say("불러오는 중…");
+    try {
+      const r = await call({ action: "consult_list" });
+      S.rows = {}; (r.rows || []).forEach(v => { S.rows[v.id] = v; });
+      $("c-gate").hidden = true; $("c-body").hidden = false; say(""); draw();
+    } catch (e) { if (e.message !== "session" && e.message !== "forbidden") say("불러오지 못했습니다 — 새로고침을 눌러 주세요."); }
+  }
+  const all = () => { const a = Object.values(S.rows); if (S.fresh) a.unshift(S.fresh); return a; };
+  function match(v) {
+    if (S.filter && v.상태 !== S.filter) return false;
+    const q = S.q; if (!q) return true;
+    if ([v.이름, v.학교, v.연락처].join(" ").includes(q)) return true;
+    const d = q.replace(/\D/g, ""); return d.length >= 3 && String(v.연락처 || "").replace(/\D/g, "").includes(d);
+  }
+  const order = (a, b) => { let x = STATUS.indexOf(a.상태), y = STATUS.indexOf(b.상태); if (x < 0) x = 99; if (y < 0) y = 99; return x - y || String(a.이름 || "").localeCompare(String(b.이름 || ""), "ko"); };
+  const subShort = v => { const d = dc(v); return (d ? ["전과목"] : []).concat(arr(v.과목).filter(s => !(d && ALL4.includes(s))).map(s => SHORT[s] || s)).join(" · "); };
+  function drawCount() {
+    const a = Object.values(S.rows), n = {}; a.forEach(v => { n[v.상태] = (n[v.상태] || 0) + 1; });
+    const box = $("c-count"); box.replaceChildren();
+    [["", "전체", a.length]].concat(STATUS.map(s => [s, s, n[s] || 0])).forEach(([k, label, c]) => {
+      const b = el("button", label); b.type = "button"; b.dataset.st = k; b.setAttribute("aria-pressed", String(S.filter === k)); b.appendChild(el("b", c)); box.appendChild(b); });
+  }
+  function draw() {
+    drawCount();
+    const box = $("c-list"), list = all().filter(v => v === S.fresh || v.id === S.open || match(v)).sort((a, b) => a === S.fresh ? -1 : b === S.fresh ? 1 : order(a, b));
+    box.replaceChildren();
+    if (!list.length) { box.appendChild(el("div", Object.keys(S.rows).length ? "맞는 학생이 없습니다." : "아직 적힌 학생이 없습니다. 「학생 더하기」로 시작하세요.", "box empty")); return; }
+    list.forEach(v => {
+      const open = v.id === S.open, it = el("div", null, "it" + (open ? " open" : "")); it.dataset.id = v.id;
+      const sm = el("button", null, "sum"); sm.type = "button"; sm.setAttribute("aria-expanded", String(open));
+      sm.append(el("span", v.이름 || "(이름 없음)", "nm"), el("span", [v.학교, v.학년].filter(Boolean).join(" · "), "sm"));
+      if (v.상태) { const s = el("span", v.상태, "st"); s.dataset.s = v.상태; sm.appendChild(s); }
+      if (v === S.fresh) sm.appendChild(el("span", "(저장 안 함)", "sm"));
+      sm.appendChild(el("span", subShort(v), "sj"));
+      if (v.다음) sm.appendChild(el("span", v.다음, "nx"));
+      it.appendChild(sm); if (open) it.appendChild(editor(v)); box.appendChild(it);
+    });
+  }
+  function sel(list, val, attr) { const s = document.createElement("select"); Object.entries(attr || {}).forEach(([k, x]) => s.setAttribute(k, x));
+    const opts = val && !list.includes(val) ? [val].concat(list) : list; opts.forEach(o => { const op = el("option", o); op.value = o; if (o === val) op.selected = true; s.appendChild(op); }); return s; }
+  function field(label, node) { const l = el("label", label, "f"); l.appendChild(node); return l; }
+  function inp(name, val, ph) { const i = document.createElement("input"); i.dataset.f = name; i.value = val || ""; if (ph) i.placeholder = ph; i.autocomplete = "off"; return i; }
+  function recRow(r) {
+    r = r || {}; const d = el("div", null, "rec");
+    const dt = document.createElement("input"); dt.type = "date"; dt.dataset.r = "날"; dt.value = r.날 || ""; dt.setAttribute("aria-label", "날짜");
+    const how = sel(HOW, r.방법 || "전화", { "data-r": "방법", "aria-label": "방법" });
+    const ct = document.createElement("input"); ct.dataset.r = "내용"; ct.value = r.내용 || ""; ct.placeholder = "상담 내용"; ct.className = "ct"; ct.setAttribute("aria-label", "내용");
+    const x = el("button", "×"); x.type = "button"; x.dataset.act = "rowdel"; x.setAttribute("aria-label", "이 줄 빼기");
+    d.append(dt, how, ct, x); return d;
+  }
+  function editor(v) {
+    const ed = el("div", null, "ed"), g = el("div", null, "grid");
+    g.append(field("학생 이름", inp("이름", v.이름)), field("학교", inp("학교", v.학교)), field("학년", inp("학년", v.학년, "중3")),
+      field("구분", sel(KIND, v.구분 || "과고 합격자반", { "data-f": "구분" })), field("상태", sel(STATUS, v.상태 || "상담 중", { "data-f": "상태" })),
+      field("테스트 일정", inp("테스트", v.테스트, "금 17:00~")));
+    ed.appendChild(g);
+    ed.appendChild(field("학부모 연락처", inp("연락처", v.연락처, "아버님 010-0000-0000, 어머님 010-…")));
+    const fs = el("fieldset"), lg = el("legend", "과목 · "); lg.appendChild(el("span", dc(v) ? "전과목 할인 ✓" : "", "dc")); fs.appendChild(lg);
+    const subs = el("div", null, "subs");
+    SUBJ.forEach(s => { const l = el("label"), c = document.createElement("input"); c.type = "checkbox"; c.dataset.sub = s; c.checked = arr(v.과목).includes(s); l.append(c, document.createTextNode(s)); subs.appendChild(l); });
+    fs.append(subs, el("div", "공통수학·물리·화학·생명을 모두 고르면 전과목 할인.", "mut")); ed.appendChild(fs);
+    const nx = document.createElement("textarea"); nx.dataset.f = "다음"; nx.rows = 2; nx.value = v.다음 || ""; ed.appendChild(field("다음 할 일", nx));
+    const rf = el("fieldset"); rf.appendChild(el("legend", "상담 기록")); const rl = el("div", null, "recs"); arr(v.기록).forEach(r => rl.appendChild(recRow(r)));
+    const add = el("button", "줄 더하기"); add.type = "button"; add.dataset.act = "rowadd"; add.style.marginTop = "6px"; rf.append(rl, add); ed.appendChild(rf);
+    const ft = el("div", null, "foot"), sv = el("button", "저장", "pri"); sv.type = "button"; sv.dataset.act = "save";
+    const cl = el("button", "닫기"); cl.type = "button"; cl.dataset.act = "close";
+    ft.append(sv, cl, el("span", null, "")); ft.lastChild.style.flex = "1";
+    if (v.고친때) ft.appendChild(el("span", "고친때 " + v.고친때 + (v.누가 ? " · " + v.누가 : ""), "mut"));
+    if (v !== S.fresh) {
+      const sure = S.sure === v.id, del = el("button", sure ? "정말 지우기 (되돌릴 수 없음)" : "지우기", "danger" + (sure ? " sure" : "")); del.type = "button"; del.dataset.act = "del";
+      const no = el("button", "그만"); no.type = "button"; no.dataset.act = "delno"; no.hidden = !sure; ft.append(del, no);
+    }
+    ed.appendChild(ft); return ed;
+  }
+  function read(ed, old) {
+    const v = { id: old.id };
+    ed.querySelectorAll("[data-f]").forEach(x => { v[x.dataset.f] = String(x.value || "").trim(); });
+    v.과목 = [...ed.querySelectorAll("[data-sub]")].filter(x => x.checked).map(x => x.dataset.sub);
+    v.기록 = [...ed.querySelectorAll(".rec")].map(d => ({ 날: d.querySelector("[data-r=날]").value || "", 방법: d.querySelector("[data-r=방법]").value || "", 내용: String(d.querySelector("[data-r=내용]").value || "").trim() }))
+      .filter(r => r.내용 || r.날);
+    return v;
+  }
+  function leaveOk() { return !S.dirty || confirm("저장하지 않은 고침이 있습니다. 버릴까요?"); }
+  function close() { S.open = null; S.fresh = null; S.dirty = false; S.sure = ""; draw(); }
+  async function save(it) {
+    const old = S.fresh && S.fresh.id === it.dataset.id ? S.fresh : S.rows[it.dataset.id]; if (!old) return;
+    const v = read(it.querySelector(".ed"), old);
+    if (!v.이름) { say(ERR.missing); return; }
+    if (S.fresh && S.fresh.id === v.id) v.id = "";            // 새 학생: 서버가 id 를 만듦
+    say("저장하는 중…"); it.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try {
+      const r = await call({ action: "consult_save", doc: v });
+      if (S.fresh && S.fresh.id === old.id) S.fresh = null;
+      S.rows[r.doc.id] = r.doc; S.open = r.doc.id; S.dirty = false; S.sure = "";
+      say(r.doc.이름 + " 저장했습니다."); draw();
+    } catch (e) { say((ERR[e.message] || "저장하지 못했습니다") + " — 고친 칸은 그대로 있습니다."); it.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
+  }
+  async function remove(id) {
+    say("지우는 중…");
+    try { await call({ action: "consult_delete", id }); delete S.rows[id]; S.open = null; S.dirty = false; S.sure = ""; say("지웠습니다."); draw(); }
+    catch (e) { say(ERR[e.message] || "지우지 못했습니다."); }
+  }
+  /* 엑셀(CSV, UTF-8 BOM) — 과목 열마다 ✓. 브라우저에서 바로 내려받음 */
+  const cell = x => { let t = String(x == null ? "" : x); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  function csv() {
+    const a = Object.values(S.rows).sort(order); if (!a.length) { say("받을 학생이 없습니다."); return; }
+    const head = ["학생 이름", "학교", "학년", "구분", "학부모 연락처", "상태"].concat(SUBJ, ["전과목 할인", "테스트 일정", "다음 할 일", "상담 기록", "고친때"]);
+    const lines = [head.map(cell).join(",")];
+    a.forEach(v => { const g = arr(v.과목), rec = arr(v.기록).map(r => (r.날 || "") + " " + (r.방법 || "") + ": " + (r.내용 || "")).join("\n");
+      lines.push([v.이름, v.학교, v.학년, v.구분, v.연락처, v.상태].concat(SUBJ.map(s => g.includes(s) ? "✓" : ""), [dc(v) ? "✓" : "", v.테스트, v.다음, rec, v.고친때]).map(cell).join(",")); });
+    const blob = new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob);
+    const link = el("a"); link.href = url; link.download = "수강상담_" + today() + ".csv"; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000); say(a.length + "명을 엑셀(CSV)로 받았습니다.");
+  }
+
+  $("c-body").addEventListener("click", e => {
+    const st = e.target.closest("[data-st]"); if (st) { S.filter = st.dataset.st || ""; draw(); return; }
+    const sm = e.target.closest(".sum");
+    if (sm) { const id = sm.closest(".it").dataset.id;
+      if (S.open === id) { if (leaveOk()) close(); return; }
+      if (!leaveOk()) return;
+      if (S.fresh && S.fresh.id !== id) S.fresh = null;
+      S.open = id; S.dirty = false; S.sure = ""; say(""); draw(); return; }
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const a = b.dataset.act, it = b.closest(".it");
+    if (a === "new") { if (!leaveOk()) return; const id = "new" + Date.now();
+      S.fresh = { id, 이름: "", 학교: "", 학년: "중3", 구분: "과고 합격자반", 연락처: "", 상태: "상담 중", 과목: [], 테스트: "", 다음: "", 기록: [{ 날: today(), 방법: "전화", 내용: "" }] };
+      S.open = id; S.dirty = false; S.sure = ""; S.filter = ""; draw(); const f = document.querySelector(".ed [data-f=이름]"); if (f) f.focus(); }
+    else if (a === "csv") csv();
+    else if (a === "reload") { if (leaveOk()) { S.open = null; S.fresh = null; S.dirty = false; load(); } }
+    else if (a === "save" && it) save(it);
+    else if (a === "close") { if (leaveOk()) close(); }
+    else if (a === "rowadd" && it) { const r = recRow({ 날: today(), 방법: "전화", 내용: "" }); it.querySelector(".recs").appendChild(r); S.dirty = true; r.querySelector("[data-r=내용]").focus(); }
+    else if (a === "rowdel") { b.closest(".rec").remove(); S.dirty = true; }
+    else if (a === "del" && it) { if (S.sure === it.dataset.id) remove(it.dataset.id); else { S.sure = it.dataset.id; draw(); say("한 번 더 누르면 이 학생 줄이 지워집니다. 되돌릴 수 없습니다."); } }
+    else if (a === "delno") { S.sure = ""; draw(); say(""); }
+  });
+  $("c-body").addEventListener("input", e => {
+    if (e.target.id === "c-q") { S.q = String(e.target.value || "").trim(); draw(); return; }
+    if (e.target.closest(".ed")) S.dirty = true;
+  });
+  $("c-body").addEventListener("change", e => {
+    const ed = e.target.closest(".ed"); if (!ed) return; S.dirty = true;
+    if (e.target.dataset.sub !== undefined) { const g = [...ed.querySelectorAll("[data-sub]")].filter(x => x.checked).map(x => x.dataset.sub);
+      ed.querySelector(".dc").textContent = dc({ 과목: g }) ? "전과목 할인 ✓" : ""; }
+  });
+  window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  if (!apiReady()) gate("서버 주소가 없습니다.");
+  else if (!token()) gate("출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다.", true);
+  else load();
+})();
+</script>
+</body>
+</html>
