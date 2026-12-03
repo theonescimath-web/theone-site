@@ -375,7 +375,7 @@ function parent_(action, b) {
   return { ok: false, error: 'unknown action' };
 }
 
-/* 카카오: 인가 코드 → 회원번호. 토큰은 여기서만 쓰고 버림(저장 안 함). 실패면 null */
+/* 카카오: 인가 코드 → {id: 회원번호, tel: 카카오계정 전화번호(숫자만, 없으면 '')}. 토큰·전화번호는 여기서만 쓰고 버림(저장·로그 안 함). 실패면 null */
 function kakaoUserId_(code) {
   var form = { grant_type: 'authorization_code', client_id: prop_('KAKAO_REST_KEY'),
                redirect_uri: prop_('KAKAO_REDIRECT_URI'), code: code };
@@ -389,18 +389,28 @@ function kakaoUserId_(code) {
   var me = UrlFetchApp.fetch('https://kapi.kakao.com/v2/user/me', {
     method: 'get', headers: { Authorization: 'Bearer ' + at }, muteHttpExceptions: true });
   if (me.getResponseCode() !== 200) { console.error('kakao me ' + me.getResponseCode()); return null; }
-  var id = (JSON.parse(me.getContentText()) || {}).id;
-  return (id === undefined || id === null) ? null : String(id);
+  var j = JSON.parse(me.getContentText()) || {}, id = j.id;
+  if (id === undefined || id === null) return null;
+  var tel = pTel_((j.kakao_account || {}).phone_number || '');          // 「+82 10-1234-5678」 → 01012345678
+  return { id: String(id), tel: /^01\d{8,9}$/.test(tel) ? tel : '' };
 }
 
 function parentLogin_(b) {
   var code = str_(b.code, 512);
   if (!code || !/^[\w-]+$/.test(code)) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
-  var kid = null;
-  try { kid = kakaoUserId_(code); } catch (err) { console.error('kakao', err); }
-  if (!kid) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
-  var kh = pHash_('k:' + kid);
+  var ku = null;
+  try { ku = kakaoUserId_(code); } catch (err) { console.error('kakao'); }
+  if (!ku) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
+  var kh = pHash_('k:' + ku.id);
+  // 12-03: 카카오계정 전화번호 = 학생 탭 보호자 번호면 그 학생들(형제 모두) 바로 연결. 번호·해시는 대조에만 쓰고 남기지 않음
+  if (ku.tel) {
+    var th = pHash_('t:' + ku.tel); ku.tel = '';
+    pRows_(pSheet_('학생')).forEach(function (r) {
+      if (r['상태'] !== '퇴원' && r['보호자번호해시'] && r['보호자번호해시'] === th) { pLinkAdd_(kh, r['학생코드'], '카카오번호'); pLog_('link_kakao'); }
+    });
+    th = '';
+  }
   var codes = pLinkedCodes_(kh);
   if (codes.length) { pTouchLinks_(kh); pLog_('login_ok'); return pSession_(kh, codes); }
   var ticket = pRandom_();
@@ -418,7 +428,7 @@ function parentRegister_(b) {
   if (!list.length) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
 
-  var rows = pRows_(pSheet_('학생')), results = [], linked = 0, locked = false;
+  var rows = pRows_(pSheet_('학생')), results = [], linked = 0, locked = false, mism = [];
   for (var i = 0; i < list.length; i++) {
     if (cache.get('pl_lock_' + kh)) { locked = true; results.push(false); continue; }
     var day = Number(cache.get('pl_day_' + kh) || 0);
@@ -432,9 +442,11 @@ function parentRegister_(b) {
       else cache.put('pl_fail_' + kh, String(fails), P_FAIL_LOCK_SEC);
       pLog_('link_fail'); results.push(false); continue;
     }
-    pLinkAdd_(kh, hit.code, hit.match);
-    pLog_('link_ok'); results.push(true); linked++;
+    // 가입 화면으로 이어짐 = 카카오계정 번호가 학원 기록 보호자 번호와 다르거나 동의 안 함(같았으면 로그인 때 이미 연결)
+    pLinkAdd_(kh, hit.code, '입력만(카카오번호 다름)');
+    pLog_('link_ok'); results.push(true); linked++; mism.push(hit.code);
   }
+  if (mism.length) pMismatchMail_(rows, mism);
   if (linked) { cache.remove('pl_fail_' + kh); if (ticket) cache.remove('px_' + ticket); }
   var codes = pLinkedCodes_(kh);
   if (!codes.length) return { ok: false, error: locked ? 'locked' : 'notfound', message: locked ? '' : P_NOTFOUND, results: results };
@@ -571,6 +583,19 @@ function pMatch_(rows, x) {
   });
   if (hits.length !== 1) return null;                                      // 둘 이상 맞으면(동명이인 등) 잇지 않음
   return { code: hits[0]['학생코드'], match: (sh && hits[0]['학생번호해시']) ? '둘 다' : '보호자만' };
+}
+/* 카카오번호와 다른 번호로 연결되면 학원 메일로 알림 — 이름은 가린 꼴, 번호·카카오 정보 없음 */
+function pMismatchMail_(rows, codes) {
+  try {
+    var by = {}; rows.forEach(function (r) { by[r['학생코드']] = r; });
+    var lines = codes.map(function (c) { var r = by[c] || {};
+      return '· ' + maskName_(r['표시이름']) + ' 학생 (' + [r['지점'], pGradeLabel_(r['학교'], r['학년'])].filter(String).join(' · ') + ')'; });
+    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
+      subject: '[학부모 화면] 카카오번호 불일치 연결 — 확인 필요 (' + codes.length + '명)',
+      body: '아래 학생이 카카오계정 전화번호와 다른 번호(가입 화면에 적은 보호자 번호)로 학부모 화면에 연결됐습니다.\n' +
+            '보호자님이 맞는지 확인해 주세요. 아니면 편집기에서 parentUnlink 로 끊을 수 있습니다.\n\n' + lines.join('\n') +
+            '\n\n시각: ' + fmt_(new Date()) });
+  } catch (err) { console.error('mismatch mail'); }
 }
 function pLinkAdd_(kh, code, match) {
   var lock = LockService.getScriptLock();
