@@ -28,6 +28,7 @@
   .pp .kid .kh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink,#111827)}
   .pp .kid .kh button{margin-left:auto}
   .pp .kid .bad{color:#b45309;font-weight:700}
+  .pp .kid .hint{font-size:12px;color:var(--sub,#6b7280);line-height:1.5}
   .pp .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .pp .grid{display:grid;grid-template-columns:1fr;gap:16px}
   @media(min-width:860px){.pp .grid{grid-template-columns:1fr 1fr}}
@@ -159,7 +160,8 @@
     const f = (label, name, attrs) => { const l = el("label", label), i = document.createElement(attrs.tag || "input");
       i.name = name; Object.entries(attrs).forEach(([k, v]) => { if (k !== "tag") i.setAttribute(k, v); }); l.appendChild(i); d.appendChild(l); return i; };
     f("학생 이름", "name", { maxlength: "20", required: "" });
-    f("학교", "school", { maxlength: "40", placeholder: "예: 울산과학고", required: "" });
+    const sc = f("학교", "school", { maxlength: "40", placeholder: "예: 울산과학고", required: "" });
+    sc.parentNode.appendChild(el("small", "과학고 합격생은 지금 다니는 중학교나 울산과학고 어느 쪽이든 괜찮습니다.", "hint"));
     const g = f("학년", "grade", { tag: "select", required: "" });
     g.appendChild(el("option", "고르세요")).value = ""; GRADES.forEach(x => { g.appendChild(el("option", x)).value = x; });
     f("보호자 휴대폰", "gtel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000", required: "" });
