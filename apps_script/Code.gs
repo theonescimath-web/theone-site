@@ -9,6 +9,7 @@
  *   NOTIFY_EMAIL 접수 알림 받을 메일 (비워 두면 theonescimath@gmail.com)
  *   학부모 화면(parent.html)용 KAKAO_REST_KEY · KAKAO_CLIENT_SECRET · KAKAO_REDIRECT_URI · PARENT_SHEET_ID · PARENT_SALT — 맨 아래 「학부모 화면」 참고
  *   선생님 출석부(teacher.html)용 KAKAO_TEACHER_REDIRECT_URI (나머지는 학부모 것과 같이 씀) — 맨 아래 「선생님 전자 출석부」 참고
+ *   카카오 알림톡(솔라피) SOLAPI_KEY · SOLAPI_SECRET · SOLAPI_PFID · SOLAPI_FROM · ALIMTALK_TPL_* · ALIMTALK_ON · ALIMTALK_TEST_TO — 맨 아래 「카카오 알림톡」 참고
  * 설치 방법: 같은 폴더 설치.md
  */
 
@@ -122,6 +123,9 @@ function apply_(b) {
     });
   } catch (err) { console.error('mail', err); }
   console.timeEnd('apply mail');
+  // 12-03 알림톡 「상담 접수 확인」 — 신청서 연락처로(번호는 발송에만, 발송 탭엔 접수ID 만). 실패해도 신청은 그대로
+  try { if (prop_('PARENT_SHEET_ID')) { atQueue_('신청:' + id, '상담접수', d.tel, { 학생: d.student, 종류: d.type, 날짜: atDayLabel_(Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd')) }, ''); atFlush_(); } }
+  catch (err) { console.error('apply alimtalk'); }
   return { ok: true, id: id };
 }
 
@@ -356,7 +360,7 @@ function setup() {
  * 시도 제한: 틀림 5번이면 그 카카오 계정 30분 잠금 · 하루 20번 · 전체 한 시간 300번 넘으면 잠시 멈춤.
  * 기록: 「기록」 탭에 종류와 시각만(번호·입력값·누가 무엇을 봤는지는 안 남김). */
 var PH = {
-  학생: ['학생코드', '표시이름', '지점', '학교', '학년', '이름해시', '보호자번호해시', '학생번호해시', '반들', '상태', '퇴원일', '성적요약', '출결요약', '고친때'],
+  학생: ['학생코드', '표시이름', '지점', '학교', '학년', '이름해시', '보호자번호해시', '학생번호해시', '반들', '상태', '퇴원일', '성적요약', '출결요약', '고친때', '보호자번호'],   // 12-03 보호자번호 = 알림톡 발송용 원문(창구가 붙임) — 학부모 화면 응답엔 안 나감
   연결: ['카카오해시', '학생코드', '연결시각', '마지막로그인', '상태', '맞춤'],
   주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원'],
   출결: ['학생코드', '날짜', '지점', '반', '상태', '메모', '적은사람', '적은시각'],   // 12-03 뒤 두 칸 더함(선생님 출석부) — parentSetup 이 있는 탭에도 머리를 더함
@@ -364,6 +368,7 @@ var PH = {
   면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID'],
   기록: ['시각', '종류'],
   선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반'],  // 12-03 선생님 출석부 계정
+  발송: ['시각', '학생코드', '종류', '날짜', '결과', '메시지ID'],   // 12-03 알림톡 발송 기록(번호·이름·내용 없음)
   상담: ['ID', '이름', '학교', '학년', '구분', '연락처', '상태', '과목', '테스트', '다음', '기록', '만든때', '고친때', '누가']   // 12-03 수강 상담 기록(과목·기록 = JSON 글자)
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
@@ -558,7 +563,8 @@ function parentImportRaw() {
     if (!st) noSt++;
     var v = { 학생코드: code, 표시이름: String(x['이름'] || '').trim(), 지점: x['지점'] || '울산', 학교: x['학교'], 학년: pGrade_(x['학년']),
               이름해시: pHash_('n:' + pName_(x['이름'])), 보호자번호해시: gt ? pHash_('t:' + gt) : '', 학생번호해시: st ? pHash_('t:' + st) : '',
-              반들: x['반들'] || '', 상태: x['상태'] || '수강', 퇴원일: x['퇴원일'] || '', 고친때: now };
+              반들: x['반들'] || '', 상태: x['상태'] || '수강', 퇴원일: x['퇴원일'] || '', 고친때: now,
+              보호자번호: gt ? "'" + gt : '' };   // 12-03 알림톡 발송용 원문(글자로 — 앞 0 이 안 빠지게)
     var r = findRow_(sh, col['학생코드'], code);
     if (!r) { sh.appendRow(head.map(function (h) { return h === '학생코드' ? cell_(code) : ''; })); r = sh.getLastRow(); }
     Object.keys(v).forEach(function (k) { if (col[k] !== undefined) sh.getRange(r, col[k] + 1).setValue(k === '고친때' ? v[k] : cell_(v[k])); });
@@ -694,6 +700,7 @@ function pFlush_() {
     try { var lg = pSheet_('기록'); lg.getRange(lg.getLastRow() + 1, 1, log.length, 2).setValues(log); } catch (err) { console.error('plog'); }
     console.timeEnd('write log');
   }
+  if (P_REQ.alim && P_REQ.alim.length) atFlush_();      // 12-03 알림톡: 요청 끝에 한 번에
 }
 function pLinkedCodes_(kh) {
   var live = {};
@@ -1053,7 +1060,7 @@ function tSave_(b) {
   var got = lock.tryLock(T_LOCK_MS);
   console.timeEnd('lock wait');
   if (!got) return { ok: false, error: 'busy' };
-  var now = new Date(), saved = 0;
+  var now = new Date(), saved = 0, alerts = [];
   try {
     console.time('read 출결(lock)');
     var sh = pSheet_('출결'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
@@ -1068,11 +1075,13 @@ function tSave_(b) {
       }
     });
     if (!banName) banName = str_(b.ban, 60);
-    var out = [], seen = {};
+    var out = [], seen = {}, alerts = [];
     list.forEach(function (x) {
       var c = str_(x.c, 40);
       if (!c || seen[c] || (!info[c] && !oldBy[c])) return;          // 그 반 명단(또는 그날 이미 적힌 줄) 학생만
       seen[c] = 1;
+      var was = oldBy[c] ? String(oldBy[c][col['상태']] || '').trim() : '';
+      if ((x.s === '결석' || x.s === '지각') && x.s !== was) alerts.push({ c: c, s: x.s });   // 12-03 알림톡: 새로 결석·지각이 된 학생만
       var br = info[c] ? info[c].br : (col['지점'] !== undefined ? String(oldBy[c][col['지점']] || '') : '');
       var rec = { 학생코드: cell_(c), 날짜: "'" + day.d, 지점: cell_(br), 반: cell_(banName), 상태: x.s,
                   메모: cell_(str_(x.m, 200)), 적은사람: cell_(me.name), 적은시각: now };
@@ -1090,6 +1099,12 @@ function tSave_(b) {
     saved = out.length;
   } finally { lock.releaseLock(); }
   pLog_('t_save');
+  // 알림톡(결석·지각): 모아 두면 요청 끝 pFlush_ 에서 한 번에 보냄. 같은 학생·날·종류는 발송 탭으로 한 번만
+  (alerts || []).forEach(function (a) {
+    var nm = info[a.c] ? info[a.c].n : '';
+    if (!nm) pRowsT_('학생').forEach(function (r) { if (String(r['학생코드']) === a.c) nm = String(r['표시이름'] || ''); });
+    atQueue_(a.c, a.s, atTelOf_(a.c), { 학생: nm, 반: banName, 날짜: atDayLabel_(day.d) }, day.d);
+  });
   return { ok: true, saved: saved, last: { by: me.name, at: fmt_(now) } };
 }
 
@@ -1269,6 +1284,151 @@ function consultImport() {
   raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();   // 연락처가 든 원문 지움
   console.log('상담 ' + put + '건 넣음 · 읽지 못한 줄 ' + bad + '개 · 가져오기 탭 비움');
   return put;
+}
+
+/* ══ 카카오 알림톡 (솔라피) — 12-03 원장님 「알림톡도 가보자」 ═══════════════════════════
+ * 알림 여섯: 결석 · 지각(출석부 저장) · 성적(alimtalkTests) · 청구(alimtalkBill) · 입금(alimtalkPaid) · 상담접수(홈페이지 상담 신청)
+ * 스크립트 속성(값은 코드에 안 넣음):
+ *   SOLAPI_KEY · SOLAPI_SECRET · SOLAPI_PFID(카카오 채널 연동 pfId) · SOLAPI_FROM(솔라피에 등록한 발신 번호, 숫자만)
+ *   ALIMTALK_TPL_ABSENT · _LATE · _TEST · _BILL · _PAID · _CONSULT (검수 통과한 템플릿 ID)
+ *   ALIMTALK_ON = 'on' 일 때만 실제로 보냄(아니면 「발송」 탭에 「꺼짐」만) · ALIMTALK_TEST_TO = 있으면 모든 알림을 그 번호로만(결과 「시험…」)
+ * 보내는 길: 한 요청에서 모아(atQueue_) 요청 끝(pFlush_ / 함수 끝)에 send-many 한 번. UrlFetch 실패는 기록만(화면·저장은 그대로).
+ * 기록: 학부모용 시트 「발송」 탭 = 시각 · 학생코드 · 종류 · 날짜(수업·시험 날 — 같은 알림 두 번 막기) · 결과 · 메시지ID. 번호·이름·내용은 안 남김.
+ * 같은 학생·같은 날짜·같은 종류(결석·지각·성적)는 결과가 「성공」·「꺼짐」인 줄이 있으면 다시 안 보냄. 청구·입금은 부를 때마다 보냄.
+ * 로그: console.time 이름표·건수만(번호 없음). */
+var AT_KINDS = { 결석: 'ALIMTALK_TPL_ABSENT', 지각: 'ALIMTALK_TPL_LATE', 성적: 'ALIMTALK_TPL_TEST', 청구: 'ALIMTALK_TPL_BILL', 입금: 'ALIMTALK_TPL_PAID', 상담접수: 'ALIMTALK_TPL_CONSULT' };
+var AT_ONCE = { 결석: 1, 지각: 1, 성적: 1 };
+// 템플릿마다 쓰는 변수(검수 받은 템플릿과 같아야 함 — 알림톡_템플릿_1203.md)
+var AT_VARS = { 결석: ['학생', '반', '날짜'], 지각: ['학생', '반', '날짜'], 성적: ['학생', '시험', '점수', '날짜'],
+                청구: ['학생', '금액', '기한'], 입금: ['학생', '금액', '날짜'], 상담접수: ['학생', '종류', '날짜'] };
+var AT_URL = 'https://api.solapi.com/messages/v4/send-many/detail';
+// 한 건 모으기: code = 학생코드(상담접수는 '신청:접수ID'), kind = 위 종류, tel = 받는 번호(원문 아무 꼴), vars = {'학생':…, '반':…} (#{ } 는 여기서 붙임), day = 막기용 날짜 글자
+function atQueue_(code, kind, tel, vars, day) {
+  var v = {}; (AT_VARS[kind] || []).forEach(function (k) { v['#{' + k + '}'] = String((vars || {})[k] == null ? '' : vars[k]); });
+  (P_REQ.alim = P_REQ.alim || []).push({ code: String(code || ''), kind: kind, tel: pTel_(tel), vars: v, day: String(day || '') });
+}
+// 학생코드 → 보호자 번호(학생 탭 「보호자번호」 칸). 없으면 ''
+function atTelOf_(code) {
+  var r = pRowsT_('학생').filter(function (x) { return String(x['학생코드']) === String(code); })[0];
+  return r ? pTel_(r['보호자번호'] || '') : '';
+}
+function atDayLabel_(d) { var m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? Number(m[1]) + '월 ' + Number(m[2]) + '일' : String(d || ''); }
+function atWon_(n) { var x = Number(String(n).replace(/[^\d]/g, '')); return isNaN(x) ? String(n) : x.toLocaleString('en-US') + '원'; }
+function atAuth_() {
+  var date = new Date().toISOString(), salt = Utilities.getUuid().replace(/-/g, '');
+  var sig = Utilities.computeHmacSha256Signature(date + salt, prop_('SOLAPI_SECRET') || ''), hex = '';
+  for (var i = 0; i < sig.length; i++) hex += ('0' + ((sig[i] + 256) % 256).toString(16)).slice(-2);
+  return 'HMAC-SHA256 apiKey=' + prop_('SOLAPI_KEY') + ', date=' + date + ', salt=' + salt + ', signature=' + hex;
+}
+/* 모은 것 보내고 「발송」 탭에 한 번에 적음. P_REQ 가 꺼져 있어도 부를 수 있음(편집기 함수·상담 신청) */
+function atFlush_() {
+  var list = P_REQ.alim || []; P_REQ.alim = [];
+  if (!list.length || !prop_('PARENT_SHEET_ID')) return;
+  console.time('alimtalk');
+  try {
+    var on = prop_('ALIMTALK_ON') === 'on', testTo = pTel_(prop_('ALIMTALK_TEST_TO') || ''), now = new Date();
+    var ready = !!(prop_('SOLAPI_KEY') && prop_('SOLAPI_SECRET') && prop_('SOLAPI_PFID') && prop_('SOLAPI_FROM'));
+    var sent = {};                                            // 막기: 학생코드|종류|날짜 → 이미 성공·꺼짐
+    pRowsT_('발송').forEach(function (r) { var res = String(r['결과'] || ''); if (res === '성공' || res === '꺼짐') sent[r['학생코드'] + '|' + r['종류'] + '|' + pDay_(r['날짜'])] = 1; });
+    var rows = [], msgs = [], seen = {};
+    list.forEach(function (it) {
+      var k = it.code + '|' + it.kind + '|' + it.day;
+      if (AT_ONCE[it.kind] && (sent[k] || seen[k])) return;   // 같은 알림 두 번 안 감
+      seen[k] = 1;
+      var row = [now, cell_(it.code), it.kind, it.day ? "'" + it.day : '', '', ''];
+      var tpl = prop_(AT_KINDS[it.kind] || '');
+      if (!/^01\d{8,9}$/.test(it.tel)) row[4] = '번호없음';
+      else if (!on) row[4] = '꺼짐';
+      else if (!ready) row[4] = '설정없음';
+      else if (!tpl) row[4] = '템플릿없음';
+      else {
+        var to = testTo || it.tel;
+        msgs.push({ row: row, to: to, test: !!testTo,
+                    m: { to: to, from: pTel_(prop_('SOLAPI_FROM')), type: 'ATA',
+                         kakaoOptions: { pfId: prop_('SOLAPI_PFID'), templateId: tpl, variables: it.vars, disableSms: true } } });
+      }
+      rows.push(row);
+    });
+    if (msgs.length) atSend_(msgs);
+    if (rows.length) {
+      console.time('write 발송');
+      var sh = pSheet_('발송'), head = pHead_(sh), w = Math.max(head.length, 6);
+      sh.getRange(sh.getLastRow() + 1, 1, rows.length, w).setValues(rows.map(function (r) { while (r.length < w) r.push(''); return r.slice(0, w); }));
+      console.timeEnd('write 발송');
+    }
+    console.log('알림톡 ' + rows.length + '건 기록 · 보냄 시도 ' + msgs.length + '건');
+  } catch (err) { console.error('alimtalk ' + (err && err.message ? String(err.message).slice(0, 80) : '')); }
+  finally { console.timeEnd('alimtalk'); }
+}
+// send-many/detail 한 번. 결과를 row[4](결과)·row[5](메시지ID)에 적음. 재시도 없음
+function atSend_(msgs) {
+  console.time('alimtalk send');
+  var res = null, code = 0;
+  try {
+    res = UrlFetchApp.fetch(AT_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: atAuth_() },
+      payload: JSON.stringify({ messages: msgs.map(function (x) { return x.m; }), allowDuplicates: true, showMessageList: true }) });
+    code = res.getResponseCode();
+  } catch (err) { code = -1; }
+  console.timeEnd('alimtalk send');
+  if (code !== 200) { msgs.forEach(function (x) { x.row[4] = code < 0 ? '실패 연결' : '실패 HTTP ' + code; }); console.error('alimtalk http ' + code); return; }
+  var j = {}; try { j = JSON.parse(res.getContentText()) || {}; } catch (err) { j = {}; }
+  // 응답 줄을 받는 번호 순서대로 맞춤(같은 번호가 여럿이면 앞에서부터)
+  var done = [];
+  function take(to) { to = pTel_(to); for (var i = 0; i < msgs.length; i++) if (!done[i] && pTel_(msgs[i].to) === to) { done[i] = 1; return msgs[i]; } return null; }
+  (Array.isArray(j.failedMessageList) ? j.failedMessageList : []).forEach(function (f) {
+    var x = take(f.to); if (x) x.row[4] = '실패 ' + String(f.statusCode || f.statusMessage || '').slice(0, 20); });
+  var ml = j.messageList, arr = Array.isArray(ml) ? ml : (ml && typeof ml === 'object' ? Object.keys(ml).map(function (k) { var o = ml[k] || {}; if (!o.messageId) o.messageId = k; return o; }) : []);
+  arr.forEach(function (m) {
+    var x = take(m.to); if (!x) return;
+    var ok = !m.statusCode || String(m.statusCode) === '2000' || /^[23]/.test(String(m.statusCode));
+    x.row[4] = ok ? (x.test ? '시험' : '성공') : '실패 ' + String(m.statusCode).slice(0, 20);
+    x.row[5] = String(m.messageId || '').slice(0, 40);
+  });
+  msgs.forEach(function (x, i) { if (!done[i]) x.row[4] = (x.test ? '시험' : '접수') + '(결과 없음)'; });   // 그룹은 받았는데 줄 결과가 안 온 경우
+}
+
+/* 편집기에서: 「주간테스트」 탭의 그 날(·그 시험) 줄 학생 보호자에게 성적 알림. 예) alimtalkTests('2026-12-05', '통합과학 3회')
+ * 같은 학생·같은 날·같은 시험은 한 번만(발송 탭). 시험을 비우면 그 날 줄 전부 */
+function alimtalkTests(day, exam) {
+  day = String(day || ''); exam = String(exam || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.log('날짜를 2026-12-05 꼴로 주세요'); return 0; }
+  var names = {}; pRowsT_('학생').forEach(function (r) { if (r['상태'] !== '퇴원') names[r['학생코드']] = String(r['표시이름'] || ''); });
+  var n = 0;
+  pRowsT_('주간테스트').forEach(function (r) {
+    if (pDay_(r['날짜']) !== day || (exam && String(r['시험']).trim() !== exam) || names[r['학생코드']] === undefined) return;
+    var sc = String(r['점수']) + (r['만점'] ? ' / ' + r['만점'] : '') + '점';
+    atQueue_(r['학생코드'], '성적', atTelOf_(r['학생코드']), { 학생: names[r['학생코드']], 시험: String(r['시험'] || ''), 점수: sc, 날짜: atDayLabel_(day) }, day + '|' + String(r['시험'] || ''));
+    n++;
+  });
+  atFlush_();
+  console.log('성적 알림 ' + n + '명 모음(이미 보낸 학생은 빠짐)');
+  return n;
+}
+/* 정산에서 부름: 수강료 청구 · 입금 확인. amount = 숫자(원), due = '12월 10일' 같은 글자 */
+function alimtalkBill(code, amount, due) {
+  var r = pRowsT_('학생').filter(function (x) { return String(x['학생코드']) === String(code); })[0];
+  if (!r) { console.log('학생코드 없음'); return false; }
+  atQueue_(code, '청구', r['보호자번호'], { 학생: String(r['표시이름'] || ''), 금액: atWon_(amount), 기한: String(due || '') }, tToday_());
+  if (!P_REQ.on) atFlush_();
+  return true;
+}
+function alimtalkPaid(code, amount) {
+  var r = pRowsT_('학생').filter(function (x) { return String(x['학생코드']) === String(code); })[0];
+  if (!r) { console.log('학생코드 없음'); return false; }
+  atQueue_(code, '입금', r['보호자번호'], { 학생: String(r['표시이름'] || ''), 금액: atWon_(amount), 날짜: atDayLabel_(tToday_()) }, tToday_());
+  if (!P_REQ.on) atFlush_();
+  return true;
+}
+/* 편집기에서: 설정 점검(값은 찍지 않음) + 시험 번호로 한 건(ALIMTALK_TEST_TO 와 ALIMTALK_ON=on 일 때만) */
+function alimtalkCheck(kind) {
+  ['SOLAPI_KEY', 'SOLAPI_SECRET', 'SOLAPI_PFID', 'SOLAPI_FROM', 'ALIMTALK_ON', 'ALIMTALK_TEST_TO'].concat(Object.keys(AT_KINDS).map(function (k) { return AT_KINDS[k]; }))
+    .forEach(function (k) { console.log(k + ': ' + (prop_(k) ? (k === 'ALIMTALK_ON' ? prop_(k) : '있음') : '없음')); });
+  if (!kind) return;
+  if (!prop_('ALIMTALK_TEST_TO')) { console.log('ALIMTALK_TEST_TO 가 없어 시험 발송은 안 함'); return; }
+  var v = { 학생: '홍길동', 반: '시험 반', 날짜: atDayLabel_(tToday_()), 시험: '시험', 점수: '100 / 100점', 금액: '100,000원', 기한: '12월 10일', 종류: '수강 상담' };
+  atQueue_('시험', kind, prop_('ALIMTALK_TEST_TO'), v, 'check' + Date.now());
+  atFlush_();
 }
 
 /* 편집기에서만: 출결 탭의 빈 줄(덮어쓰기로 비운 줄)을 지움 — 손님 없는 시간에 */
