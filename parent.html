@@ -17,6 +17,8 @@
   .pp .box{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:20px;margin-bottom:16px}
   .pp h2{font-size:17px;font-weight:900;margin:0 0 10px}
   .pp .sub{color:var(--sub,#6b7280);font-size:14px;line-height:1.7;margin:0 0 12px}
+  .pp .in-row{font-size:14px;color:var(--sub,#6b7280);padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line,#eef0f3);align-items:center}
+  .pp .why{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.6;margin:0 0 10px}
   .pp .msg{font-size:14px;color:#b45309;min-height:20px;margin:8px 0 0}
   .kk{display:inline-flex;align-items:center;gap:8px;background:#fee500;color:#191919;border:0;border-radius:10px;padding:12px 20px;font:700 15px/1 inherit;cursor:pointer}
   .kk:disabled{opacity:.5;cursor:default}
@@ -68,9 +70,11 @@
 
   <!-- 2. 처음 한 번: 가입(학원 기록과 맞춤) — 형제는 「학생 더하기」 -->
   <section class="box" id="p-link" hidden>
+    <div class="row in-row"><span>카카오로 로그인됨</span><span class="sp" style="flex:1"></span><button type="button" class="lnk" id="p-out2">로그아웃</button></div>
     <h2>자녀 연결</h2>
+    <p class="why" id="p-link-why"></p>
     <p class="sub">학원에 등록하신 정보와 같게 넣어 주세요. 휴대폰 번호는 숫자만 맞춰 보며, 화면·기록에 남기지 않습니다. 5번 맞지 않으면 30분 동안 잠깁니다.</p>
-    <form id="p-link-form" autocomplete="off">
+    <form id="p-link-form" autocomplete="off" novalidate>
       <div id="p-kids"></div>
       <div class="row" style="margin-top:10px">
         <button type="button" class="lnk" id="p-addkid">+ 학생 더하기</button>
@@ -126,7 +130,7 @@
   let ticket = null, picks = [], pick = 0;
 
   function show(which) {
-    $("p-login").hidden = which !== "login" && which !== "link";
+    $("p-login").hidden = which !== "login";                       // 로그인된 뒤엔 로그인 칸 숨김
     $("p-link").hidden = which !== "link";
     $("p-main").hidden = which !== "main";
   }
@@ -154,7 +158,7 @@
     try {
       const r = await apiPost({ action: "parent_login", code: q.get("code") || "" });
       if (r.ok) return signedIn(r);
-      if (r.error === "need_register") { ticket = r.ticket; say("p-msg", ""); openRegister(); return; }
+      if (r.error === "need_register") { ticket = r.ticket; say("p-msg", ""); openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
     } catch (e) { say("p-msg", "연결이 늦습니다. 잠시 뒤 다시 눌러 주세요."); }
   }
@@ -179,7 +183,8 @@
     return d;
   }
   function renumber() { [...$("p-kids").children].forEach((d, i) => { d.querySelector(".kh span").textContent = "학생 " + (i + 1); }); }
-  function openRegister() {
+  function openRegister(why) {
+    say("p-link-why", why === "first" ? "카카오 계정 번호가 학원 기록의 보호자 번호와 달라 자녀 정보를 한 번만 넣어 주세요." : "더할 자녀 정보를 넣어 주세요.");
     $("p-skip").hidden = !ss.get("p_token");
     $("p-kids").replaceChildren(kidBlock(1)); say("p-link-msg", ""); show("link");
     const first = $("p-kids").querySelector("input"); if (first) first.focus();
@@ -193,7 +198,13 @@
       const v = n => (d.querySelector("[name=" + n + "]").value || "").trim();
       return { name: v("name"), school: v("school"), grade: v("grade"), gtel: v("gtel").replace(/\D/g, ""), stel: v("stel").replace(/\D/g, "") };
     });
-    if (students.some(x => !x.name || !x.school || !x.grade || x.gtel.length < 10)) { say("p-link-msg", "이름·학교·학년·보호자 휴대폰을 모두 넣어 주세요."); return; }
+    if (students.some(x => !x.name || !x.school || !x.grade || x.gtel.length < 10)) {
+      say("p-link-msg", "이름·학교·학년·보호자 휴대폰을 모두 넣어 주세요.");
+      const empty = [...$("p-kids").querySelectorAll("input[required],select[required]")].find(i => !String(i.value).trim());
+      if (empty) empty.focus();
+      $("p-link-msg").scrollIntoView({ block: "nearest" });
+      return;
+    }
     const token = ss.get("p_token");
     if (!ticket && !token) { say("p-link-msg", ERR.expired); return; }
     say("p-link-msg", "확인하는 중…");
@@ -258,6 +269,7 @@
       d.append(el("b", [f.no ? f.no + "회" : "", f.t].filter(Boolean).join(" · ")), el("small", f.d + (f.file ? " · 피드백 PDF 있음(학원에서 카톡으로 받으신 것과 같음)" : "")), el("p", f.x)); fb.appendChild(d); }); }
   }
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
+  $("p-out2").onclick = () => { ticket = null; $("p-out").onclick(); };
   $("p-out").onclick = async () => {
     const token = ss.get("p_token"); ss.del("p_token"); show("login"); say("p-msg", "로그아웃했습니다.");
     if (token) { try { await apiPost({ action: "parent_logout", token }); } catch (e) {} }
