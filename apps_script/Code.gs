@@ -38,6 +38,7 @@ function doPost(e) {
     if (action.indexOf('parent_') === 0) return out_(parent_(action, body));   // 학부모 화면 (자기 비밀번호 대신 카카오·세션 토큰)
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
     if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
+    if (action.indexOf('fee_') === 0) return out_(fee_(action, body));         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
@@ -369,7 +370,11 @@ var PH = {
   기록: ['시각', '종류'],
   선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반'],  // 12-03 선생님 출석부 계정
   발송: ['시각', '학생코드', '종류', '날짜', '결과', '메시지ID'],   // 12-03 알림톡 발송 기록(번호·이름·내용 없음)
-  상담: ['ID', '이름', '학교', '학년', '구분', '연락처', '상태', '과목', '테스트', '다음', '기록', '만든때', '고친때', '누가']   // 12-03 수강 상담 기록(과목·기록 = JSON 글자)
+  상담: ['ID', '이름', '학교', '학년', '구분', '연락처', '상태', '과목', '테스트', '다음', '기록', '만든때', '고친때', '누가'],   // 12-03 수강 상담 기록(과목·기록 = JSON 글자)
+  // 12-03 수강료 정산(fee.html) — 한 줄 = 문서 하나(자료 = JSON 글자). 정산_기록 = 누가 무엇을 고쳤는지
+  정산_요금표: ['ID', '자료', '고친때', '누가'], 정산_등록: ['ID', '자료', '고친때', '누가'], 정산_청구: ['ID', '자료', '고친때', '누가'], 정산_달력: ['ID', '자료', '고친때', '누가'],
+  정산_회차: ['ID', '자료', '고친때', '누가'], 정산_강사: ['ID', '자료', '고친때', '누가'], 정산_마감: ['ID', '자료', '고친때', '누가'],
+  정산_기록: ['때', '누가', '무엇', '곳', '요지']
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
 var P_FAIL_MAX = 5, P_FAIL_LOCK_SEC = 1800, P_DAY_MAX = 20, P_GLOBAL_HOUR_MAX = 300, P_REG_MAX = 4;
@@ -1283,6 +1288,243 @@ function consultImport() {
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, head.length).setValues(add);
   raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();   // 연락처가 든 원문 지움
   console.log('상담 ' + put + '건 넣음 · 읽지 못한 줄 ' + bad + '개 · 가져오기 탭 비움');
+  return put;
+}
+
+/* ══ 수강료 정산 (fee.html) — 12-03 원장님 「1,2도 지금해」 ═══════════════════════════════
+ * 학원관리 아티팩트 「수강료 정산」 탭(mk_fee.py · db fee_plan·enroll·pay·fee_cal·bill_run)을 옮김. 설계: 로컬 검수/_작업세션/정산_홈페이지_설계.md
+ * 원장·실장만(선생님 출석부 세션 tt_ 토큰 그대로). Q304 ②: 실장은 수납 입력(fee_pay)·읽기(청구 탭)만, 나머지와 강사 정산은 원장만.
+ * 시트 = 학부모용 시트 「정산_*」 탭(PH). 한 줄 = 문서 하나: ID · 자료(문서 JSON 글자 한 칸) · 고친때 · 누가.
+ * 액션: fee_load · fee_save(t, docs) · fee_bill(run, pays, notify) · fee_pay(id, entry, notify) · fee_refund(id, 액, 날, 근거) — doPost 비밀번호 검사 앞.
+ * 한 요청: 시트 한 번 열기 · 탭 getValues 한 번 · 바뀐 줄만 setValues(이어진 줄은 묶어서) · 붙일 줄은 한 번에 · tryLock 8초.
+ * 겹쳐 고침 막기: fee_save 는 화면이 본 고친때(base)와 시트의 고친때가 다르면 그 줄을 안 쓰고 stale 로 돌려줌. 수납은 잠금 안에서 다시 읽고 더함.
+ * 알림톡: 청구 확정 = alimtalkBill · 수납 = alimtalkPaid (ALIMTALK_ON 이 꺼져 있으면 「발송」 탭에 「꺼짐」만). 학생코드는 줄의 학생코드, 없으면 「학생」 탭에서 이름+학교 딱 한 명.
+ * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
+var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감' };
+var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund 로만
+var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
+var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
+
+function fee_(action, b) {
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [], fa: [] };
+  console.time('fee ' + action);
+  try {
+    b = b || {};
+    var me = tMe_(b.token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    var boss = me.role === '원장';
+    if (action === 'fee_load') return fLoad_(boss);
+    if (action === 'fee_pay') return fPay_(b, me);
+    if (!boss) return { ok: false, error: 'forbidden' };          // Q304 ② 실장은 수납 입력만
+    if (action === 'fee_save') return fSave_(b, me);
+    if (action === 'fee_bill') return fBill_(b, me);
+    if (action === 'fee_refund') return fRefund_(b, me);
+    return { ok: false, error: 'unknown action' };
+  } finally { fAuditFlush_(); pFlush_(); console.timeEnd('fee ' + action); P_REQ.on = false; }
+}
+function fParse_(v) { try { var o = JSON.parse(String(v || '')); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null; } catch (err) { return null; } }
+// 탭 하나 읽기(요청에서 한 번): 줄 값 · ID → 줄 차례
+function fOpen_(t) {
+  console.time('read ' + t);
+  var sh = pSheet_(F_TABS[t]), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+  var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [], at = {};
+  if (col['ID'] !== undefined) vals.forEach(function (r, i) { var id = String(r[col['ID']]).trim(); if (id) at[id] = i; });
+  console.timeEnd('read ' + t);
+  return { t: t, sh: sh, head: head, col: col, vals: vals, at: at, dirty: {}, add: [], addAt: {} };
+}
+function fDocAt_(T, id) {
+  if (T.at[id] !== undefined) return fParse_(T.vals[T.at[id]][T.col['자료']]);
+  if (T.addAt[id] !== undefined) return fParse_(String(T.add[T.addAt[id]][T.col['자료']]).replace(/^'/, ''));
+  return null;
+}
+function fPut_(T, id, doc, who, now) {
+  var m = { ID: cTxt_(id), 자료: cTxt_(JSON.stringify(doc)), 고친때: now, 누가: cTxt_(who) };
+  var row = T.head.map(function (h) { return m[h] !== undefined ? m[h] : ''; });
+  if (T.at[id] !== undefined) { T.vals[T.at[id]] = row; T.dirty[T.at[id]] = 1; }
+  else if (T.addAt[id] !== undefined) T.add[T.addAt[id]] = row;
+  else { T.addAt[id] = T.add.length; T.add.push(row); }
+}
+// 바뀐 줄만 쓰기: 이어진 줄은 한 번에, 새 줄은 끝에 한 번에
+function fWrite_(T) {
+  if (T.col['ID'] === undefined || T.col['자료'] === undefined) throw new Error('fee sheet head');
+  console.time('write ' + T.t);
+  var idx = Object.keys(T.dirty).map(Number).sort(function (a, b) { return a - b; });
+  for (var i = 0; i < idx.length;) {
+    var j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
+    T.sh.getRange(idx[i] + 2, 1, j - i + 1, T.head.length).setValues(T.vals.slice(idx[i], idx[j] + 1));
+    i = j + 1;
+  }
+  if (T.add.length) T.sh.getRange(T.sh.getLastRow() + 1, 1, T.add.length, T.head.length).setValues(T.add);
+  console.timeEnd('write ' + T.t);
+}
+function fLocked_(fn) {
+  var lock = LockService.getScriptLock();
+  console.time('lock wait');
+  var got = lock.tryLock(T_LOCK_MS);
+  console.timeEnd('lock wait');
+  if (!got) return { ok: false, error: 'busy' };
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function fAudit_(me, what, where, why) { (P_REQ.fa = P_REQ.fa || []).push([new Date(), cTxt_(me.name), what, cTxt_(where), cTxt_(str_(why, 300))]); }
+function fAuditFlush_() {
+  var a = P_REQ.fa || []; P_REQ.fa = [];
+  if (!a.length) return;
+  try { var sh = pSheet_('정산_기록'); sh.getRange(sh.getLastRow() + 1, 1, a.length, 5).setValues(a); } catch (err) { console.error('fee audit'); }
+}
+function fRows_(t) {
+  console.time('rows ' + t);
+  var out = [];
+  pRowsT_(F_TABS[t]).forEach(function (r) { var id = String(r['ID'] || '').trim(), d = fParse_(r['자료']); if (id && d) out.push({ id: id, doc: d }); });
+  console.timeEnd('rows ' + t);
+  return out;
+}
+function fLoad_(boss) {
+  var rows = {};
+  (boss ? ['plan', 'enroll', 'pay', 'cal', 'run'] : ['pay']).forEach(function (t) { rows[t] = fRows_(t); });
+  var res = { ok: true, role: boss ? '원장' : '실장', rows: rows };
+  if (boss) res.students = pRowsT_('학생').filter(function (r) { return r['학생코드'] && r['상태'] !== '퇴원'; }).map(function (r) {
+    return { c: String(r['학생코드']), n: String(r['표시이름'] || ''), s: String(r['학교'] || ''), g: pGradeLabel_(r['학교'], r['학년']) }; });
+  return res;
+}
+// 받은 문서 다듬기: 평범한 객체 · 크기 제한. 아니면 null
+function fClean_(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  var s = JSON.stringify(d); if (s.length > F_DOC_MAX) return null;
+  return JSON.parse(s);
+}
+function fSave_(b, me) {
+  var t = str_(b.t, 10), list = Array.isArray(b.docs) ? b.docs.slice(0, 400) : [], clean = [];
+  if (!F_SAVE_OK[t] || !list.length) return { ok: false, error: 'bad' };
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i] || {}, id = str_(x.id, 180), doc = fClean_(x.doc);
+    if (!F_ID.test(id) || !doc) return { ok: false, error: 'bad' };
+    clean.push({ id: id, doc: doc, base: str_(x.base, 40), why: str_(x.why, 300) });
+  }
+  return fLocked_(function () {
+    var T = fOpen_(t), now = new Date(), iso = now.toISOString(), done = [], stale = [];
+    clean.forEach(function (x) {
+      var old = fDocAt_(T, x.id);
+      if (old && String(old.고친때 || '') !== x.base) { stale.push(x.id); return; }
+      if (t === 'enroll' || t === 'pay') x.doc.id = x.id;
+      x.doc.고친때 = iso; x.doc.누가 = me.name;
+      fPut_(T, x.id, x.doc, me.name, now);
+      done.push({ id: x.id, doc: x.doc });
+      fAudit_(me, old ? '고침' : '만듦', t + '/' + x.id, x.why);
+    });
+    if (done.length) fWrite_(T);
+    pLog_('f_save');
+    return { ok: true, docs: done, stale: stale };
+  });
+}
+// 학생코드 찾기: 줄의 학생코드가 「학생」 탭에 있으면 그것, 아니면 이름(띄어쓰기 뺌)+학교(pSchool_)가 딱 한 명일 때
+function fCode_(doc) {
+  var rows = pRowsT_('학생'), c = String(doc.학생코드 || '');
+  if (c && rows.some(function (r) { return String(r['학생코드']) === c; })) return c;
+  var n = pName_(doc.이름), s = pSchool_(doc.학교);
+  if (!n) return '';
+  var hit = rows.filter(function (r) { return r['학생코드'] && pName_(r['표시이름']) === n && (!s || pSchool_(r['학교']) === s); });
+  return hit.length === 1 ? String(hit[0]['학생코드']) : '';
+}
+function fBill_(b, me) {
+  var run = b.run || {}, runId = str_(run.id, 60), runDoc = fClean_(run.doc), list = Array.isArray(b.pays) ? b.pays.slice(0, 1500) : [], pays = [];
+  if (!F_ID.test(runId) || !runDoc || !list.length) return { ok: false, error: 'bad' };
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i] || {}, id = str_(x.id, 180), doc = fClean_(x.doc);
+    if (!F_ID.test(id) || !doc || doc.갈 !== '청구' || !(Number(doc.청구) > 0)) return { ok: false, error: 'bad' };
+    pays.push({ id: id, doc: doc });
+  }
+  var res = fLocked_(function () {
+    var P = fOpen_('pay'), R = fOpen_('run'), now = new Date(), iso = now.toISOString(), done = [], skip = 0, sum = 0;
+    pays.forEach(function (x) {
+      if (P.at[x.id] !== undefined || P.addAt[x.id] !== undefined) { skip++; return; }     // 같은 줄 두 번 막기(다시 누름)
+      x.doc.id = x.id; x.doc.만든때 = x.doc.만든때 || iso; x.doc.고친때 = iso; x.doc.누가 = me.name; x.doc.수납내역 = [];
+      fPut_(P, x.id, x.doc, me.name, now); done.push(x); sum += Number(x.doc.청구) || 0;
+    });
+    var old = fDocAt_(R, runId) || {};
+    runDoc.pay = (Array.isArray(old.pay) ? old.pay : []).concat(done.map(function (x) { return x.id; }));
+    runDoc.줄수 = runDoc.pay.length; runDoc.고친때 = iso; runDoc.누가 = me.name; runDoc.만든때 = old.만든때 || runDoc.만든때 || iso; runDoc.확정때 = iso;
+    fPut_(R, runId, runDoc, me.name, now);
+    if (done.length) fWrite_(P);
+    fWrite_(R);
+    fAudit_(me, '확정', 'run/' + runId, String(runDoc.월 || '') + ' ' + done.length + '명 ' + sum + '원');
+    return { ok: true, docs: done, run: { id: runId, doc: runDoc }, skip: skip };
+  });
+  if (!res.ok) return res;
+  var sent = 0, nocode = 0;
+  if (b.notify) {
+    console.time('fee bill alim');
+    res.docs.forEach(function (x) {
+      var code = fCode_(x.doc);
+      if (code && alimtalkBill(code, x.doc.청구, atDayLabel_(x.doc.기한))) sent++; else nocode++;
+    });
+    console.timeEnd('fee bill alim');
+  }
+  pLog_('f_bill');
+  res.sent = sent; res.nocode = nocode;
+  return res;
+}
+function fPay_(b, me) {
+  var id = str_(b.id, 180), e = b.entry || {}, day = str_(e.날, 10), amt = Math.floor(Number(e.액));
+  if (!F_ID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !(amt > 0 && amt <= 100000000)) return { ok: false, error: 'bad' };
+  var way = F_PAY_WAYS.indexOf(str_(e.수단, 10)) >= 0 ? str_(e.수단, 10) : '기타';
+  var res = fLocked_(function () {
+    var P = fOpen_('pay'), doc = fDocAt_(P, id), now = new Date(), iso = now.toISOString();
+    if (!doc) return { ok: false, error: 'not found' };
+    if (doc.갈 === '환불' || doc.취소) return { ok: false, error: 'bad' };
+    var list = Array.isArray(doc.수납내역) ? doc.수납내역 : [];         // 잠금 안에서 다시 읽고 더함 — 같이 넣은 수납을 덮지 않게
+    list.push({ 날: day, 액: amt, 수단: way, 메모: str_(e.메모, 200), 적은때: iso, 누가: me.name });
+    doc.수납내역 = list; doc.고친때 = iso; doc.누가 = me.name;
+    fPut_(P, id, doc, me.name, now); fWrite_(P);
+    fAudit_(me, '수납', 'pay/' + id, String(doc.월 || '') + ' ' + amt + '원 ' + way);
+    return { ok: true, doc: doc };
+  });
+  if (!res.ok) return res;
+  res.sent = 0;
+  if (b.notify) { var code = fCode_(res.doc); if (code && alimtalkPaid(code, amt)) res.sent = 1; else res.nocode = 1; }
+  pLog_('f_pay');
+  return res;
+}
+// Q305 ①: 환불액 셈(남은 회수 × 실제 1회, 법정 최소와 견줌)은 화면이 하고, 서버는 낸 돈 안인지 보고 환불 줄을 붙임
+function fRefund_(b, me) {
+  var id = str_(b.id, 180), amt = Math.floor(Number(b.액)), day = str_(b.날, 10);
+  if (!F_ID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !(amt > 0 && amt <= 100000000)) return { ok: false, error: 'bad' };
+  return fLocked_(function () {
+    var P = fOpen_('pay'), src = fDocAt_(P, id), now = new Date(), iso = now.toISOString();
+    if (!src || src.갈 === '환불' || src.취소) return { ok: false, error: 'not found' };
+    var paid = (src.수납내역 || []).reduce(function (a, q) { return a + (Number(q && q.액) || 0); }, 0);
+    var done = (src.환불 || []).reduce(function (a, q) { return a + (Number(q && q.액) || 0); }, 0);
+    if (amt > paid - done) return { ok: false, error: 'over' };
+    var rid = String(src.학생 || 'x').slice(0, 120) + '_r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    var row = { id: rid, 학생: src.학생 || '', 이름: src.이름 || '', 학교: src.학교 || '', 갈: '환불', 월: src.월 || '', 반: src.반 || '', 청구: 0, 환불액: amt, 날: day,
+                원청구: id, 근거: str_(b.근거, 1000), 법정최소: Math.max(0, Math.floor(Number(b.법정) || 0)), 수납내역: [], 만든때: iso, 고친때: iso, 누가: me.name };
+    src.환불 = (Array.isArray(src.환불) ? src.환불 : []).concat([{ id: rid, 액: amt, 날: day }]); src.고친때 = iso; src.누가 = me.name;
+    fPut_(P, id, src, me.name, now); fPut_(P, rid, row, me.name, now); fWrite_(P);
+    fAudit_(me, '환불', 'pay/' + id, String(src.월 || '') + ' ' + amt + '원');
+    pLog_('f_refund');
+    return { ok: true, docs: [{ id: id, doc: src }, { id: rid, doc: row }] };
+  });
+}
+/* 편집기에서 한 번: 「정산_가져오기」 탭 A열(첫 줄 머리 「JSON」, 한 칸에 {"t":"enroll","id":…,"doc":{…}} 한 건)을 정산_* 탭에 넣고
+ * 가져오기 탭은 바로 비움. 같은 ID 는 덮음. (PC 의 검수/_작업세션/정산_시트붙이기_1203_<탭>.tsv 를 붙여 넣음 — 여러 탭 섞여도 됨)
+ * t: plan(요금표) · enroll(등록) · pay(청구) · cal(달력) · run(회차) · tpay(강사) · close(마감) */
+function feeImport() {
+  var ss = pBook_(), raw = ss.getSheetByName('정산_가져오기');
+  if (!raw || raw.getLastRow() < 2) { console.log('정산_가져오기 탭이 비어 있습니다'); return 0; }
+  var src = raw.getRange(2, 1, raw.getLastRow() - 1, 1).getValues(), by = {}, bad = 0, put = 0, now = new Date(), said = [];
+  src.forEach(function (x) {
+    var o = fParse_(x[0]), id = o ? String(o.id || '') : '', doc = o ? fClean_(o.doc) : null;
+    if (!o || !F_TABS[o.t] || !F_ID.test(id) || !doc) { if (String(x[0] || '').trim()) bad++; return; }
+    (by[o.t] = by[o.t] || []).push({ id: id, doc: doc });
+  });
+  Object.keys(by).forEach(function (t) {
+    var T = fOpen_(t);
+    by[t].forEach(function (x) { if (t === 'enroll' || t === 'pay') x.doc.id = x.id; fPut_(T, x.id, x.doc, '학원관리에서 옮김', now); });
+    fWrite_(T); put += by[t].length; said.push(F_TABS[t] + ' ' + by[t].length);
+  });
+  raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();   // 이름이 든 원문 지움
+  console.log((said.join(' · ') || '없음') + ' 넣음 · 읽지 못한 줄 ' + bad + '개 · 가져오기 탭 비움');
   return put;
 }
 

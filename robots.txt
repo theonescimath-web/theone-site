@@ -4,5 +4,6 @@ Disallow: /admin.html
 Disallow: /parent.html
 Disallow: /teacher.html
 Disallow: /counsel.html
+Disallow: /fee.html
 
 Sitemap: https://theonemathsci.com/sitemap.xml
