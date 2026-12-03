@@ -53,7 +53,7 @@
 <section class="ph"><div class="wrap">
   <div class="crumb"><a href="index.html">홈</a> › 학부모 화면</div>
   <h1>학부모 화면</h1>
-  <p>자녀의 성적·주간 테스트·출결과 반 공지를 봅니다. 카카오 계정으로 로그인합니다.</p>
+  <p>자녀의 주간 테스트 성적·출결·반 공지·면접반 피드백을 봅니다. 카카오 계정으로 로그인합니다.</p>
 </div></section>
 
 <main class="pp">
@@ -91,10 +91,10 @@
       <button type="button" class="lnk" id="p-out">로그아웃</button>
     </div>
     <div class="grid">
-      <section class="box" aria-labelledby="h-gr"><h2 id="h-gr">성적</h2><div id="p-grades" class="empty">아직 자료가 없습니다.</div></section>
-      <section class="box" aria-labelledby="h-wt"><h2 id="h-wt">주간 테스트</h2><div id="p-tests" class="empty">아직 자료가 없습니다.</div></section>
-      <section class="box" aria-labelledby="h-at"><h2 id="h-at">출결</h2><div id="p-attend" class="empty">아직 자료가 없습니다.</div></section>
-      <section class="box" aria-labelledby="h-nt"><h2 id="h-nt">공지</h2><div id="p-notices" class="empty">공지가 없습니다.</div></section>
+      <section class="box" aria-labelledby="h-wt"><h2 id="h-wt">주간 테스트 성적</h2><div id="p-tests" class="empty">자료 없음</div></section>
+      <section class="box" aria-labelledby="h-at"><h2 id="h-at">출결</h2><div id="p-attend" class="empty">자료 없음</div></section>
+      <section class="box" aria-labelledby="h-nt"><h2 id="h-nt">공지</h2><div id="p-notices" class="empty">자료 없음</div></section>
+      <section class="box" aria-labelledby="h-fb"><h2 id="h-fb">면접반 피드백</h2><div id="p-feedback" class="empty">자료 없음</div></section>
     </div>
     <p class="sub" style="margin-top:14px">반 평균과 등수는 자녀 것만 보입니다. 다른 학생의 이름·점수는 보이지 않습니다. 2시간이 지나면 다시 로그인해 주세요.</p>
   </section>
@@ -220,7 +220,7 @@
   function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
   function table(box, head, rows) {
     box.replaceChildren(); box.className = "";
-    if (!rows.length) { box.className = "empty"; box.textContent = "아직 자료가 없습니다."; return; }
+    if (!rows.length) { box.className = "empty"; box.textContent = "자료 없음"; return; }
     const w = el("div", null, "tw"), t = el("table"), th = el("thead"), tr = el("tr"), tb = el("tbody");
     head.forEach(h => tr.appendChild(el("th", h))); th.appendChild(tr); t.append(th, tb);
     rows.forEach(r => { const x = el("tr"); r.forEach(c => x.appendChild(el("td", c == null ? "" : c))); tb.appendChild(x); });
@@ -233,14 +233,17 @@
     const sel = $("p-pick"); sel.replaceChildren();
     picks.forEach((p, i) => { const o = el("option", p); o.value = String(i); if (i === pick) o.selected = true; sel.appendChild(o); });
     sel.hidden = picks.length < 2;
-    table($("p-grades"), ["날짜", "시험", "과목", "점수", "등급", "반 평균", "등수"],
-      (r.grades || []).map(g => [g.d, g.e, g.sj, g.sc, g.gr, g.avg, rank(g.rk, g.of)]));
-    table($("p-tests"), ["날짜", "회차", "점수", "반 평균", "등수", "틀린 단원"],
-      (r.tests || []).map(t => [t.d, t.no, t.sc + (t.max ? " / " + t.max : ""), t.avg, rank(t.rk, t.of), t.miss]));
+    table($("p-tests"), ["날짜", "회차", "시험", "점수", "반 평균", "등수", "틀린 단원"],
+      (r.tests || []).map(t => [t.d, t.no, t.e, t.sc + (t.max ? " / " + t.max : ""), t.avg, rank(t.rk, t.of), t.miss]));
     table($("p-attend"), ["날짜", "반", "출결", "메모"], (r.attend || []).map(a => [a.d, a.ban, a.s, a.m]));
     const nb = $("p-notices"); nb.replaceChildren();
-    if (!(r.notices || []).length) { nb.className = "empty"; nb.textContent = "공지가 없습니다."; }
+    if (!(r.notices || []).length) { nb.className = "empty"; nb.textContent = "자료 없음"; }
     else { nb.className = ""; r.notices.forEach(n => { const d = el("div", null, "note-li"); d.append(el("b", n.t), el("small", n.d), el("p", n.x)); nb.appendChild(d); }); }
+    /* 면접반 피드백 — 지금은 제목·요약만. PDF 여는 길(파일ID)은 다음 단계 */
+    const fb = $("p-feedback"); fb.replaceChildren();
+    if (!(r.feedback || []).length) { fb.className = "empty"; fb.textContent = "자료 없음"; }
+    else { fb.className = ""; r.feedback.forEach(f => { const d = el("div", null, "note-li");
+      d.append(el("b", [f.no ? f.no + "회" : "", f.t].filter(Boolean).join(" · ")), el("small", f.d + (f.file ? " · 피드백 PDF 있음(학원에서 카톡으로 받으신 것과 같음)" : "")), el("p", f.x)); fb.appendChild(d); }); }
   }
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
   $("p-out").onclick = async () => {

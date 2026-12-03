@@ -330,9 +330,11 @@ function setup() {
  *                         (처음이면) 가입표(ticket 15분) → 가입 화면
  *   → parent_register(ticket 또는 token, students[]): 학생 이름·학교·학년·보호자 휴대폰·학생 휴대폰을 「학생」 탭과 대조
  *       이름·학년 정확히 + 학교 너그럽게 + 보호자 번호 맞음 + (기록에 학생 번호가 있으면) 학생 번호도 맞음 → 바로 연결(승인 없음)
+ *       기록 학년이 「21기」 같은 울산과고 기수면 P_COHORT 표로 학년을 바꿔 맞춤
  *       기록에 학생 번호가 없는 학생은 보호자 번호만으로 → 연결 줄 「맞춤」= 보호자만
  *       틀리면 어느 칸인지 말하지 않음. 번호는 숫자만 비교, 응답에 번호를 돌려주지 않음.
  *   → parent_data(token, pick): 토큰에 묶인 학생 줄만 읽어 돌려줌 (학생코드는 요청에서 받지 않음 — 남의 자료 못 봄)
+ *       화면 넷 = 주간 테스트 성적(학원 주간 테스트 · 반 평균 · 자기 등수) · 출결 · 공지 · 면접반 피드백. 학교 시험 점수는 넣지 않음
  * 값은 모두 「스크립트 속성」(코드·git 에 넣지 않음):
  *   KAKAO_REST_KEY · KAKAO_CLIENT_SECRET · KAKAO_REDIRECT_URI · PARENT_SHEET_ID(「더원 학부모용」 시트) · PARENT_SALT(무작위 32자 이상)
  * 시트 꼴: 로컬 검수/_작업세션/학부모시트_꼴.md 와 아래 PH 가 글자까지 같아야 함. 이름·번호는 시트에 해시로만.
@@ -341,7 +343,6 @@ function setup() {
 var PH = {
   학생: ['학생코드', '표시이름', '지점', '학교', '학년', '이름해시', '보호자번호해시', '학생번호해시', '반들', '상태', '퇴원일', '성적요약', '출결요약', '고친때'],
   연결: ['카카오해시', '학생코드', '연결시각', '마지막로그인', '상태', '맞춤'],
-  성적: ['학생코드', '날짜', '시험', '과목', '점수', '등급', '반평균', '등수', '인원', '메모'],
   주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원'],
   출결: ['학생코드', '날짜', '지점', '반', '상태', '메모'],
   공지: ['공지ID', '날짜', '지점', '반', '제목', '본문', '보임', '끝날짜'],
@@ -351,6 +352,9 @@ var PH = {
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
 var P_FAIL_MAX = 5, P_FAIL_LOCK_SEC = 1800, P_DAY_MAX = 20, P_GLOBAL_HOUR_MAX = 300, P_REG_MAX = 4;
 var P_GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
+/* 울산과고 기수 → 지금 학년. 학원 기록 학년이 「NN기」인 학생은 이 표로 바꿔 대조·표시함.
+ * ★ 해마다 3월 새 학년에 한 칸씩 고칠 것(새 기수 한 줄 더하고 졸업 기수 뺌). 2026-12 기준: 22기 = 2027 입학(지금 중3·합격 예정) */
+var P_COHORT = { '22기': '중3', '21기': '고1', '20기': '고2', '19기': '고3' };
 var P_NOTFOUND = '입력하신 정보로 찾지 못했습니다. 학원에 문의해 주세요.';
 
 function parentConfig_() { return { ok: true, ready: parentReady_() }; }
@@ -455,12 +459,12 @@ function parentData_(b) {
   return {
     ok: true,
     picks: sess.n,
-    student: { n: maskName_(st['표시이름']), br: String(st['지점']), g: String(st['학년']), grades: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
-    grades: mine('성적').map(function (r) { return { d: pDay_(r['날짜']), e: String(r['시험']), sj: String(r['과목']), sc: r['점수'], gr: r['등급'], avg: r['반평균'], rk: r['등수'], of: r['인원'] }; }),
+    student: { n: maskName_(st['표시이름']), br: String(st['지점']), g: pGradeLabel_(st['학교'], st['학년']), tests: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
     tests: mine('주간테스트').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; }),
     attend: mine('출결').filter(function (r) { return pDay_(r['날짜']) >= since; })
                        .map(function (r) { return { d: pDay_(r['날짜']), ban: String(r['반']), s: String(r['상태']), m: String(r['메모'] || '') }; }),
-    notices: notices.slice(0, 30)
+    notices: notices.slice(0, 30),
+    feedback: mine('면접피드백').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], t: String(r['제목'] || ''), x: String(r['요약'] || ''), file: !!String(r['파일ID'] || '').trim() }; })   // 파일 여는 길은 나중 — 있는지만
   };
 }
 
@@ -476,7 +480,7 @@ function parentUnlink(studentCode) {
 
 /* 편집기에서만 실행: 「원본_가져오기」 탭(학원관리 stuinfo 에서 붙여 넣은 이름·번호 원문)을 해시로 바꿔 「학생」 탭에 넣고,
  * 원본 탭은 바로 비움 — 이름·번호 원문이 시트에 남지 않게. 소금(PARENT_SALT)은 스크립트 밖으로 나가지 않음.
- * 원본 칸: 학생코드 · 이름 · 지점 · 학교 · 학년(중3 꼴) · 보호자휴대폰 · 학생휴대폰 · 반들 · 상태 · 퇴원일 */
+ * 원본 칸: 학생코드 · 이름 · 지점 · 학교 · 학년(중3 꼴, 울산과고는 「21기」 그대로 — 대조 때 P_COHORT 로 바꿈) · 보호자휴대폰 · 학생휴대폰 · 반들 · 상태 · 퇴원일 */
 function parentImportRaw() {
   var ss = pBook_(), raw = ss.getSheetByName('원본_가져오기');
   if (!raw || raw.getLastRow() < 2) { console.log('원본_가져오기 탭이 비어 있습니다'); return 0; }
@@ -533,6 +537,15 @@ function pSchool_(v) {
 }
 function pName_(v) { return String(v || '').replace(/\s+/g, ''); }
 function pGrade_(v) { return String(v || '').replace(/\s+/g, ''); }
+// 대조용 학년: 「21기」 → P_COHORT 로 「고1」, 나머지는 그대로(띄어쓰기만 뺌). 표에 없는 기수는 '' (맞추지 않음)
+function pGradeNow_(v) { var g = pGrade_(v); return /^\d{2}기$/.test(g) ? (P_COHORT[g] || '') : g; }
+// 화면 표시: 기수면 「울산과학고 1학년(21기)」(지금 중3인 기수는 「울산과학고 입학 예정(22기)」), 아니면 「학교 학년」
+function pGradeLabel_(school, v) {
+  var g = pGrade_(v);
+  if (/^\d{2}기$/.test(g)) { var now = P_COHORT[g] || '';
+    return '울산과학고 ' + (/^고\d$/.test(now) ? now.slice(1) + '학년(' + g + ')' : (now ? '입학 예정(' + g + ')' : g)); }
+  return [String(school || '').trim(), g].filter(String).join(' ');
+}
 /* 입력 한 명 ↔ 「학생」 탭. 딱 한 줄만 맞을 때 {code, match}, 아니면 null */
 function pMatch_(rows, x) {
   var name = pName_(str_(x.name, 20)), school = pSchool_(str_(x.school, 40)), grade = pGrade_(str_(x.grade, 10));
@@ -541,7 +554,10 @@ function pMatch_(rows, x) {
   if (st && !/^01\d{8,9}$/.test(st)) return null;
   var nh = pHash_('n:' + name), gh = pHash_('t:' + gt), sh = st ? pHash_('t:' + st) : '';
   var hits = rows.filter(function (r) {
-    if (r['상태'] === '퇴원' || r['이름해시'] !== nh || pGrade_(r['학년']) !== grade || pSchool_(r['학교']) !== school) return false;
+    if (r['상태'] === '퇴원' || r['이름해시'] !== nh || pGradeNow_(r['학년']) !== grade) return false;
+    // 학교: 너그럽게 맞춤. 단 지금 중3인 과고 합격 기수(22기)는 기록이 「울산과고」라 학부모는 지금 중학교를 적기 쉬움 → 학교는 안 봄(이름·학년·번호로)
+    var preIn = /^\d{2}기$/.test(pGrade_(r['학년'])) && /^중/.test(pGradeNow_(r['학년']));
+    if (!preIn && pSchool_(r['학교']) !== school) return false;
     if (!r['보호자번호해시'] || r['보호자번호해시'] !== gh) return false;
     return !r['학생번호해시'] || r['학생번호해시'] === sh;                  // 기록에 학생 번호가 없으면 보호자 번호만
   });
