@@ -154,13 +154,13 @@
     const want = ss.get("p_state"); ss.del("p_state");
     if (q.get("error")) { say("p-msg", "카카오 로그인을 취소했습니다."); return; }
     if (!want || q.get("state") !== want) { say("p-msg", "로그인 확인이 맞지 않습니다. 다시 눌러 주세요."); return; }
-    say("p-msg", "확인하는 중…");
+    say("p-msg", "확인하는 중… (처음엔 10초쯤 걸릴 수 있어요)");
     try {
-      const r = await apiPost({ action: "parent_login", code: q.get("code") || "" });
+      const r = await apiPost({ action: "parent_login", code: q.get("code") || "" }, 40000);
       if (r.ok) return signedIn(r);
       if (r.error === "need_register") { ticket = r.ticket; say("p-msg", ""); openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
-    } catch (e) { say("p-msg", "연결이 늦습니다. 잠시 뒤 다시 눌러 주세요."); }
+    } catch (e) { say("p-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }   // 카카오 code 는 한 번만 쓸 수 있어 로그인부터 다시
   }
 
   /* 처음 한 번: 가입(학원 기록과 맞춤). 형제는 블록을 더함. 입력값은 보낸 뒤 바로 지움 */
@@ -207,9 +207,9 @@
     }
     const token = ss.get("p_token");
     if (!ticket && !token) { say("p-link-msg", ERR.expired); return; }
-    say("p-link-msg", "확인하는 중…");
+    say("p-link-msg", "확인하는 중… (10초쯤 걸릴 수 있어요)");
     try {
-      const r = await apiPost({ action: "parent_register", ticket: ticket || "", token: ticket ? "" : (token || ""), students });
+      const r = await apiPost({ action: "parent_register", ticket: ticket || "", token: ticket ? "" : (token || ""), students }, 40000);
       kids.forEach((d, i) => { d.querySelector(".bad").textContent = (r.results && r.results[i] === false) ? "찾지 못함" : ""; });
       if (r.ok) {
         ticket = null;
@@ -233,7 +233,7 @@
     const token = ss.get("p_token"); if (!token) { show("login"); return; }
     show("main"); $("p-who").textContent = "불러오는 중…";
     try {
-      const r = await apiPost({ action: "parent_data", token, pick });
+      const r = await apiPost({ action: "parent_data", token, pick }, 40000);
       if (!r.ok) { ss.del("p_token"); show("login"); say("p-msg", ERR[r.error] || "다시 로그인해 주세요."); return; }
       picks = r.picks || picks; draw(r);
     } catch (e) { $("p-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }

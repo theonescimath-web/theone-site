@@ -366,8 +366,16 @@ function parentConfig_() {
 function parentReady_() {
   return !!(prop_('KAKAO_REST_KEY') && prop_('KAKAO_REDIRECT_URI') && prop_('PARENT_SHEET_ID') && prop_('PARENT_SALT'));
 }
+// 한 요청 안에서만 쓰는 모음: 시트 한 번 열고, 탭은 한 번 읽고, 기록·연결은 끝에 한 번에 씀(12-03 속도)
+var P_REQ = { on: false, book: null, sh: {}, rows: {}, log: [], links: [] };
 function parent_(action, b) {
   if (!parentReady_()) return { ok: false, error: 'not_ready', message: '카카오 로그인 준비 중입니다.' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('parent ' + action);
+  try { return parentRoute_(action, b); }
+  finally { pFlush_(); console.timeEnd('parent ' + action); P_REQ.on = false; }
+}
+function parentRoute_(action, b) {
   if (action === 'parent_login') return parentLogin_(b);
   if (action === 'parent_register') return parentRegister_(b);
   if (action === 'parent_data') return parentData_(b);
@@ -400,13 +408,15 @@ function parentLogin_(b) {
   if (!code || !/^[\w-]+$/.test(code)) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
   var ku = null;
+  console.time('kakao');
   try { ku = kakaoUserId_(code); } catch (err) { console.error('kakao'); }
+  console.timeEnd('kakao');
   if (!ku) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
   var kh = pHash_('k:' + ku.id);
   // 12-03: 카카오계정 전화번호 = 학생 탭 보호자 번호면 그 학생들(형제 모두) 바로 연결. 번호·해시는 대조에만 쓰고 남기지 않음
   if (ku.tel) {
     var th = pHash_('t:' + ku.tel); ku.tel = '';
-    pRows_(pSheet_('학생')).forEach(function (r) {
+    pRowsT_('학생').forEach(function (r) {
       if (r['상태'] !== '퇴원' && r['보호자번호해시'] && r['보호자번호해시'] === th) { pLinkAdd_(kh, r['학생코드'], '카카오번호'); pLog_('link_kakao'); }
     });
     th = '';
@@ -428,7 +438,7 @@ function parentRegister_(b) {
   if (!list.length) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
 
-  var rows = pRows_(pSheet_('학생')), results = [], linked = 0, locked = false, mism = [];
+  var rows = pRowsT_('학생'), results = [], linked = 0, locked = false, mism = [];
   for (var i = 0; i < list.length; i++) {
     if (cache.get('pl_lock_' + kh)) { locked = true; results.push(false); continue; }
     var day = Number(cache.get('pl_day_' + kh) || 0);
@@ -446,7 +456,7 @@ function parentRegister_(b) {
     pLinkAdd_(kh, hit.code, '입력만(카카오번호 다름)');
     pLog_('link_ok'); results.push(true); linked++; mism.push(hit.code);
   }
-  if (mism.length) pMismatchMail_(rows, mism);
+  if (mism.length) { console.time('mail'); pMismatchMail_(rows, mism); console.timeEnd('mail'); }
   if (linked) { cache.remove('pl_fail_' + kh); if (ticket) cache.remove('px_' + ticket); }
   var codes = pLinkedCodes_(kh);
   if (!codes.length) return { ok: false, error: locked ? 'locked' : 'notfound', message: locked ? '' : P_NOTFOUND, results: results };
@@ -461,13 +471,13 @@ function parentData_(b) {
   if (!sess) return { ok: false, error: 'session' };
   var i = parseInt(b.pick, 10); if (!(i >= 0 && i < sess.s.length)) i = 0;
   var sc = sess.s[i];                                            // 토큰에 묶인 학생만 — 요청의 학생 번호는 받지 않음
-  var st = pRows_(pSheet_('학생')).filter(function (r) { return r['학생코드'] === sc; })[0];
+  var st = pRowsT_('학생').filter(function (r) { return r['학생코드'] === sc; })[0];
   if (!st || st['상태'] === '퇴원') return { ok: false, error: 'gone' };
-  var mine = function (tab) { return pRows_(pSheet_(tab)).filter(function (r) { return r['학생코드'] === sc; }); };
+  var mine = function (tab) { return pRowsT_(tab).filter(function (r) { return r['학생코드'] === sc; }); };
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var since = Utilities.formatDate(new Date(Date.now() - 120 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
   var bans = String(st['반들'] || '').split(',').map(function (x) { return x.trim(); }).filter(String);
-  var notices = pRows_(pSheet_('공지')).filter(function (r) {
+  var notices = pRowsT_('공지').filter(function (r) {
     var br = String(r['지점'] || '전체'), ban = String(r['반'] || '').trim();
     return r['보임'] === '예' && (!pDay_(r['끝날짜']) || pDay_(r['끝날짜']) >= today) &&
            (br === '전체' || br === st['지점']) && (!ban || bans.indexOf(ban) >= 0);
@@ -520,15 +530,33 @@ function parentImportRaw() {
 }
 
 /* ── 학부모 도우미 ── */
-function pBook_() { return SpreadsheetApp.openById(prop_('PARENT_SHEET_ID')); }    // 자동으로 만들지 않음
+function pBook_() {
+  if (P_REQ.book) return P_REQ.book;
+  console.time('open sheet');
+  var bk = SpreadsheetApp.openById(prop_('PARENT_SHEET_ID'));
+  console.timeEnd('open sheet');
+  if (P_REQ.on) P_REQ.book = bk;
+  return bk;
+}    // 자동으로 만들지 않음
 function pSheet_(tab) {
+  if (P_REQ.on && P_REQ.sh[tab]) return P_REQ.sh[tab];
   var ss = pBook_(), sh = ss.getSheetByName(tab);
   if (!sh) { sh = ss.insertSheet(tab); }
   if (sh.getLastRow() === 0) { sh.appendRow(PH[tab]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, PH[tab].length).setFontWeight('bold'); }
+  if (P_REQ.on) P_REQ.sh[tab] = sh;
   return sh;
 }
 function pHead_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String); }
 // 머리줄 이름으로 읽음(칸 순서가 바뀌어도 됨)
+// 한 요청 안에서 탭을 한 번만 읽음(줄 순서 = 시트 줄 순서, i 번째 = 시트 i+2 줄)
+function pRowsT_(tab) {
+  if (P_REQ.on && P_REQ.rows[tab]) return P_REQ.rows[tab];
+  console.time('read ' + tab);
+  var r = pRows_(pSheet_(tab));
+  console.timeEnd('read ' + tab);
+  if (P_REQ.on) P_REQ.rows[tab] = r;
+  return r;
+}
 function pRows_(sh) {
   var n = sh.getLastRow(); if (n < 2) return [];
   var head = pHead_(sh);
@@ -536,8 +564,10 @@ function pRows_(sh) {
     var o = {}; head.forEach(function (h, i) { o[h] = (typeof row[i] === 'string') ? row[i].trim() : row[i]; }); return o; });
 }
 function pDay_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd') : String(v || '').trim(); }
+var P_SALT = null;
 function pHash_(v) {
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, prop_('PARENT_SALT') + '|' + v, Utilities.Charset.UTF_8);
+  if (P_SALT === null) P_SALT = prop_('PARENT_SALT') || '';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, P_SALT + '|' + v, Utilities.Charset.UTF_8);
   var hex = '';
   for (var i = 0; i < bytes.length; i++) hex += ('0' + ((bytes[i] + 256) % 256).toString(16)).slice(-2);
   return hex;
@@ -597,33 +627,51 @@ function pMismatchMail_(rows, codes) {
             '\n\n시각: ' + fmt_(new Date()) });
   } catch (err) { console.error('mismatch mail'); }
 }
+// 연결 더하기: 읽어 둔 연결 탭과 대조만 하고, 쓰기는 요청 끝 pFlush_ 에서 한 번에
 function pLinkAdd_(kh, code, match) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    var sh = pSheet_('연결'), have = pRows_(sh).some(function (r) { return r['카카오해시'] === kh && r['학생코드'] === code && r['상태'] === '사용'; });
-    if (!have) { var now = new Date(); sh.appendRow([kh, cell_(code), now, now, '사용', match]); }
-  } finally { lock.releaseLock(); }
+  var rows = pRowsT_('연결');
+  var have = rows.some(function (r) { return r['카카오해시'] === kh && r['학생코드'] === code && r['상태'] === '사용'; });
+  if (have) return;
+  var now = new Date();
+  rows.push({ 카카오해시: kh, 학생코드: code, 연결시각: now, 마지막로그인: now, 상태: '사용', 맞춤: match, _new: 1 });
+  P_REQ.links.push([kh, cell_(code), now, now, '사용', match]);
+  if (!P_REQ.on) pFlush_();
+}
+function pFlush_() {
+  var links = P_REQ.links, log = P_REQ.log;
+  P_REQ.links = []; P_REQ.log = [];
+  if (links.length) {
+    console.time('write links');
+    var lock = LockService.getScriptLock();
+    if (lock.tryLock(8000)) {
+      try { var sh = pSheet_('연결'); sh.getRange(sh.getLastRow() + 1, 1, links.length, links[0].length).setValues(links); }
+      finally { lock.releaseLock(); }
+    } else console.error('link lock');
+    console.timeEnd('write links');
+  }
+  if (log.length) {
+    try { var lg = pSheet_('기록'); lg.getRange(lg.getLastRow() + 1, 1, log.length, 2).setValues(log); } catch (err) { console.error('plog'); }
+  }
 }
 function pLinkedCodes_(kh) {
   var live = {};
-  pRows_(pSheet_('학생')).forEach(function (r) { if (r['상태'] !== '퇴원') live[r['학생코드']] = 1; });
+  pRowsT_('학생').forEach(function (r) { if (r['상태'] !== '퇴원') live[r['학생코드']] = 1; });
   var out = [];
-  pRows_(pSheet_('연결')).forEach(function (r) {
+  pRowsT_('연결').forEach(function (r) {
     if (r['카카오해시'] === kh && r['상태'] === '사용' && live[r['학생코드']] && out.indexOf(r['학생코드']) < 0) out.push(r['학생코드']); });
   return out;
 }
 function pTouchLinks_(kh) {
   try {
-    var sh = pSheet_('연결'), c = colIndex_(pHead_(sh)), n = sh.getLastRow(); if (n < 2) return;
-    var ks = sh.getRange(2, c['카카오해시'] + 1, n - 1, 1).getValues(), now = new Date();
-    for (var i = 0; i < ks.length; i++) if (ks[i][0] === kh) sh.getRange(i + 2, c['마지막로그인'] + 1).setValue(now);
-  } catch (err) { console.error('touch', err); }
+    var sh = pSheet_('연결'), col = PH['연결'].indexOf('마지막로그인') + 1, a1 = [];
+    pRowsT_('연결').forEach(function (r, i) { if (!r._new && r['카카오해시'] === kh) a1.push(sh.getRange(i + 2, col).getA1Notation()); });
+    if (a1.length) sh.getRangeList(a1).setValue(new Date());
+  } catch (err) { console.error('touch'); }
 }
 // 세션: 토큰 → {k: 카카오해시, s: [학생코드…], n: [표시 이름…]} (CacheService 2시간). 쪽에는 토큰만 감
 function pSession_(kh, codes) {
   var names = {};
-  pRows_(pSheet_('학생')).forEach(function (r) { names[r['학생코드']] = maskName_(r['표시이름']) + ' · ' + r['지점']; });
+  pRowsT_('학생').forEach(function (r) { names[r['학생코드']] = maskName_(r['표시이름']) + ' · ' + r['지점']; });
   var token = pRandom_(), n = codes.map(function (c) { return names[c] || ''; });
   CacheService.getScriptCache().put('pt_' + token, JSON.stringify({ k: kh, s: codes, n: n }), P_SESSION_SEC);
   return { ok: true, token: token, picks: n, ttl: P_SESSION_SEC };
@@ -641,7 +689,8 @@ function pGlobalCount_() {   // 대충 세기(동시에 들어오면 조금 덜 
   c.put(k, String(Number(c.get(k) || 0) + 1), 3600);
 }
 function pLog_(kind) {
-  try { pSheet_('기록').appendRow([new Date(), kind]); } catch (err) { console.error('plog', err); }
+  P_REQ.log.push([new Date(), kind]);
+  if (!P_REQ.on) pFlush_();
 }
 
 /* 편집기에서 한 번: 학부모용 시트 탭·머리줄 만들고 설정 점검 (키 값은 찍지 않음) */
