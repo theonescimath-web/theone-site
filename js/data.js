@@ -222,7 +222,7 @@ const SEMINARS = [
   { date: "2026-11-30", label: "11/30 (월) 19:00", title: "2028학년도 특목고 입시반 설명회 (1차)", who: "특목고 준비 학부모", form: "https://forms.gle/EyzMgUpTs5oLHpGWA" },
   { date: "2026-12-01", label: "12/1 (화) 19:00", title: "2027학년도 울산과고 합격자 설명회 (22기)", who: "울산과고 22기 합격자 학부모 · 1강의실", form: "https://forms.gle/SGBqqVDr7oiKnQVd9" },
   { date: "2026-12-06", label: "12/6 (일) 19:00", title: "초중등 수학·과학 학부모 설명회 (2차)", who: "현재 초5~중2 학부모", form: "https://forms.gle/vBxrYqMkJHzQWSxY7" },
-  { date: "2026-12-07", label: "12/7 (월) 18:30", title: "2028학년도 특목고 입시반 설명회 (2차)", who: "특목고 준비 학부모", form: "https://forms.gle/EyzMgUpTs5oLHpGWA" }
+  { date: "2026-12-07", label: "12/7 (월) 19:00", title: "2028학년도 특목고 입시반 설명회 (2차)", who: "특목고 준비 학부모", form: "https://forms.gle/EyzMgUpTs5oLHpGWA" }
 ];
 
 /* ── 강사진 (블로그 '강사진 소개' 2026-11-02) ── */
