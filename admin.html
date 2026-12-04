@@ -73,7 +73,9 @@
 <body data-page="admin">
 <div class="adm">
   <div class="adm-h"><img src="img/logo_h80.png" alt="THE ONE"><h1>홈페이지 접수 관리</h1><span class="sp"></span>
+    <button class="btn line" id="alinks" type="button" hidden>관리 바로가기</button>
     <button class="btn line" id="out" hidden>나가기</button></div>
+  <div class="card" id="alinks-panel" hidden style="margin-bottom:16px"></div>   <!-- 12-04 관리 바로가기 — 이 기기에서 출석부에 원장·실장으로 로그인해 있을 때만(서버 admin_links 가 확인) -->
 
   <div id="noApi" class="msg" hidden>접수 서버가 아직 연결되지 않았습니다. <code>js/site.js</code> 의 <code>SITE.formEndpoint</code> 에 웹 앱 주소를 넣어 주세요 (apps_script/설치.md).</div>
 
@@ -133,6 +135,7 @@
 
 <script src="js/site.js"></script>
 <script src="js/data.js"></script>
+<script src="js/adminlinks.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -147,8 +150,12 @@ async function call(data){
   if(!r||!r.ok)throw new Error((r&&r.error)||"fail");
   return r;
 }
-function showLogin(msg){$("app").hidden=true;$("out").hidden=true;$("login").hidden=false;$("lmsg").textContent=msg||"";$("pw").focus()}
-function showApp(){$("login").hidden=true;$("app").hidden=false;$("out").hidden=false;loadAll()}
+function showLogin(msg){$("app").hidden=true;$("out").hidden=true;$("alinks").hidden=true;if(ALK)ALK.reset();$("login").hidden=false;$("lmsg").textContent=msg||"";$("pw").focus()}
+function showApp(){$("login").hidden=true;$("app").hidden=false;$("out").hidden=false;loadAll();linksCheck()}
+/* 관리 바로가기 — 출석부(teacher.html) 로그인 토큰(같은 기기 localStorage)이 원장·실장일 때만 단추가 뜸. 비밀번호와 따로 서버가 확인 */
+function tToken(){try{const t=localStorage.getItem("t_token"),e=Number(localStorage.getItem("t_exp")||0);return t&&e>Date.now()?t:null}catch(e){return null}}
+const ALK=window.AdminLinks?AdminLinks.mount({btn:$("alinks"),panel:$("alinks-panel"),token:tToken}):null;
+async function linksCheck(){if(!ALK||!tToken())return;try{if(await ALK.prefetch())$("alinks").hidden=$("app").hidden}catch(e){}}
 
 $("login").addEventListener("submit",async e=>{
   e.preventDefault();const v=$("pw").value;if(!v)return;

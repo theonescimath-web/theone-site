@@ -128,8 +128,10 @@
       <a class="lnk" id="t-fee" href="fee.html" hidden>수강료 정산</a>
       <a class="lnk" id="t-counsel" href="counsel.html" hidden>수강 상담</a>
       <a class="lnk" id="t-notice" href="notice.html" hidden>학부모 공지</a>
+      <button type="button" class="lnk" id="t-admin" hidden>관리 바로가기</button>
       <button type="button" class="lnk" id="t-out">로그아웃</button>
     </div>
+    <section class="box" id="t-admin-panel" hidden></section>   <!-- 12-04 관리 바로가기(원장·실장) — js/adminlinks.js, 시트·스크립트 주소는 서버 admin_links 가 세션 확인 뒤 -->
     <p class="qline" id="t-q" hidden></p>
     <section class="box">
       <div class="row" style="margin-bottom:10px">
@@ -158,6 +160,7 @@
 <div id="site-footer"></div>
 <script src="js/site.js"></script>
 <script src="js/data.js"></script>
+<script src="js/adminlinks.js"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -182,6 +185,8 @@
   function setToken(t, ttl) { ls.set("t_token", t); ls.set("t_exp", String(Date.now() + Math.max(60, (ttl || 28800) - 60) * 1000)); }
   function dropToken() { ls.del("t_token"); ls.del("t_exp"); }
 
+  const ADM = window.AdminLinks ? AdminLinks.mount({ btn: $("t-admin"), panel: $("t-admin-panel"), token: () => token() })
+                                : { reset() {} };
   let kcfg = null;
   async function loadCfg() {
     if (kcfg) return kcfg;
@@ -316,7 +321,9 @@
     const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
     $("t-fee").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 수강료 정산(fee.html) — 원장 전부 · 실장 수납만(Q304), 서버도 역할 확인
     $("t-counsel").hidden = !(r.me.role === "원장" || r.me.role === "실장");
-    $("t-notice").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 12-04 학부모 공지·면접 피드백(notice.html) — 서버도 역할 확인   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
+    $("t-notice").hidden = !(r.me.role === "원장" || r.me.role === "실장");
+    $("t-admin").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 12-04 관리 바로가기 — 서버(admin_links)도 역할 확인
+    if ($("t-admin").hidden) ADM.reset();   // 12-04 학부모 공지·면접 피드백(notice.html) — 서버도 역할 확인   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
     const d = $("t-date"); d.max = r.today;
     if (r.viewDays) d.min = new Date(Date.parse(r.today + "T00:00:00Z") - r.viewDays * 86400000).toISOString().slice(0, 10); else d.removeAttribute("min");
     if (!S.date || S.date > r.today) S.date = r.today;
@@ -565,7 +572,7 @@
     if (unsent() && !confirm("아직 보내지 못한 저장이 있습니다. 이 기기에 남겨 두고 다음 로그인 때 이어 보냅니다. 로그아웃할까요?")) return;
     if (!leaveOk()) return;
     const t = token(); dropToken(); S.gen = (S.gen || 0) + 1; S.ban = ""; S.dirty = false; S.view = null; S.marks = {};
-    $("t-sheet").hidden = true; show("login"); say("t-msg", "로그아웃했습니다.");
+    $("t-sheet").hidden = true; $("t-admin").hidden = true; ADM.reset(); show("login"); say("t-msg", "로그아웃했습니다.");
     if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
   };
   window.addEventListener("beforeunload", e => { if (!leaving && (S.dirty || unsent())) { e.preventDefault(); e.returnValue = ""; } });

@@ -40,6 +40,7 @@ function doPost(e) {
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
     if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
     if (action.indexOf('fee_') === 0) return out_(fee_(action, body));
+    if (action === 'admin_links') return out_(adminLinks_(body));   // 12-04 관리 바로가기 (출석부 세션 · 원장·실장만) — 시트·스크립트 주소는 여기서만
     if (action.indexOf('notice_') === 0 || action.indexOf('fb_') === 0) return out_(staff_(action, body));   // 12-04 공지·면접 피드백 쓰기 (출석부 세션 · 원장·실장만)         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
@@ -2230,4 +2231,55 @@ function codeRemap(dir) {
     if (!check) pLog_('code_remap_' + (dir === 'back' ? 'back' : 'fwd'));
     return { ok: true, dir: dir, n: T.n, before: before, after: after, tabs: tabs };
   } finally { if (!check) lock.releaseLock(); }
+}
+
+/* ══ 관리 바로가기 (teacher.html · admin.html 「관리 바로가기」) — 12-04 원장님 「관리자 페이지에서 한번에」 ═══════════
+ * 원장·실장 출석부 세션(tt_ 토큰)일 때만 구글 시트·스크립트·계정에 묶인 주소를 돌려줌. 홈페이지 화면·공개 설문·일반 콘솔 주소는 화면(js/adminlinks.js)에.
+ * ID 는 코드·HTML 에 적지 않음 — 스크립트 속성과 ScriptApp.getScriptId() 로 그 자리에서 주소를 만듦. 로그엔 이름표만(ID·주소 없음).
+ * 속성(없으면 그 칸은 「주소 넣을 자리」로 감):
+ *   SHEET_ID · PARENT_SHEET_ID (이미 씀) · KAKAO_CHANNEL_BUSAN (이미 씀, 있으면 부산 채널도)
+ *   KAKAO_APP_ID    카카오 개발자 앱 번호(숫자) — 없으면 화면의 일반 콘솔 주소만
+ *   SEMINAR_LINKS   설명회 신청 설문 편집·응답 시트 주소. 한 줄에 「이름|https://…」 (예: 12/1 응답 시트|https://docs.google.com/spreadsheets/d/…/edit)
+ * 응답: { ok, links: [{ g: 'google'|'seminar'|'ext', t: 이름, u: 주소 또는 '', miss: 비었을 때 속성 이름, n: 덧말 }] } */
+var ADMIN_GITHUB = 'https://github.com/theonescimath-web/theone-site';
+function adminLinks_(b) {
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('admin_links');
+  try {
+    var me = tMe_((b || {}).token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    return { ok: true, links: aLinks_() };
+  } finally { console.timeEnd('admin_links'); P_REQ.on = false; }
+}
+function aId_(v) { v = String(v || '').trim(); return /^[\w-]{10,}$/.test(v) ? v : ''; }
+function aSheet_(t, k) { var id = aId_(prop_(k)); return id ? { g: 'google', t: t, u: 'https://docs.google.com/spreadsheets/d/' + id + '/edit' } : { g: 'google', t: t, u: '', miss: k }; }
+function aLinks_() {
+  var L = [aSheet_('「더원 홈페이지 접수」 시트', 'SHEET_ID'), aSheet_('「더원 학부모용」 시트', 'PARENT_SHEET_ID')];
+  var sid = '';
+  try { sid = aId_(ScriptApp.getScriptId()); } catch (err) { sid = ''; }
+  if (sid) {
+    var P = 'https://script.google.com/home/projects/' + sid;
+    L.push({ g: 'google', t: 'Apps Script 편집기', u: P + '/edit' },
+           { g: 'google', t: '실행 기록', u: P + '/executions' },
+           { g: 'google', t: '배포 관리', u: P + '/edit', n: '편집기 오른쪽 위 「배포 → 배포 관리」' },
+           { g: 'google', t: '트리거', u: P + '/triggers' },
+           { g: 'google', t: '스크립트 속성', u: P + '/settings', n: '프로젝트 설정 맨 아래' });
+  }
+  var sem = String(prop_('SEMINAR_LINKS') || '').split(/\r?\n/), nsem = 0;
+  sem.forEach(function (line) {
+    var i = line.indexOf('|'); if (i < 1) return;
+    var t = line.slice(0, i).trim().slice(0, 60), u = line.slice(i + 1).trim();
+    if (t && /^https:\/\/[^\s"'<>]+$/.test(u) && nsem < 20) { L.push({ g: 'seminar', t: t, u: u }); nsem++; }
+  });
+  if (!nsem) L.push({ g: 'seminar', t: '설명회 설문 편집·응답 시트', u: '', miss: 'SEMINAR_LINKS' });
+  L.push({ g: 'ext', t: '카카오 채널 관리자 (울산) · 채팅', u: 'https://business.kakao.com/' + P_CH_ULSAN + '/chats' });
+  var bs = String(prop_('KAKAO_CHANNEL_BUSAN') || '').trim();
+  if (/^_\w+$/.test(bs)) L.push({ g: 'ext', t: '카카오 채널 관리자 (부산) · 채팅', u: 'https://business.kakao.com/' + bs + '/chats' });
+  var app = String(prop_('KAKAO_APP_ID') || '').trim();
+  L.push(/^\d{3,12}$/.test(app) ? { g: 'ext', t: '카카오 개발자 — 더원 앱', u: 'https://developers.kakao.com/console/app/' + app }
+                                : { g: 'ext', t: '카카오 개발자 — 더원 앱', u: '', miss: 'KAKAO_APP_ID' });
+  L.push({ g: 'ext', t: 'GitHub 저장소 (홈페이지 파일)', u: ADMIN_GITHUB });
+  return L;
 }
