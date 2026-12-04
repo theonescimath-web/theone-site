@@ -2283,3 +2283,10 @@ function aLinks_() {
   L.push({ g: 'ext', t: 'GitHub 저장소 (홈페이지 파일)', u: ADMIN_GITHUB });
   return L;
 }
+
+// ── 편집기 실행 단추용 (인자 없는 한 줄, 12-04 배포 v18 과 같음) ──
+function remapCheck_run() { return codeRemap('check'); }
+function remapGo_run() { return codeRemap(); }
+function remapBack_run() { return codeRemap('back'); }
+function maintOn_run() { return maintSet('on'); }
+function maintOff_run() { return maintSet('off'); }
