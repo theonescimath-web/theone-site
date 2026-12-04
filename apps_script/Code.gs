@@ -376,6 +376,7 @@ var PH = {
   // 12-03 수강료 정산(fee.html) — 한 줄 = 문서 하나(자료 = JSON 글자). 정산_기록 = 누가 무엇을 고쳤는지
   정산_요금표: ['ID', '자료', '고친때', '누가'], 정산_등록: ['ID', '자료', '고친때', '누가'], 정산_청구: ['ID', '자료', '고친때', '누가'], 정산_달력: ['ID', '자료', '고친때', '누가'],
   정산_회차: ['ID', '자료', '고친때', '누가'], 정산_강사: ['ID', '자료', '고친때', '누가'], 정산_마감: ['ID', '자료', '고친때', '누가'],
+  정산_학생: ['ID', '자료', '고친때', '누가'],   // 12-04 학생별 특별 1회 값·형제 할인(ID = 학생코드 — codeRemap 이 바꿈)
   정산_기록: ['때', '누가', '무엇', '곳', '요지']
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
@@ -1302,12 +1303,17 @@ function consultImport() {
  * 원장·실장만(선생님 출석부 세션 tt_ 토큰 그대로). Q304 ②: 실장은 수납 입력(fee_pay)·읽기(청구 탭)만, 나머지와 강사 정산은 원장만.
  * 시트 = 학부모용 시트 「정산_*」 탭(PH). 한 줄 = 문서 하나: ID · 자료(문서 JSON 글자 한 칸) · 고친때 · 누가.
  * 액션: fee_load · fee_save(t, docs) · fee_bill(run, pays, notify) · fee_pay(id, entry, notify) · fee_refund(id, 액, 날, 근거) — doPost 비밀번호 검사 앞.
+ * 12-04 더함(Q303 ①): fee_pay_many(items — 결제선생 맞대기, 원장·실장) · fee_close(월, doc — ⑦ 월 마감) · fee_adjust(doc — 마감 뒤 「조정」 줄) ·
+ *   fee_save 에 tpay(⑥ 강사 정산: 'set' = 강사별 몫 방식, 'YYYY-MM' = 그달 정산표)·stu(정산_학생: 특별 1회 값·형제 할인) 더함.
+ *   마감한 달(정산_마감 잠금): 그달 청구 확정·달력·회차·강사 정산 고침과 그달 날짜의 수납·환불·조정은 서버가 거절(error 'closed'). 풀기는 편집기 feeUnclose(월, 사유)만.
+ *   fee_load 가 feat 목록을 돌려줌 — 옛 서버(feat 없음)면 화면이 그 기능을 흐리게 둠.
  * 한 요청: 시트 한 번 열기 · 탭 getValues 한 번 · 바뀐 줄만 setValues(이어진 줄은 묶어서) · 붙일 줄은 한 번에 · tryLock 8초.
  * 겹쳐 고침 막기: fee_save 는 화면이 본 고친때(base)와 시트의 고친때가 다르면 그 줄을 안 쓰고 stale 로 돌려줌. 수납은 잠금 안에서 다시 읽고 더함.
  * 알림톡: 청구 확정 = alimtalkBill · 수납 = alimtalkPaid (ALIMTALK_ON 이 꺼져 있으면 「발송」 탭에 「꺼짐」만). 학생코드는 줄의 학생코드, 없으면 「학생」 탭에서 이름+학교 딱 한 명.
  * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
-var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감' };
-var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund 로만
+var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감', stu: '정산_학생' };
+var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1, tpay: 1, stu: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund·fee_adjust 로만, close 는 fee_close 로만
+var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu'];     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
 var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
 var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
 
@@ -1323,10 +1329,13 @@ function fee_(action, b) {
     var boss = me.role === '원장';
     if (action === 'fee_load') return fLoad_(boss);
     if (action === 'fee_pay') return fPay_(b, me);
+    if (action === 'fee_pay_many') return fPayMany_(b, me);        // 결제선생 맞대기 = 수납 입력이라 실장도
     if (!boss) return { ok: false, error: 'forbidden' };          // Q304 ② 실장은 수납 입력만
     if (action === 'fee_save') return fSave_(b, me);
     if (action === 'fee_bill') return fBill_(b, me);
     if (action === 'fee_refund') return fRefund_(b, me);
+    if (action === 'fee_close') return fClose_(b, me);
+    if (action === 'fee_adjust') return fAdjust_(b, me);
     return { ok: false, error: 'unknown action' };
   } finally { fAuditFlush_(); pFlush_(); console.timeEnd('fee ' + action); P_REQ.on = false; }
 }
@@ -1386,10 +1395,18 @@ function fRows_(t) {
   console.timeEnd('rows ' + t);
   return out;
 }
+// 12-04 마감한 달 {YYYY-MM: 1} — 요청에서 한 번 읽음(쓰기 함수는 잠금 안에서 부름)
+function fClosed_() {
+  if (P_REQ.fc) return P_REQ.fc;
+  var m = {};
+  fRows_('close').forEach(function (x) { if (x.doc.잠금) m[String(x.doc.월 || x.id).slice(0, 7)] = 1; });
+  P_REQ.fc = m;
+  return m;
+}
 function fLoad_(boss) {
   var rows = {};
-  (boss ? ['plan', 'enroll', 'pay', 'cal', 'run'] : ['pay']).forEach(function (t) { rows[t] = fRows_(t); });
-  var res = { ok: true, role: boss ? '원장' : '실장', rows: rows };
+  (boss ? ['plan', 'enroll', 'pay', 'cal', 'run', 'tpay', 'close', 'stu'] : ['pay', 'close']).forEach(function (t) { rows[t] = fRows_(t); });
+  var res = { ok: true, role: boss ? '원장' : '실장', rows: rows, feat: F_FEAT };
   if (boss) res.students = pRowsT_('학생').filter(function (r) { return r['학생코드'] && r['상태'] !== '퇴원'; }).map(function (r) {
     return { c: String(r['학생코드']), n: String(r['표시이름'] || ''), s: String(r['학교'] || ''), g: pGradeLabel_(r['학교'], r['학년']) }; });
   return res;
@@ -1409,11 +1426,14 @@ function fSave_(b, me) {
     clean.push({ id: id, doc: doc, base: str_(x.base, 40), why: str_(x.why, 300) });
   }
   return fLocked_(function () {
-    var T = fOpen_(t), now = new Date(), iso = now.toISOString(), done = [], stale = [];
+    var T = fOpen_(t), now = new Date(), iso = now.toISOString(), done = [], stale = [], shut = [], closed = fClosed_();
     clean.forEach(function (x) {
       var old = fDocAt_(T, x.id);
+      var mon = t === 'cal' ? x.id : (t === 'run' ? String(x.doc.월 || (old && old.월) || '') : (t === 'tpay' && /^\d{4}-\d{2}$/.test(x.id) ? x.id : ''));
+      if (mon && closed[mon.slice(0, 7)]) { shut.push(x.id); return; }          // 마감한 달 — 다음 달 조정 줄로
       if (old && String(old.고친때 || '') !== x.base) { stale.push(x.id); return; }
       if (t === 'enroll' || t === 'pay') x.doc.id = x.id;
+      if (t === 'stu') x.doc.학생 = x.id;                                        // ID = 학생코드(codeRemap 이 ID·학생 둘 다 바꿈)
       x.doc.고친때 = iso; x.doc.누가 = me.name;
       fPut_(T, x.id, x.doc, me.name, now);
       done.push({ id: x.id, doc: x.doc });
@@ -1421,7 +1441,7 @@ function fSave_(b, me) {
     });
     if (done.length) fWrite_(T);
     pLog_('f_save');
-    return { ok: true, docs: done, stale: stale };
+    return { ok: true, docs: done, stale: stale, closed: shut };
   });
 }
 // 학생코드 찾기: 줄의 학생코드가 「학생」 탭에 있으면 그것, 아니면 이름(띄어쓰기 뺌)+학교(pSchool_)가 딱 한 명일 때
@@ -1442,6 +1462,8 @@ function fBill_(b, me) {
     pays.push({ id: id, doc: doc });
   }
   var res = fLocked_(function () {
+    var closed = fClosed_();
+    if (closed[String(runDoc.월 || '').slice(0, 7)] || pays.some(function (x) { return closed[String(x.doc.월 || '').slice(0, 7)]; })) return { ok: false, error: 'closed' };
     var P = fOpen_('pay'), R = fOpen_('run'), now = new Date(), iso = now.toISOString(), done = [], skip = 0, sum = 0;
     pays.forEach(function (x) {
       if (P.at[x.id] !== undefined || P.addAt[x.id] !== undefined) { skip++; return; }     // 같은 줄 두 번 막기(다시 누름)
@@ -1476,6 +1498,7 @@ function fPay_(b, me) {
   if (!F_ID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !(amt > 0 && amt <= 100000000)) return { ok: false, error: 'bad' };
   var way = F_PAY_WAYS.indexOf(str_(e.수단, 10)) >= 0 ? str_(e.수단, 10) : '기타';
   var res = fLocked_(function () {
+    if (fClosed_()[day.slice(0, 7)]) return { ok: false, error: 'closed' };      // 마감한 달 날짜로는 못 넣음(늦게 받은 돈은 받은 날로)
     var P = fOpen_('pay'), doc = fDocAt_(P, id), now = new Date(), iso = now.toISOString();
     if (!doc) return { ok: false, error: 'not found' };
     if (doc.갈 === '환불' || doc.취소) return { ok: false, error: 'bad' };
@@ -1497,6 +1520,7 @@ function fRefund_(b, me) {
   var id = str_(b.id, 180), amt = Math.floor(Number(b.액)), day = str_(b.날, 10);
   if (!F_ID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !(amt > 0 && amt <= 100000000)) return { ok: false, error: 'bad' };
   return fLocked_(function () {
+    if (fClosed_()[day.slice(0, 7)]) return { ok: false, error: 'closed' };
     var P = fOpen_('pay'), src = fDocAt_(P, id), now = new Date(), iso = now.toISOString();
     if (!src || src.갈 === '환불' || src.취소) return { ok: false, error: 'not found' };
     var paid = (src.수납내역 || []).reduce(function (a, q) { return a + (Number(q && q.액) || 0); }, 0);
@@ -1511,6 +1535,83 @@ function fRefund_(b, me) {
     pLog_('f_refund');
     return { ok: true, docs: [{ id: id, doc: src }, { id: rid, doc: row }] };
   });
+}
+/* 12-04 결제선생 맞대기(★13): 화면이 내보내기 파일을 청구 줄과 맞댄 뒤 원장님이 고른 것만 한 번에 넣음 — 줄마다 fee_pay 와 같은 검사.
+ * entry.열쇠 = 파일 줄에서 만든 짧은 해시(이름 원문 아님). 그 줄 수납내역에 같은 열쇠가 있으면 건너뜀(같은 파일 두 번 올림). */
+function fPayMany_(b, me) {
+  var list = Array.isArray(b.items) ? b.items.slice(0, 500) : [], items = [];
+  if (!list.length) return { ok: false, error: 'bad' };
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i] || {}, id = str_(x.id, 180), e = x.entry || {}, day = str_(e.날, 10), amt = Math.floor(Number(e.액)), key = str_(e.열쇠, 40);
+    if (!F_ID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !(amt > 0 && amt <= 100000000) || (key && !/^[A-Za-z0-9]{4,40}$/.test(key))) return { ok: false, error: 'bad' };
+    items.push({ id: id, day: day, amt: amt, way: F_PAY_WAYS.indexOf(str_(e.수단, 10)) >= 0 ? str_(e.수단, 10) : '기타', memo: str_(e.메모, 200), key: key });
+  }
+  var res = fLocked_(function () {
+    var P = fOpen_('pay'), closed = fClosed_(), now = new Date(), iso = now.toISOString(), got = {}, skip = [], n = 0, sum = 0;
+    items.forEach(function (x, i) {
+      var doc = got[x.id] || fDocAt_(P, x.id);
+      if (!doc || doc.갈 === '환불' || doc.취소) { skip.push({ i: i, why: 'not found' }); return; }
+      if (closed[x.day.slice(0, 7)]) { skip.push({ i: i, why: 'closed' }); return; }
+      var q = Array.isArray(doc.수납내역) ? doc.수납내역 : [];
+      if (x.key && q.some(function (z) { return z && (z.열쇠 === x.key || String(z.메모 || '').indexOf('#' + x.key) >= 0); })) { skip.push({ i: i, why: 'dup' }); return; }
+      var row = { 날: x.day, 액: x.amt, 수단: x.way, 메모: x.memo, 적은때: iso, 누가: me.name };
+      if (x.key) row.열쇠 = x.key;
+      q.push(row); doc.수납내역 = q; doc.고친때 = iso; doc.누가 = me.name;
+      got[x.id] = doc; fPut_(P, x.id, doc, me.name, now); n++; sum += x.amt;
+    });
+    if (n) { fWrite_(P); fAudit_(me, '수납 묶음', 'pay', n + '건 ' + sum + '원 ' + str_(b.src, 20)); }
+    return { ok: true, n: n, skip: skip, docs: Object.keys(got).map(function (k) { return { id: k, doc: got[k] }; }) };
+  });
+  pLog_('f_pay_many');
+  return res;
+}
+// 12-04 ⑦ 월 마감(Q12 ①): 끝난 달만. 요약 = 화면이 셈한 숫자들(이름 없음). 그 뒤 그달 고침은 서버가 거절 → 다음 달 「조정」 줄
+var F_SUM_KEYS = ['청구', '할인', '이월', '조정', '수납', '환불', '미수', '강사', '남음', '줄수'];
+function fClose_(b, me) {
+  var mon = str_(b.월, 7), src = (b.doc && b.doc.요약) || {}, sum = {};
+  if (!/^\d{4}-\d{2}$/.test(mon)) return { ok: false, error: 'bad' };
+  if (mon >= tToday_().slice(0, 7)) return { ok: false, error: 'early' };      // 아직 안 끝난 달
+  F_SUM_KEYS.forEach(function (k) { var v = Math.round(Number(src[k])); if (isFinite(v)) sum[k] = v; });
+  var res = fLocked_(function () {
+    var T = fOpen_('close'), old = fDocAt_(T, mon) || {}, now = new Date(), iso = now.toISOString();
+    if (old.잠금) return { ok: false, error: 'closed' };
+    var doc = { 월: mon, 잠금: true, 요약: sum, 잠근때: iso, 잠근이: me.name, 푼기록: Array.isArray(old.푼기록) ? old.푼기록 : [], 만든때: old.만든때 || iso, 고친때: iso, 누가: me.name };
+    fPut_(T, mon, doc, me.name, now); fWrite_(T);
+    fAudit_(me, '마감', 'close/' + mon, '청구 ' + (sum.청구 || 0) + '원 · 수납 ' + (sum.수납 || 0) + '원');
+    return { ok: true, docs: [{ id: mon, doc: doc }] };
+  });
+  pLog_('f_close');
+  return res;
+}
+// 12-04 조정 줄(마감 뒤 고침): 정산_청구에 갈=조정. 조정액 > 0 = 더 받을 돈(청구처럼 수납) · < 0 = 돌려줄 돈(크레딧 — 과납처럼 다음 달 청구에서 뺌)
+function fAdjust_(b, me) {
+  var d = fClean_(b.doc), key = d ? str_(d.학생, 120) : '', mon = d ? str_(d.월, 7) : '', amt = d ? Math.round(Number(d.조정액)) : 0, why = d ? str_(d.사유, 300) : '';
+  if (!d || !F_ID.test(key) || key.indexOf('_') >= 0 || !/^\d{4}-\d{2}$/.test(mon) || !amt || !isFinite(amt) || Math.abs(amt) > 100000000 || !why) return { ok: false, error: 'bad' };
+  var src = str_(d.원청구, 180); if (src && !F_ID.test(src)) src = '';
+  var res = fLocked_(function () {
+    if (fClosed_()[mon]) return { ok: false, error: 'closed' };
+    var P = fOpen_('pay'), now = new Date(), iso = now.toISOString(), id = key + '_a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    var doc = { id: id, 학생: key, 학생코드: str_(d.학생코드, 40), 이름: str_(d.이름, 40), 학교: str_(d.학교, 40), 갈: '조정', 월: mon, 대상월: str_(d.대상월, 7), 반: str_(d.반, 120),
+                조정액: amt, 청구: amt > 0 ? amt : 0, 크레딧: amt < 0 ? -amt : 0, 사유: why, 원청구: src, 기한: /^\d{4}-\d{2}-\d{2}$/.test(str_(d.기한, 10)) ? str_(d.기한, 10) : mon + '-10',
+                수납내역: [], 만든때: iso, 고친때: iso, 누가: me.name };
+    fPut_(P, id, doc, me.name, now); fWrite_(P);
+    fAudit_(me, '조정', 'pay/' + id, mon + ' ' + amt + '원 (대상 ' + doc.대상월 + ')');
+    return { ok: true, docs: [{ id: id, doc: doc }] };
+  });
+  pLog_('f_adjust');
+  return res;
+}
+// 편집기에서만: 마감 풀기 feeUnclose('2026-12', '사유') — 화면엔 없음(★ 기본안은 조정 줄). 푼 기록을 남김
+function feeUnclose(mon, why) {
+  mon = String(mon || ''); why = String(why || '').trim();
+  if (!/^\d{4}-\d{2}$/.test(mon) || !why) { console.log('feeUnclose(\'YYYY-MM\', \'사유\') 로 불러 주세요'); return false; }
+  var T = fOpen_('close'), old = fDocAt_(T, mon), now = new Date();
+  if (!old || !old.잠금) { console.log(mon + ' 은 마감되어 있지 않음'); return false; }
+  old.잠금 = false; old.푼기록 = (Array.isArray(old.푼기록) ? old.푼기록 : []).concat([{ 때: now.toISOString(), 사유: why.slice(0, 300) }]); old.고친때 = now.toISOString();
+  fPut_(T, mon, old, '편집기', now); fWrite_(T);
+  fAudit_({ name: '편집기' }, '마감 풂', 'close/' + mon, why); fAuditFlush_();
+  console.log(mon + ' 마감 풂');
+  return true;
 }
 /* 편집기에서 한 번: 「정산_가져오기」 탭 A열(첫 줄 머리 「JSON」, 한 칸에 {"t":"enroll","id":…,"doc":{…}} 한 건)을 정산_* 탭에 넣고
  * 가져오기 탭은 바로 비움. 같은 ID 는 덮음. (PC 의 검수/_작업세션/정산_시트붙이기_1203_<탭>.tsv 를 붙여 넣음 — 여러 탭 섞여도 됨)
@@ -2014,7 +2115,8 @@ function attendCompact() {
  *   codeRemap('back') = 새 → 옛(되돌리기). 같은 방향으로 두 번 돌려도 이미 바뀐 칸은 그대로(두 번째는 0개).
  *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
 var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
-  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1 };
+  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1,
+  notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1 };
 var MAINT_MSG = '잠시 점검 중입니다. 조금 뒤 다시 해 주세요.';
 function maintOn_() { return String(prop_('MAINT') || '').trim().toLowerCase() === 'on'; }
 function maintSet(v) {
@@ -2025,7 +2127,7 @@ function maintSet(v) {
 }
 var CR_TAB = '코드_바꿈';
 var CR_PLAIN = ['학생', '연결', '주간테스트', '출결', '면접피드백', '발송'];          // 「학생코드」 칸을 바꾸는 탭
-var CR_DOC = ['정산_등록', '정산_청구', '정산_회차', '정산_마감', '정산_강사', '정산_달력'];   // ID·자료(JSON) 안의 학생 열쇠를 바꾸는 탭(정산_기록은 지난 글이라 그대로)
+var CR_DOC = ['정산_등록', '정산_청구', '정산_회차', '정산_마감', '정산_강사', '정산_달력', '정산_학생'];   // ID·자료(JSON) 안의 학생 열쇠를 바꾸는 탭(정산_기록은 지난 글이라 그대로) · 12-04 정산_학생(ID = 학생코드) 더함
 var CR_NEW = /^S[2-9A-HJ-NP-Z]{8}$/;
 // 바꿈 표 읽기 → {fwd: 옛→새, back: 새→옛} 또는 {err}
 function crTable_() {
@@ -2089,7 +2191,7 @@ function crTab_(tab, M, other, dry) {
   }
   var ci = head.indexOf('ID'), cd = head.indexOf('자료'); if (ci < 0 || cd < 0) return res;
   var ids = sh.getRange(2, ci + 1, n, 1).getValues(), docs = sh.getRange(2, cd + 1, n, 1).getValues(), ch2 = 0, oi = [], od = [];
-  var person = tab === '정산_등록' || tab === '정산_청구';
+  var person = tab === '정산_등록' || tab === '정산_청구' || tab === '정산_학생';
   for (var i = 0; i < n; i++) {
     var id = String(ids[i][0] || '').trim(), raw = String(docs[i][0] || ''), nid = id, nraw = raw;
     if (person) tally(id, true);
