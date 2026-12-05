@@ -1682,13 +1682,17 @@ function feeGsCheck_run() {
  * 요금표 값들 = [{부터:'YYYY-MM-DD', 값, 대상:'전원'|'새 등록만', 메모}] — 그날의 값 = 대상이 맞는 줄 중 부터가 가장 늦은 것
  *   (새 등록만 = 등록 시작일 ≥ 부터인 학생만). 화면(fee.html 정산셈 값줄들·표값)과 같은 셈.
  * 등록 단가(= 적용 단가)가 비었으면 시작일의 요금표 값(구분 칸이 있으면 그 구분값)으로 채우고 단가때·단가근거를 더함. */
-var F_NEWSTART = '2026-07-01';   // 과고 구분값 「재등록·신규」의 적용 시작일(원장님 Q311·Q315 — 20·21기 정규 55,000 → 65,000 새 등록만)
+var F_NEWSTART = '2026-07-01';
+// 12-05 4단계 고침: 2027 표 92코드는 값 하나 — 20·21기 정규(SHS2 = 울과2 · SHS3 = 울과3 내신, 특강 뺌) 65,000 은 처음부터 55,000 전원 + 2026-07-01 65,000 새 등록만(fee.html 기존반과 같음)
+var F_KEEP_RE = /^SHS[23]-(수학|물리|화학|생명|지구)/, F_KEEP_OLD = 55000, F_KEEP_NEW = 65000;
+function fKeepPlan_(p) { var c = String(p && (p.코드 || '') || ''); return F_KEEP_RE.test(c) && !/특강/.test(c) && Number(p.값) === F_KEEP_NEW && !(Array.isArray(p.옛값) && p.옛값.length); }   // 과고 구분값 「재등록·신규」의 적용 시작일(원장님 Q311·Q315 — 20·21기 정규 55,000 → 65,000 새 등록만)
 function fPlanRows_(p) {
   if (!p) return [];
   var by = function (a, b) { return a.부터 < b.부터 ? -1 : (a.부터 > b.부터 ? 1 : 0); };
   if (Array.isArray(p.값들) && p.값들.length) return p.값들.filter(function (q) { return q && q.부터; }).slice().sort(by);
   var g = p.구분값 || {}, a = Number(g['기존']) || 0, b = Number(g['재등록·신규']) || 0;
   if (a && b) return [{ 부터: '2000-01-01', 값: a, 대상: '전원', 메모: '옮김: 과고 구분값 기존' }, { 부터: F_NEWSTART, 값: b, 대상: '새 등록만', 메모: '옮김: 과고 구분값 재등록·신규' }];
+  if (fKeepPlan_(p)) return [{ 부터: '2000-01-01', 값: F_KEEP_OLD, 대상: '전원', 메모: '옮김: 20·21기 기존(Q311·Q315)' }, { 부터: F_NEWSTART, 값: F_KEEP_NEW, 대상: '새 등록만', 메모: '옮김: 재등록·신규' }];
   var rows = [], from = '2000-01-01';
   (Array.isArray(p.옛값) ? p.옛값 : []).filter(function (q) { return q && q.까지 && Number(q.값) > 0; })
     .sort(function (x, y) { return String(x.까지) < String(y.까지) ? -1 : 1; })
@@ -1718,7 +1722,7 @@ function fRowsMigrate_(apply) {
     Object.keys(P.at).forEach(function (id) {
       var d = fDocAt_(P, id); if (!d) return; rep.요금표++; plans[d.코드 || id] = d;
       if (Array.isArray(d.값들) && d.값들.length) { rep.값들있음++; return; }
-      var g = d.구분값 || {}, k = (Number(g['기존']) && Number(g['재등록·신규'])) ? '과고 구분값 둘' : ((Array.isArray(d.옛값) && d.옛값.length) ? '옛 값 있음' : '값 하나');
+      var g = d.구분값 || {}, k = (Number(g['기존']) && Number(g['재등록·신규'])) ? '과고 구분값 둘' : ((Array.isArray(d.옛값) && d.옛값.length) ? '옛 값 있음' : (fKeepPlan_(d) ? '20·21기 정규 55,000/65,000 둘' : '값 하나'));
       rep.꼴[k] = (rep.꼴[k] || 0) + 1;
       var rows = fPlanRows_(d).map(function (q) { return { 부터: q.부터, 값: Number(q.값) || 0, 대상: q.대상, 메모: q.메모, 만든때: iso, 누가: who }; });
       if (!rows.length) return;
@@ -1731,7 +1735,7 @@ function fRowsMigrate_(apply) {
       var p = plans[r.반]; if (!p) { rep.요금표없음++; return; }
       var g = p.구분값 || {}, v = 0, why = '';
       if (r.구분 && Number(g[r.구분]) > 0) { v = Number(g[r.구분]); why = '구분값 ' + r.구분; }
-      else { var at = fPlanAt_(p, r.시작 || today, r.시작 || today); v = at.값; why = '요금표 ' + (at.줄 ? at.줄.부터 + ' ' + at.줄.대상 : '') + ' 값'; }
+      else { var at = fPlanAt_(p, r.시작 || today, r.구분 === '기존' ? '2000-01-01' : (r.시작 || today)); v = at.값; why = '요금표 ' + (at.줄 ? at.줄.부터 + ' ' + at.줄.대상 : '') + ' 값'; }
       if (!(v > 0)) { rep.값없음++; return; }
       rep.채움++; rep.채운값[v] = (rep.채운값[v] || 0) + 1; var wk = why.replace(/\d{4}-\d{2}-\d{2}/, function (m) { return m; }); rep.근거[wk] = (rep.근거[wk] || 0) + 1;
       r.단가 = v; r.단가때 = r.시작 || today; r.단가근거 = why + ' (4단계 옮김)'; eChg.push({ id: id, doc: r });

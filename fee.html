@@ -141,12 +141,19 @@ var 정산셈=(function(){
   /* 12-05 정산 4단계: 수강료표 「값 줄」 [{부터:'YYYY-MM-DD', 값, 대상:'전원'|'새 등록만', 메모}] — 줄은 더하기만(지우지 않음).
      값들이 없는 옛 꼴(값·옛값·과고 구분값)은 같은 꼴로 풀어 씀 — Code.gs fPlanRows_ 와 같은 셈(옮김 뒤에도 같은 값) */
   var 새값시작='2026-07-01';   /* 과고 구분값 「재등록·신규」 적용 시작일(Q311·Q315) */
+  /* 12-05 4단계 고침: 2027 표 92코드에는 구분값이 없음 — 20·21기 정규(울과2 = SHS2 · 울과3 = SHS3 내신, 특강 뺌) 값 65,000 은
+     「처음부터 55,000 전원 + 2026-07-01부터 65,000 새 등록만」으로 읽음(Q311·Q315 기존 학생 55,000 유지). 등록 줄 구분 「기존」이면 첫 시작을 처음으로 봄 */
+  var 기존반식=/^SHS[23]-(수학|물리|화학|생명|지구)/, 기존값={기존:55000,새:65000};
+  function 기존반(c){ c=String(c||''); return 기존반식.test(c) && !/특강/.test(c); }
+  function 구분반(c){ return !!(과고반(c) || 기존반(c)); }
+  function 첫시작(r){ return r && r.구분==='기존' ? '2000-01-01' : (r&&r.시작)||''; }
   function 값줄들(p){
     if(!p) return [];
     var by=function(a,b){ return a.부터<b.부터?-1:(a.부터>b.부터?1:0); };
     if(Array.isArray(p.값들) && p.값들.length) return p.값들.filter(function(q){ return q && q.부터; }).slice().sort(by);
     var g=p.구분값||{}, a=숫(g['기존']), b=숫(g['재등록·신규']);
     if(a && b) return [{부터:'2000-01-01',값:a,대상:'전원',메모:'과고 구분값 기존'},{부터:새값시작,값:b,대상:'새 등록만',메모:'과고 구분값 재등록·신규'}];
+    if(기존반(p.코드) && 숫(p.값)===기존값.새 && !(Array.isArray(p.옛값)&&p.옛값.length)) return [{부터:'2000-01-01',값:기존값.기존,대상:'전원',메모:'20·21기 기존(Q311·Q315)'},{부터:새값시작,값:기존값.새,대상:'새 등록만',메모:'재등록·신규'}];
     var 줄=[], 앞='2000-01-01';
     (Array.isArray(p.옛값)?p.옛값:[]).filter(function(q){ return q && q.까지 && 숫(q.값)>0; }).sort(function(x,y){ return String(x.까지)<String(y.까지)?-1:1; })
       .forEach(function(q){ var 끝=String(q.까지).slice(0,7)+'-01'; if(끝>앞){ 줄.push({부터:앞,값:숫(q.값),대상:'전원',메모:'옛 값'}); 앞=끝; } });
@@ -173,7 +180,7 @@ var 정산셈=(function(){
     var 단=적용단가(r,날); if(단>0) return {값:단,곳:'등록 적용 단가'+(r.단가때?'('+r.단가때+')':'')};
     if(!plan) return {값:0,곳:''};
     var 구=plan.구분값||{}; if(r.구분 && 숫(구[r.구분])>0 && !(plan.값들&&plan.값들.length)) return {값:숫(구[r.구분]),곳:'요금표 '+r.구분};
-    var t=표값(plan,날||r.시작||'',r.시작);
+    var t=표값(plan,날||r.시작||'',첫시작(r));
     return {값:t.값,곳:t.값?'요금표'+(t.줄&&t.줄.부터>'2000-01-01'?' '+t.줄.부터+' '+(t.줄.대상||''):''):''};
   }
   /* 12-04 ★5 1회 할인은 하나만(큰 것) — 등록 줄 할인(다섯 과목·기타)과 과대비 중. 특별 값이면 할인 없음
@@ -325,7 +332,7 @@ var 정산셈=(function(){
           수납상태:수납상태,과고반:과고반,반상태:반상태,다섯점검:다섯점검,다섯사유:다섯사유,단가고름:단가고름,줄회수:줄회수,
           지난달과납:지난달과납,학생청구셈:학생청구셈,특별고름:특별고름,할인고름:할인고름,과대비값:과대비값,휴강이월셈:휴강이월셈,휴강인가:휴강인가,
           끝난할인:끝난할인,과대비반:과대비반,과목갈래:과목갈래,과대비규칙:과대비규칙,길이분:길이분,길이안내:길이안내,검산:검산,
-          값줄들:값줄들,표값:표값,적용단가:적용단가,새값시작:새값시작};
+          값줄들:값줄들,표값:표값,적용단가:적용단가,새값시작:새값시작,기존반:기존반,구분반:구분반,첫시작:첫시작};
 })();
   /* ↑ 정산셈 끝 */
   var C=정산셈, 돈=C.돈, 숫=C.숫;
@@ -588,7 +595,7 @@ var 정산셈=(function(){
       if(S.문제만 && !(다섯[r.id] || !숫(r.단가))) return false; return true; });
     var 문=0;
     function 한줄(r){
-      var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p,특별(학생키(r)),오), 할c=C.할인고름(r,단,오.slice(0,7)), 할=할c.액, 표시='', 등때=p?C.표값(p,r.시작||오,r.시작||오).값:0;
+      var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p,특별(학생키(r)),오), 할c=C.할인고름(r,단,오.slice(0,7)), 할=할c.액, 표시='', 등때=p?C.표값(p,r.시작||오,C.첫시작(r)||오).값:0;
       if(r.옛등록) 표시+=배지('옛 등록·청구 제외');
       else if(단.특별) 표시+=배지('특별 1회 값 '+돈(단.값)+' — 할인 없이','노');
       else if(!숫(r.단가)){ 표시+=배지(p?'적용 단가 비어 있음 → 요금표(시작일 값) '+돈(단.값):'적용 단가 비어 있음','빨'); 문++; }
@@ -670,7 +677,7 @@ var 정산셈=(function(){
       '<label>학생 찾기<input id="nf-q" placeholder="이름 두 글자 이상" autocomplete="off" value="'+esc(S.nf.q)+'"></label>'+
       '<label>학생<select id="nf-who"><option value="">위에 이름을 적으세요</option></select></label>'+
       '<label>반 (요금표 '+Object.keys(S.plan).length+'개)<select id="nf-ban"><option value="">고르세요</option>'+반옵+'</select></label>'+
-      '<label>구분<select id="nf-g"><option>기존</option><option>재등록·신규</option></select></label>'+
+      '<label>구분(20·21기 정규)<select id="nf-g"><option value="">고르세요</option><option>기존</option><option>재등록·신규</option></select></label>'+
       '<label>적용 단가(1회, 할인 전)<input class="돈" id="nf-p" inputmode="numeric"></label>'+
       '<label>1회 할인<input class="돈" id="nf-d" inputmode="numeric"></label><label>할인 사유<input id="nf-dw"></label>'+
       '<label>과대비 1회 값(비우면 규칙)<select id="nf-gd">'+과대비옵('')+'</select></label>'+
@@ -693,13 +700,34 @@ var 정산셈=(function(){
     맞.forEach(function(x){ var o=document.createElement('option'); o.value=x.k; o.textContent=x.n+(x.s?' · '+x.s:'')+(x.g?' · '+x.g:''); if(x.k===S.nf.k) o.selected=true; sel.appendChild(o); });
     if(맞.length===1 && !S.nf.k){ sel.value=맞[0].k; S.nf.k=맞[0].k; }
   }
+  /* 12-05 4단계 고침: 20·21기 정규 반에 새로 넣는 학생이 기존(55,000)인지 — 그 학생의 옛 등록(학원관리에서 옮긴 기록) 같은 과목 줄의 구분·단가로 봄.
+     같은 과목이 없으면 같은 기 다른 과목(노랑 글). 생명 새 반은 옛 지구·통과도 같은 과목으로 봄(21기 통과 → 생명·지구). 못 찾으면 비움(원장님이 고름) */
+  function 옛구분(k,c){
+    var x=(S.학생목록||[]).filter(function(q){ return q.k===k; })[0]||{}, m=String(c).match(/^SHS[23]-(수학|물리|화학|생명|지구)/), g0=C.과고반(c), 과=m?m[1]:(g0?g0.과목:'');
+    if(!과) return {g:'',글:''};
+    var 옛=값들(S.enroll).filter(function(r){ return r.옛등록 && !r.취소 && (학생키(r)===k || (x.c && r.학생코드===x.c) || (x.n && r.이름===x.n && (r.학교||'')===(x.s||''))); });
+    function 판(r){ return r.구분==='기존'||숫(r.단가)===55000 ? '기존' : (r.구분==='재등록·신규'||숫(r.단가)===65000 ? '재등록·신규' : ''); }
+    function 과목(r){ var g=C.과고반(r.반); if(g) return g.과목; var t=String(r.반||'').match(/^\s*\d{2}기\s*통과/); return t?'통과':''; }
+    var 같=옛.filter(function(r){ var q=과목(r); return q===과 || (과==='생명' && (q==='지구'||q==='통과')); }), 딴=옛.filter(function(r){ return 과목(r) && 같.indexOf(r)<0; });
+    function 고름(줄){ var 판들=줄.map(판); return 판들.indexOf('기존')>=0 ? '기존' : (판들.indexOf('재등록·신규')>=0 ? '재등록·신규' : ''); }
+    var g=고름(같); if(g) return {g:g,글:'옛 등록 '+같.map(function(r){ return r.반; }).join(', ')+' → '+g,노:false};
+    g=고름(딴); if(g) return {g:g,글:'같은 과목 옛 등록이 없어 다른 과목('+딴.map(function(r){ return r.반; }).join(', ')+')을 보고 '+g+' — 확인하세요',노:true};
+    return {g:'',글:옛.length?'옛 등록에 구분·단가가 없습니다 — 기존(2026-07 전부터 다님) / 재등록·신규를 골라 주세요':'옛 등록이 없습니다 — 새 학생이면 재등록·신규',노:true};
+  }
   function 새반값(){
-    var c=((F('nf-ban')||{}).value||'').trim(), p=S.plan[c], g=(F('nf-g')||{}).value||'기존', s=(F('nf-s')||{}).value||오늘(); if(!c) return;
-    var 값=0, 근='';
+    var c=((F('nf-ban')||{}).value||'').trim(), p=S.plan[c], k=(F('nf-who')||{}).value||'', s=(F('nf-s')||{}).value||오늘(); if(!c) return;
+    var 값=0, 근='', 글='', gs=F('nf-g');
+    if(C.구분반(c) && gs){
+      if(S.nf.gk!==k+'|'+c){ S.nf.gk=k+'|'+c; var o=k?옛구분(k,c):{g:'',글:''}; gs.value=o.g; S.nf.옛글=o.글; S.nf.옛노=o.노; }
+      글=S.nf.옛글||'';
+    }
+    var g=gs?gs.value:'';
     if(p && C.과고반(c) && !(p.값들&&p.값들.length) && p.구분값 && 숫(p.구분값[g])){ 값=숫(p.구분값[g]); 근='구분값 '+g; }   /* 옛 꼴 과고 표 */
-    else if(p){ var t=C.표값(p,s,s); 값=t.값; 근='요금표 '+(t.줄&&t.줄.부터>'2000-01-01'?t.줄.부터+' '+(t.줄.대상||''):'')+' 값'; }
+    else if(p && C.구분반(c) && !g && C.값줄들(p).some(function(q){ return q.대상==='새 등록만'; })){ 값=0; 근=''; }   /* 구분 모름 — 원장님이 고를 때까지 비움 */
+    else if(p){ var t=C.표값(p,s,C.구분반(c)&&g==='기존'?'2000-01-01':s); 값=t.값; 근='요금표 '+(t.줄&&t.줄.부터>'2000-01-01'?t.줄.부터+' '+(t.줄.대상||''):'처음부터')+' 값'+(C.구분반(c)&&g?' · 구분 '+g:''); }
     S.nf.채움=값; S.nf.근=근;
     if(F('nf-p')) F('nf-p').value=값?돈(값):'';
+    var w=F('nf-warn'); if(w){ w.textContent=글; w.style.color=글&&!S.nf.옛노?'#555':''; }
   }
   async function 새등록저장(){
     var w=F('nf-warn'), k=(F('nf-who')||{}).value, x=(S.학생목록||[]).filter(function(q){ return q.k===k; })[0], 반=((F('nf-ban')||{}).value||'').trim();
@@ -707,9 +735,11 @@ var 정산셈=(function(){
     var 있=(학생별(S.enroll)[k]||[]).some(function(r){ return r.반===반 && C.반상태(r,오늘())!=='퇴원'; });
     if(있){ w.textContent='이 학생은 이 반에 이미 등록되어 있습니다. 표에서 고치세요.'; return; }
     var 단=돈읽기(F('nf-p').value), 할=Math.max(0,돈읽기(F('nf-d').value)); if(할>단){ w.textContent='할인이 1회 수강료보다 큽니다.'; return; }
-    var row={id:새id(k,'e'),학생:k,학생코드:x.c||'',이름:x.n,학교:x.s,반:반,상태:'수강',단가:단,할인:할,할인사유:할?(F('nf-dw').value||'').trim():'',과대비:숫((F('nf-gd')||{}).value)||0,구분:C.과고반(반)?(F('nf-g').value||'기존'):'',
+    var 구=C.구분반(반)?((F('nf-g')||{}).value||''):'';
+    if(C.구분반(반) && !구 && S.plan[반] && C.값줄들(S.plan[반]).some(function(q){ return q.대상==='새 등록만'; })){ w.style.color=''; w.textContent='구분(기존 / 재등록·신규)을 골라 주세요 — 기존이면 55,000, 재등록·신규면 65,000.'; return; }
+    var row={id:새id(k,'e'),학생:k,학생코드:x.c||'',이름:x.n,학교:x.s,반:반,상태:'수강',단가:단,할인:할,할인사유:할?(F('nf-dw').value||'').trim():'',과대비:숫((F('nf-gd')||{}).value)||0,구분:구,
       시작:F('nf-s').value||'',종료:'',담당:'',메모:'홈페이지 정산에서 등록',만든때:지금때(),plan:S.plan[반]?S.plan[반]._id:''};
-    if(단>0){ row.단가때=row.시작||오늘(); row.단가근거=(단===S.nf.채움&&S.nf.근)?S.nf.근+'(등록 때 복사)':'손으로 넣음'; }   /* 12-05 4단계 적용 단가 고정 */
+    if(단>0){ row.단가때=row.시작||오늘(); row.단가근거=(단===S.nf.채움&&S.nf.근)?S.nf.근+'(등록 때 복사)':'손으로 넣음'; if(구&&S.nf.옛글) row.구분근거=S.nf.옛글; }   /* 12-05 4단계 적용 단가 고정 */
     말('저장하는 중…');
     try{ await 저장('enroll',[{id:row.id,doc:row,base:'',why:'등록 '+반+' '+돈(단)+(할?'−'+돈(할):'')}]);
       S.nf.s=row.시작; 말(x.n+' · '+반+' 등록했습니다 — 같은 학생의 다른 반을 이어서 고르세요.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
@@ -1606,7 +1636,7 @@ var 정산셈=(function(){
     if(id==='fe-out'){ S.퇴원도=el.checked; 그리기(true); return; }
     if(id==='fe-bad'){ S.문제만=el.checked; 그리기(true); return; }
     if(id==='fe-old'){ S.옛도=el.checked; 그리기(true); return; }
-    if(id==='nf-who'){ S.nf.k=el.value; return; }
+    if(id==='nf-who'){ S.nf.k=el.value; 새반값(); return; }
     if(id==='nf-s'){ S.nf.s=el.value; 새반값(); return; }
     if(/^nc-/.test(id||'')){ 새코드값(); return; }
     if(id==='fe-alim'||id==='pf-alim'){ S.알림=el.checked; return; }
