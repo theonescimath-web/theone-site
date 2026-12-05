@@ -138,13 +138,43 @@ var 정산셈=(function(){
   }
   /* 12-04 ★7 학생별 특별 1회 값(정산_학생.특별값 {값, 반들[], 사유}) — 반들이 비면 그 학생의 모든 반. 할인까지 넣은 값이라 1회 할인은 안 붙임 */
   function 특별고름(r,특){ if(!특 || !(숫(특.값)>0)) return null; var 반들=특.반들||[]; return (!반들.length || 반들.indexOf(r.반)>=0) ? 숫(특.값) : null; }
-  /* 1회 값: 특별 값 > 등록 줄의 단가(할인 전) > 요금표(과고 반은 구분값) */
-  function 단가고름(r,plan,특){
+  /* 12-05 정산 4단계: 수강료표 「값 줄」 [{부터:'YYYY-MM-DD', 값, 대상:'전원'|'새 등록만', 메모}] — 줄은 더하기만(지우지 않음).
+     값들이 없는 옛 꼴(값·옛값·과고 구분값)은 같은 꼴로 풀어 씀 — Code.gs fPlanRows_ 와 같은 셈(옮김 뒤에도 같은 값) */
+  var 새값시작='2026-07-01';   /* 과고 구분값 「재등록·신규」 적용 시작일(Q311·Q315) */
+  function 값줄들(p){
+    if(!p) return [];
+    var by=function(a,b){ return a.부터<b.부터?-1:(a.부터>b.부터?1:0); };
+    if(Array.isArray(p.값들) && p.값들.length) return p.값들.filter(function(q){ return q && q.부터; }).slice().sort(by);
+    var g=p.구분값||{}, a=숫(g['기존']), b=숫(g['재등록·신규']);
+    if(a && b) return [{부터:'2000-01-01',값:a,대상:'전원',메모:'과고 구분값 기존'},{부터:새값시작,값:b,대상:'새 등록만',메모:'과고 구분값 재등록·신규'}];
+    var 줄=[], 앞='2000-01-01';
+    (Array.isArray(p.옛값)?p.옛값:[]).filter(function(q){ return q && q.까지 && 숫(q.값)>0; }).sort(function(x,y){ return String(x.까지)<String(y.까지)?-1:1; })
+      .forEach(function(q){ var 끝=String(q.까지).slice(0,7)+'-01'; if(끝>앞){ 줄.push({부터:앞,값:숫(q.값),대상:'전원',메모:'옛 값'}); 앞=끝; } });
+    var v=숫(p.값)||a||b; if(v) 줄.push({부터:앞,값:v,대상:'전원',메모:''});
+    return 줄;
+  }
+  /* 그날(날)의 값 — 대상이 맞는 줄 중 부터가 가장 늦은 것. 새 등록만 = 등록 시작일(시작) ≥ 부터. 맞는 줄이 없으면(첫 줄보다 앞) 첫 줄 */
+  function 표값(p,날,시작){
+    var 줄=값줄들(p), at=null;
+    줄.forEach(function(q){ var 됨=q.대상==='새 등록만' ? String(시작||날||'')>=q.부터 : String(날||'')>=q.부터; if(됨) at=q; });
+    if(!at && 줄.length) at=줄[0];
+    return {값:at?숫(at.값):0,줄:at};
+  }
+  /* 등록 줄의 적용 단가(등록 때 복사해 고정) — 「전원」으로 바꾼 기록(단가기록 {때, 옛, 새})이 날보다 뒤면 옛 값 */
+  function 적용단가(r,날){
+    var v=숫(r.단가); if(!날) return v;
+    (r.단가기록||[]).filter(function(q){ return q && q.때; }).sort(function(a,b){ return a.때<b.때?1:-1; })
+      .forEach(function(q){ if(q.때>날) v=숫(q.옛); });
+    return v;
+  }
+  /* 1회 값: 특별 값 > 등록 줄의 적용 단가 > 요금표(그날·시작일 값, 옛 꼴 과고 반은 구분값) */
+  function 단가고름(r,plan,특,날){
     var 특값=특별고름(r,특); if(특값!=null) return {값:특값,곳:'특별 값',특별:true};
-    var 단=숫(r.단가); if(단>0) return {값:단,곳:'등록'};
+    var 단=적용단가(r,날); if(단>0) return {값:단,곳:'등록 적용 단가'+(r.단가때?'('+r.단가때+')':'')};
     if(!plan) return {값:0,곳:''};
-    var 구=plan.구분값||{}; if(r.구분 && 숫(구[r.구분])>0) return {값:숫(구[r.구분]),곳:'요금표 '+r.구분};
-    return {값:숫(plan.값),곳:숫(plan.값)?'요금표':''};
+    var 구=plan.구분값||{}; if(r.구분 && 숫(구[r.구분])>0 && !(plan.값들&&plan.값들.length)) return {값:숫(구[r.구분]),곳:'요금표 '+r.구분};
+    var t=표값(plan,날||r.시작||'',r.시작);
+    return {값:t.값,곳:t.값?'요금표'+(t.줄&&t.줄.부터>'2000-01-01'?' '+t.줄.부터+' '+(t.줄.대상||''):''):''};
   }
   /* 12-04 ★5 1회 할인은 하나만(큰 것) — 등록 줄 할인(다섯 과목·기타)과 과대비 중. 특별 값이면 할인 없음
      12-05 Q292 ①: 과대비(특목반 SPC) 1회 값은 규칙 — 과학(물·화·생·지) 4 + 수학 2 이상 40,000 · 과학 3 + 수학 3 47,500 · 그 밖 55,000 · 면접·기출은 안 셈(할인 없음).
@@ -259,7 +289,7 @@ var 정산셈=(function(){
     var n과=Object.keys(과셈.과학).length, n수=Object.keys(과셈.수학).length, 과값=과대비규칙(n과,n수), 과글='과학 '+n과+'+수학 '+n수;
     대상.forEach(function(r){
       if(이미[r.반]){ 뺀.push({반:r.반,왜:'이 달 이미 청구함'}); return; }
-      var plan=o.요금표 ? o.요금표[r.반] : null, 단=단가고름(r,plan,o.특), 월정=!!(plan && plan.방식==='월정액'), 반=o.반표?o.반표[r.반]:null;
+      var plan=o.요금표 ? o.요금표[r.반] : null, 단=단가고름(r,plan,o.특,첫), 월정=!!(plan && plan.방식==='월정액'), 반=o.반표?o.반표[r.반]:null;
       var 회=월정 ? {회:1,왜:'월정액',경고:((r.시작&&r.시작>첫)||(r.종료&&r.종료<=끝))?'월정액 반 중간 입·퇴원 — 금액을 손으로 확인':''}
                  : 줄회수(r,반,월,o.달력);
       var 자동=회.회, 손줄=(o.회손&&!월정) ? o.회손[r.반] : null;   /* 12-04 ★1 이 학생 이 반만 손 회수(청구 줄마다) */
@@ -294,7 +324,8 @@ var 정산셈=(function(){
   return {두:두,숫:숫,돈:돈,끝날:끝날,달날들:달날들,요일:요일,지난달:지난달,수업날들:수업날들,낸돈:낸돈,남은돈:남은돈,과납:과납,
           수납상태:수납상태,과고반:과고반,반상태:반상태,다섯점검:다섯점검,다섯사유:다섯사유,단가고름:단가고름,줄회수:줄회수,
           지난달과납:지난달과납,학생청구셈:학생청구셈,특별고름:특별고름,할인고름:할인고름,과대비값:과대비값,휴강이월셈:휴강이월셈,휴강인가:휴강인가,
-          끝난할인:끝난할인,과대비반:과대비반,과목갈래:과목갈래,과대비규칙:과대비규칙,길이분:길이분,길이안내:길이안내,검산:검산};
+          끝난할인:끝난할인,과대비반:과대비반,과목갈래:과목갈래,과대비규칙:과대비규칙,길이분:길이분,길이안내:길이안내,검산:검산,
+          값줄들:값줄들,표값:표값,적용단가:적용단가,새값시작:새값시작};
 })();
   /* ↑ 정산셈 끝 */
   var C=정산셈, 돈=C.돈, 숫=C.숫;
@@ -428,25 +459,35 @@ var 정산셈=(function(){
     var 줄=b.코드.filter(function(c){ var t=S.반표[c]||{}; return !찾 || (c+' '+(t.과목||'')+' '+(t.강사||'')).toLowerCase().indexOf(찾)>=0; });
     줄.sort(function(a,c){ return ((b.수[c]||0)>0)-((b.수[a]||0)>0) || a.localeCompare(c,'ko'); });
     var 몸=줄.map(function(c){
-      var t=S.반표[c]||{}, p=S.plan[c]||null, 과=C.과고반(c), 구=(p&&p.구분값)||{}, 값=p?p.값:'';
-      var 상=p?배지('저장됨','초'):배지('요금표 없음','빨');
+      var t=S.반표[c]||{}, p=S.plan[c]||null, 행=C.값줄들(p), 지금=C.표값(p,오늘(),오늘()), 옛꼴=!!(p && !(p.값들&&p.값들.length) && 행.length);
+      var 상=p?배지('저장됨','초'):배지('요금표 없음','빨'), 열=S.값줄폼===c, 전=(S.전원확인&&S.전원확인.c===c)?S.전원확인:null;
+      var 값글=행.map(function(q){ return '<div class="작">'+(q.부터<='2000-01-01'?'처음부터':esc(q.부터)+'부터')+' <b>'+돈(q.값)+'</b> · '+esc(q.대상||'전원')+(q.메모?' <span class="흐림">'+esc(q.메모)+'</span>':'')+'</div>'; }).join('')+
+        (옛꼴?'<div class="작 흐림">(옛 꼴 — 값 줄을 더하면 이 줄들과 함께 저장)</div>':'');
+      var 전글=전?'<div class="경고" style="margin-top:4px">이 반 기존 등록 <b>'+전.ids.length+'</b>줄의 적용 단가를 '+esc(전.옛글)+' → <b>'+돈(전.값)+'</b> 로 바꿀까요? ('+esc(전.부터)+'부터 · 그 앞 달 청구는 옛 값)'+(전.빈?' · 적용 단가가 빈 '+전.빈+'줄은 저절로 새 값':'')+
+        ' <button type="button" class="주" data-act="fr-all">바꾸기</button> <button type="button" data-act="fr-keep">그대로 두기</button></div>':'';
       return '<tr data-c="'+esc(c)+'"><td>'+esc(c)+(t.과목?'<div class="작">'+esc(t.과목)+(t.때?' · '+esc(t.때):'')+'</div>':'')+'</td>'+
         '<td class="좁">'+esc(t.강사||'')+'</td><td class="좁">'+esc(요일글(t))+'</td><td class="n">'+(b.수[c]||'')+'</td>'+
         '<td><select class="fp-way" aria-label="청구 방식"><option value="회당"'+((p&&p.방식==='월정액')?'':' selected')+'>회당</option><option value="월정액"'+((p&&p.방식==='월정액')?' selected':'')+'>월정액</option></select></td>'+
-        '<td><input class="돈 fp-val" inputmode="numeric" aria-label="1회 또는 월 값" value="'+(값?esc(돈(값)):'')+'"></td>'+
-        '<td class="좁">'+(과?'<input class="돈 fp-g1" inputmode="numeric" aria-label="기존 값" placeholder="기존 55,000" value="'+(숫(구['기존'])?esc(돈(구['기존'])):'')+'"> '+
-            '<input class="돈 fp-g2" inputmode="numeric" aria-label="재등록·신규 값" placeholder="신규 65,000" value="'+(숫(구['재등록·신규'])?esc(돈(구['재등록·신규'])):'')+'">':'<span class="작">-</span>')+'</td>'+
-        '<td><input type="month" class="fp-from" aria-label="적용 시작 달" value="'+esc((p&&p.적용부터)||이달)+'"></td>'+
-        '<td class="좁">'+상+((p&&p.옛값&&p.옛값.length)?'<div class="작">옛 값 '+p.옛값.length+'번</div>':'')+'</td>'+
-        '<td class="좁"><button type="button" data-act="fp-save">저장</button></td></tr>';
+        '<td class="n"><b>'+(지금.값?돈(지금.값):'-')+'</b><div class="작">새 등록 기준</div></td>'+
+        '<td>'+(값글||'<span class="작">값 줄 없음 — 「값 줄 더하기」</span>')+전글+'</td>'+
+        '<td class="좁">'+상+'</td>'+
+        '<td class="좁"><button type="button" data-act="fp-save">방식 저장</button> <button type="button" data-act="fp-open">'+(열?'닫기':'값 줄 더하기')+'</button></td></tr>'+
+        (열?'<tr class="폼" data-c="'+esc(c)+'"><td colspan="9"><div class="칸">'+
+          '<label>적용 시작일<input type="date" id="fr-from" value="'+esc(S.값줄부터||다음달1일())+'"></label>'+
+          '<label>1회 값(월정액이면 월 값)<input class="돈" id="fr-val" inputmode="numeric"></label>'+
+          '<label>적용 대상<select id="fr-who"><option>새 등록만</option><option>전원</option></select></label>'+
+          '<label>메모<input id="fr-memo" placeholder="예: 2027 수강료 조정"></label>'+
+          '<button type="button" class="주" data-act="fr-add">더하기</button></div>'+
+          '<div class="작" style="margin-top:6px">「새 등록만」 = 이날 뒤 새로 등록한(쉬었다 다시 온) 학생만 새 값 — 기존 학생은 등록 때 값 그대로. 「전원」 = 이날부터 반 모든 학생 — 더한 뒤 기존 학생 적용 단가를 바꿀지 한 번 더 묻습니다(안 누르면 그대로). 줄은 지우지 않고 더하기만 합니다.</div></td></tr>':'');
     }).join('');
     return '<div class="card"><h3>① 수강료표</h3>'+
-      '<div class="흐림" style="margin-bottom:8px">반마다 청구 방식과 1회 값(월정액이면 월 값)을 둡니다. 요일·개강·종강은 요금표에 함께 저장된 값을 씁니다(회수 자동 셈). '+
-      '학생 등록 줄에 1회 수강료가 있으면 그것이 먼저이고, 없을 때 이 표 값을 씁니다. 과고 반은 기존 / 재등록·신규 두 값을 둘 수 있습니다.</div>'+
+      '<div class="흐림" style="margin-bottom:8px">반마다 1회 값(월정액이면 월 값)을 <b>적용 시작일 · 대상</b>이 있는 줄로 둡니다 — 값이 바뀌면 줄을 더하고 옛 줄은 지우지 않습니다(옛 값이 기록으로 남음). '+
+      '학생을 등록할 때 그날의 값이 등록 줄 <b>적용 단가</b>로 복사되어 고정되고, 청구는 늘 적용 단가를 씁니다(수강료표를 고쳐도 기존 학생은 그대로 — 「전원」 줄을 더하고 「바꾸기」를 눌렀을 때만 바뀜). '+
+      '요일·개강·종강은 요금표에 함께 저장된 값을 씁니다(회수 자동 셈). 「지금 값」 = 오늘 새로 등록하는 학생의 값.</div>'+
       '<div class="줄"><input type="search" id="fe-find" placeholder="반·과목·강사 찾기" value="'+esc(S.찾기)+'" aria-label="찾기">'+
       '<span class="작">'+줄.length+'반 · 등록 학생 있는 반이 위</span></div>'+
-      '<div class="표"><table><thead><tr><th>반 (수업 코드)</th><th>강사</th><th>요일</th><th class="n">등록</th><th>방식</th><th>값 (원)</th><th>과고 구분값</th><th>적용부터</th><th>상태</th><th></th></tr></thead><tbody>'+
-      (몸||'<tr><td colspan="10" class="흐림">반이 없습니다.</td></tr>')+'</tbody></table></div></div>'+
+      '<div class="표"><table><thead><tr><th>반 (수업 코드)</th><th>강사</th><th>요일</th><th class="n">등록</th><th>방식</th><th class="n">지금 값</th><th>값 줄 (적용 시작일 · 대상)</th><th>상태</th><th></th></tr></thead><tbody>'+
+      (몸||'<tr><td colspan="9" class="흐림">반이 없습니다.</td></tr>')+'</tbody></table></div></div>'+새코드폼()+
       '<div class="card"><h3>할인 규칙</h3><div class="흐림">'+
       '· 1회 할인은 등록 줄마다 <b>하나만, 큰 것</b> — 과고 같은 기수 다섯 과목(수학·물리·화학·생명·지구)을 모두 들으면 과목마다 1회 10,000원(전과목 할인 — <b>2026-12-01 끝남</b>, 12월 청구부터 안 붙고 ③ 검산에 노랑 「할인 끝남」 · ②에서 어긋난 줄을 빨갛게 보임), 과대비(특목반)는 Q292 규칙으로 자동 — 과학 4 + 수학 2 이상 1회 40,000 · 과학 3 + 수학 3 47,500 · 그 밖 55,000 · 면접·기출은 할인 없음. ②의 손 고름이 규칙과 다르면 ③ 검산 빨강. 둘 다면 큰 할인만 씁니다.<br>'+
       '· 이 밖의 할인 칸은 없습니다(원장님 12-05). 달마다 학생 월 합에서 손으로 뺄 값이 있을 때만 ③ 「월 할인(손)」에 넣습니다 — 기본 0, 비율이면 100원 아래 버림. 할인은 0원 밑으로 내려가지 않습니다.<br>'+
@@ -455,17 +496,82 @@ var 정산셈=(function(){
       '· 달 중간에 들어온 학생은 그달 남은 수업 회수만 청구합니다(Q306).<br>'+
       '· 지난달 과납과, 청구 뒤에 넣은 <b>학원 휴강</b>으로 덜 한 수업은 다음 달 청구에서 자동으로 빼고(이월) 근거 문장에 남깁니다. 학생 결석은 이월하지 않습니다.</div></div>';
   }
+  function 다음달1일(){ var m=오늘().slice(0,7), y=+m.slice(0,4), mo=+m.slice(5,7)+1; if(mo>12){ mo=1; y++; } return y+'-'+C.두(mo)+'-01'; }
+  /* 12-05 4단계: 방식만 저장(값은 「값 줄 더하기」로) */
   async function 수강료저장(tr){
-    var c=tr.dataset.c, t=S.반표[c]||{}, p=S.plan[c]||null, 값=Math.max(0,돈읽기(tr.querySelector('.fp-val').value));
-    var g1=tr.querySelector('.fp-g1'), g2=tr.querySelector('.fp-g2'), 구={};
-    if(g1 && 돈읽기(g1.value)>0) 구['기존']=돈읽기(g1.value); if(g2 && 돈읽기(g2.value)>0) 구['재등록·신규']=돈읽기(g2.value);
-    var 방식=tr.querySelector('.fp-way').value, 부터=tr.querySelector('.fp-from').value||오늘().slice(0,7);
-    if(!값 && !Object.keys(구).length){ 말(c+': 값을 넣어 주세요.'); return; }
-    var 옛=(p&&p.옛값||[]).slice(); if(p && (숫(p.값)!==값 || p.방식!==방식)) 옛.push({값:숫(p.값),방식:p.방식||'회당',까지:부터});
-    var doc=Object.assign({},p||{코드:c,반이름:t.이름||c,과목:t.과목||'',강사:[]},{방식:방식,값:값,구분값:구,적용부터:부터,옛값:옛}); delete doc._id;   /* 요일·개강일·종강일·때·출처는 그대로 둠 */
+    var c=tr.dataset.c, p=S.plan[c]||null, 방식=tr.querySelector('.fp-way').value;
+    if(!p){ 말(c+': 먼저 「값 줄 더하기」로 값을 넣어 주세요.'); return; }
+    if(p.방식===방식){ 말(c+': 바뀐 것이 없습니다.'); return; }
+    var doc=Object.assign({},p,{방식:방식}); delete doc._id;
     말('저장하는 중…');
-    try{ await 저장('plan',[{id:p&&p._id?p._id:문서id(c),doc:doc,base:p?String(p.고친때||''):'',why:c+' '+방식+' '+(p?돈(p.값)+' → ':'')+돈(값)}]);
+    try{ await 저장('plan',[{id:p._id||문서id(c),doc:doc,base:String(p.고친때||''),why:c+' 방식 '+(p.방식||'회당')+' → '+방식}]);
       if(!/먼저 고친/.test(F('fe-msg').textContent)) 말(c+' 저장했습니다.'); 그리기(true); }catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
+  }
+  /* 값 줄 더하기 — 옛 줄은 그대로 두고 더함. 「지금 값」(값)·적용부터는 오늘 새 등록 기준으로 맞춰 둠(옛 화면·다른 곳이 읽는 칸) */
+  async function 값줄더하기(c){
+    var p=S.plan[c]||null, t=S.반표[c]||{}, 부터=(F('fr-from')||{}).value||'', 값=Math.max(0,돈읽기((F('fr-val')||{}).value)), 대상=(F('fr-who')||{}).value==='전원'?'전원':'새 등록만', 메모=((F('fr-memo')||{}).value||'').trim().slice(0,100);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(부터)){ 말('적용 시작일을 넣어 주세요.'); return; }
+    if(!(값>0)){ 말('1회 값을 넣어 주세요.'); return; }
+    var 행=C.값줄들(p).map(function(q){ return Object.assign({},q); });
+    if(행.some(function(q){ return q.부터===부터 && (q.대상||'전원')===대상 && 숫(q.값)===값; })){ 말('같은 줄이 이미 있습니다.'); return; }
+    행.push({부터:부터,값:값,대상:대상,메모:메모,만든때:지금때()});
+    var doc=Object.assign({},p||{코드:c,반이름:t.이름||c,과목:t.과목||'',강사:[],방식:'회당',구분값:{},옛값:[]},{값들:행}); delete doc._id;
+    var 지금=C.표값(doc,오늘(),오늘()); doc.값=지금.값||값; doc.적용부터=String((지금.줄&&지금.줄.부터>'2000-01-01'?지금.줄.부터:(doc.적용부터||오늘()))).slice(0,7);
+    말('저장하는 중…');
+    try{ await 저장('plan',[{id:p&&p._id?p._id:문서id(c),doc:doc,base:p?String(p.고친때||''):'',why:c+' 값 줄 '+부터+' '+돈(값)+' '+대상}]);
+      S.값줄폼=null; S.값줄부터=부터;
+      if(대상==='전원'){ var 고정=[], 빈=0, 옛={};
+        등록줄().forEach(function(r){ if(r.반!==c || C.반상태(r,부터)==='퇴원' || (r.시작||'')>=부터) return;
+          if(!(숫(r.단가)>0)){ 빈++; return; } var v=C.적용단가(r,부터); if(v===값) return; 고정.push(r.id); 옛[v]=(옛[v]||0)+1; });
+        S.전원확인=고정.length?{c:c,부터:부터,값:값,ids:고정,빈:빈,옛글:Object.keys(옛).map(function(v){ return 돈(v)+(옛[v]>1?'('+옛[v]+')':''); }).join(' · ')}:null;
+        말(c+' 값 줄을 더했습니다'+(고정.length?' — 아래에서 기존 학생 적용 단가를 바꿀지 고르세요.':(빈?' (적용 단가가 빈 '+빈+'줄은 저절로 새 값)':'.')));
+      } else if(!/먼저 고친/.test(F('fe-msg').textContent)) 말(c+' 값 줄을 더했습니다 — 기존 학생 적용 단가는 그대로입니다.');
+      그리기(true); }catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
+  }
+  /* 「전원」 줄 — 기존 학생 적용 단가 바꾸기(그날부터, 옛 값은 단가기록에 남음) */
+  async function 전원적용(){
+    var x=S.전원확인; if(!x) return;
+    var docs=x.ids.map(function(id){ var r=S.enroll[id], 기=(r.단가기록||[]).slice();
+      기.push({때:x.부터,옛:숫(r.단가),새:x.값,왜:'수강료표 전원 '+x.부터,적은때:지금때()});
+      var d=Object.assign({},r,{단가:x.값,단가기록:기}); delete d._id;
+      return {id:id,doc:d,base:String(r.고친때||''),why:(r.반||'')+' 적용 단가 '+돈(r.단가)+' → '+돈(x.값)+' ('+x.부터+'부터, 수강료표 전원)'}; });
+    말('바꾸는 중… '+docs.length+'줄');
+    try{ for(var i=0;i<docs.length;i+=300) await 저장('enroll',docs.slice(i,i+300));
+      S.전원확인=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말(x.c+' 기존 등록 '+docs.length+'줄의 적용 단가를 '+돈(x.값)+' 로 바꿨습니다('+x.부터+'부터).'); 그리기(true); }
+    catch(e){ 말('바꾸지 못했습니다 — '+잘못(e)); }
+  }
+  /* 새 반 코드(1월 수강료표 등) — 「때」(요일·시각)를 넣으면 길이 안내로 1회 값을 미리 채움(사람이 고침 · Q315·Q318 표 값이 기준) */
+  function 새코드폼(){
+    if(!원장()) return '';
+    var o=S.nc||{};
+    return '<div class="card"><h3>새 반 코드</h3><div class="칸">'+
+      '<label>코드<input id="nc-code" placeholder="예: HIG1-수학 심화E 공수1" value="'+esc(o.코드||'')+'"></label>'+
+      '<label>반 이름<input id="nc-name" value="'+esc(o.반이름||'')+'"></label>'+
+      '<label>과목<input id="nc-sub" value="'+esc(o.과목||'')+'"></label>'+
+      '<label>강사<input id="nc-t" placeholder="쉼표로" value="'+esc(o.강사||'')+'"></label>'+
+      '<label>때<input id="nc-when" placeholder="예: 토 15:00~17:30" value="'+esc(o.때||'')+'"></label>'+
+      '<label>개강일<input type="date" id="nc-s" value="'+esc(o.개강일||'')+'"></label><label>종강일<input type="date" id="nc-e" value="'+esc(o.종강일||'')+'"></label>'+
+      '<label>1회 값<input class="돈" id="nc-v" inputmode="numeric" value="'+(o.값?esc(돈(o.값)):'')+'"></label>'+
+      '<button type="button" class="주" data-act="nc-add">만들기</button></div>'+
+      '<div class="작" id="nc-hint" style="margin-top:6px">'+esc(o.안내||'코드와 「때」를 넣으면 수업 길이 안내로 1회 값을 미리 채웁니다(고칠 수 있음 — 실장님 수강료표 값이 기준).')+'</div></div>';
+  }
+  function 새코드값(){
+    var o=S.nc=S.nc||{}; ['코드:nc-code','반이름:nc-name','과목:nc-sub','강사:nc-t','때:nc-when','개강일:nc-s','종강일:nc-e'].forEach(function(kv){ var k=kv.split(':'); var el=F(k[1]); if(el) o[k[0]]=el.value.trim(); });
+    var v=돈읽기((F('nc-v')||{}).value); if(v && v!==o.자동) o.값=v;
+    var 안=C.길이안내(o.코드,{때:o.때,과목:o.과목,반이름:o.반이름});
+    if(안 && (!o.값 || o.값===o.자동)){ o.값=안; o.자동=안; }
+    o.안내=안?'길이 안내 '+돈(안)+'원(수업 '+C.길이분(o.때)+'분) — 다르면 고쳐 넣으세요.':(o.때&&!C.길이분(o.때)?'「때」 꼴: 요일 시:분~시:분':'이 묶음은 길이 안내가 없습니다 — 값을 넣어 주세요.');
+    var el=F('nc-v'); if(el && o.값) el.value=돈(o.값); var h=F('nc-hint'); if(h) h.textContent=o.안내;
+  }
+  async function 새코드저장(){
+    새코드값(); var o=S.nc||{}, c=(o.코드||'').trim();
+    if(!c){ 말('코드를 넣어 주세요.'); return; } if(S.plan[c]){ 말(c+' 은 이미 있습니다 — 위 표에서 값 줄을 더하세요.'); return; }
+    if(!(o.값>0)){ 말('1회 값을 넣어 주세요.'); return; }
+    var 요=String(o.때||'').replace(/[0-9].*$/,'').replace(/[^월화수목금토일]/g,''), 시작=o.개강일||오늘();
+    var doc={코드:c,반이름:o.반이름||c,과목:o.과목||'',강사:String(o.강사||'').split(/[,·]/).map(function(x){ return x.trim(); }).filter(Boolean),방식:'회당',값:o.값,구분값:{},옛값:[],
+      요일:요,때:o.때||'',개강일:o.개강일||'',종강일:o.종강일||'',적용부터:시작.slice(0,7),값들:[{부터:시작,값:o.값,대상:'전원',메모:'새 코드',만든때:지금때()}],출처:'홈페이지 정산 새 반 코드'};
+    말('저장하는 중…');
+    try{ await 저장('plan',[{id:문서id(c),doc:doc,base:'',why:'새 반 코드 '+c+' '+돈(o.값)}]); 반표만들기(); S.nc=null; 말(c+' 만들었습니다.'); 그리기(true); }catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
   }
 
   /* ② 수강 등록 */
@@ -479,21 +585,23 @@ var 정산셈=(function(){
       if(S.문제만 && !(다섯[r.id] || !숫(r.단가))) return false; return true; });
     var 문=0;
     function 한줄(r){
-      var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p,특별(학생키(r))), 할c=C.할인고름(r,단), 할=할c.액, 표시='';
+      var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p,특별(학생키(r)),오), 할c=C.할인고름(r,단,오.slice(0,7)), 할=할c.액, 표시='', 등때=p?C.표값(p,r.시작||오,r.시작||오).값:0;
       if(r.옛등록) 표시+=배지('옛 등록·청구 제외');
       else if(단.특별) 표시+=배지('특별 1회 값 '+돈(단.값)+' — 할인 없이','노');
-      else if(!숫(r.단가)){ 표시+=배지(p?'1회 비어 있음 → 요금표 '+돈(단.값):'1회 비어 있음','빨'); 문++; }
-      else if(p && 숫(p.값) && 단.값!==(r.구분&&p.구분값&&숫(p.구분값[r.구분])?숫(p.구분값[r.구분]):숫(p.값))) 표시+=배지('요금표와 다름','노');
+      else if(!숫(r.단가)){ 표시+=배지(p?'적용 단가 비어 있음 → 요금표(시작일 값) '+돈(단.값):'적용 단가 비어 있음','빨'); 문++; }
+      else if(p && 등때 && 숫(r.단가)!==등때 && !(r.구분&&p.구분값&&숫(p.구분값[r.구분])===숫(r.단가))) 표시+=배지('등록 때 요금표 값('+돈(등때)+')과 다름','노');
+      if((r.단가기록||[]).length) 표시+=배지('적용 단가 바뀜 '+r.단가기록.length+'번');
       if(다섯[r.id]){ 표시+=배지('다섯 과목 할인 '+돈(다섯[r.id].지금)+' → '+돈(다섯[r.id].맞음),'빨'); 문++; }
       if(할c.안씀.length) 표시+=배지('1회 할인은 큰 것 하나 — 안 씀: '+할c.안씀.join(', '));
+      if(할c.끝남) 표시+=배지('할인 끝남 — '+할c.끝남+'(2026-12-01 끝)','노');
       var 열린=S.편집===r.id;
       var tr='<tr data-id="'+esc(r.id)+'"'+(s==='퇴원'?' class="흐린"':'')+'><td>'+esc(S.보기==='반'?(r.이름||''):(r.반||''))+(S.보기==='반'&&r.학교?' <span class="작">'+esc(r.학교)+'</span>':'')+'</td>'+
-        '<td class="좁">'+esc(s)+'</td><td class="n">'+(숫(r.단가)?돈(r.단가):'-')+'</td><td class="n">'+(할?돈(할):'-')+(할c.사유?'<div class="작">'+esc(할c.사유)+'</div>':'')+'</td>'+
+        '<td class="좁">'+esc(s)+'</td><td class="n">'+(숫(r.단가)?돈(r.단가):'-')+(r.단가때?'<div class="작">'+esc(r.단가때)+'</div>':'')+'</td><td class="n">'+(할?돈(할):'-')+(할c.사유?'<div class="작">'+esc(할c.사유)+'</div>':'')+'</td>'+
         '<td class="n">'+(단.값?돈(Math.max(0,단.값-할)):'-')+'</td><td class="좁">'+esc(r.구분||'')+'</td><td class="좁">'+esc(r.시작||'')+'</td><td class="좁">'+esc(r.종료||'')+'</td>'+
         '<td>'+표시+'</td><td class="좁"><button type="button" data-act="en-edit">'+(열린?'닫기':'고치기')+'</button>'+
         (다섯[r.id]?' <button type="button" data-act="en-five">할인 맞추기</button>':'')+'</td></tr>';
       if(열린) tr+='<tr class="폼"><td colspan="10"><div class="칸">'+
-        '<label>1회 수강료(할인 전)<input class="돈" id="ef-p" inputmode="numeric" value="'+(숫(r.단가)?esc(돈(r.단가)):'')+'"></label>'+
+        '<label>적용 단가(1회, 할인 전)<input class="돈" id="ef-p" inputmode="numeric" value="'+(숫(r.단가)?esc(돈(r.단가)):'')+'"></label>'+
         '<label>1회 할인<input class="돈" id="ef-d" inputmode="numeric" value="'+(할?esc(돈(할)):'')+'"></label>'+
         '<label>할인 사유<input id="ef-dw" value="'+esc(r.할인사유||'')+'"></label>'+
         '<label>과대비 1회 값(비우면 규칙)<select id="ef-gd">'+과대비옵(r.과대비)+'</select></label>'+
@@ -523,7 +631,7 @@ var 정산셈=(function(){
       '<label class="작"><input type="checkbox" id="fe-old"'+(S.옛도?' checked':'')+'> 옛 등록 보기(기록, '+값들(S.enroll).filter(function(r){ return r.옛등록 && !r.취소; }).length+'줄)</label>'+
       '<span style="flex:1"></span><button type="button" class="주" data-act="en-new">'+(S.새등록?'새 등록 닫기':'새 등록')+'</button></div>'+새+
       '<div class="합"><span>보이는 줄 <b>'+줄.length+'</b></span><span>빨간 표시 <b>'+문+'</b></span></div>'+
-      '<div class="표"><table><thead><tr><th>'+(S.보기==='반'?'학생':'반')+'</th><th>상태</th><th class="n">1회(할인 전)</th><th class="n">1회 할인</th><th class="n">실제 1회</th><th>구분</th><th>시작</th><th>종료</th><th>표시</th><th></th></tr></thead><tbody>'+
+      '<div class="표"><table><thead><tr><th>'+(S.보기==='반'?'학생':'반')+'</th><th>상태</th><th class="n">적용 단가</th><th class="n">1회 할인</th><th class="n">실제 1회</th><th>구분</th><th>시작</th><th>종료</th><th>표시</th><th></th></tr></thead><tbody>'+
       (몸||'<tr><td colspan="10" class="흐림">새 등록 줄이 없습니다. 「새 등록」으로 넣으세요.</td></tr>')+'</tbody></table></div></div>';
   }
   function 과대비옵(v){ return '<option value="">규칙대로</option>'+C.과대비값.map(function(g){ return '<option value="'+g+'"'+(숫(v)===g?' selected':'')+'>'+돈(g)+'</option>'; }).join(''); }
@@ -560,12 +668,12 @@ var 정산셈=(function(){
       '<label>학생<select id="nf-who"><option value="">위에 이름을 적으세요</option></select></label>'+
       '<label>반 (요금표 '+Object.keys(S.plan).length+'개)<select id="nf-ban"><option value="">고르세요</option>'+반옵+'</select></label>'+
       '<label>구분<select id="nf-g"><option>기존</option><option>재등록·신규</option></select></label>'+
-      '<label>1회 수강료(할인 전)<input class="돈" id="nf-p" inputmode="numeric"></label>'+
+      '<label>적용 단가(1회, 할인 전)<input class="돈" id="nf-p" inputmode="numeric"></label>'+
       '<label>1회 할인<input class="돈" id="nf-d" inputmode="numeric"></label><label>할인 사유<input id="nf-dw"></label>'+
       '<label>과대비 1회 값(비우면 규칙)<select id="nf-gd">'+과대비옵('')+'</select></label>'+
       '<label>시작<input type="date" id="nf-s" value="'+esc(시작)+'"></label>'+
       '<button type="button" class="주" data-act="en-add">등록</button></div><div class="경고" id="nf-warn"></div>'+
-      '<div class="작">명단 = 학부모용 시트 「학생」 탭(+ 새로 등록한 학생). 시작일 기본 = 이달 1일(달 중간이면 그날로 — 남은 수업만 청구). 반을 고르면 요금표 값이 1회 수강료에 들어갑니다. 같은 학생의 같은 반이 이미 있으면 넣지 않습니다.</div></div>';
+      '<div class="작">명단 = 학부모용 시트 「학생」 탭(+ 새로 등록한 학생). 시작일 기본 = 이달 1일(달 중간이면 그날로 — 남은 수업만 청구). 반을 고르면 시작일의 요금표 값이 적용 단가로 들어가 고정됩니다(수강료표가 나중에 바뀌어도 이 학생은 그대로). 같은 학생의 같은 반이 이미 있으면 넣지 않습니다.</div></div>';
   }
   function 학생목록받기(){
     if(S.학생목록) return;
@@ -583,8 +691,11 @@ var 정산셈=(function(){
     if(맞.length===1 && !S.nf.k){ sel.value=맞[0].k; S.nf.k=맞[0].k; }
   }
   function 새반값(){
-    var c=((F('nf-ban')||{}).value||'').trim(), p=S.plan[c], g=(F('nf-g')||{}).value||'기존'; if(!c) return;
-    var 값=p ? ((C.과고반(c)&&p.구분값&&숫(p.구분값[g]))?숫(p.구분값[g]):숫(p.값)) : 0;
+    var c=((F('nf-ban')||{}).value||'').trim(), p=S.plan[c], g=(F('nf-g')||{}).value||'기존', s=(F('nf-s')||{}).value||오늘(); if(!c) return;
+    var 값=0, 근='';
+    if(p && C.과고반(c) && !(p.값들&&p.값들.length) && p.구분값 && 숫(p.구분값[g])){ 값=숫(p.구분값[g]); 근='구분값 '+g; }   /* 옛 꼴 과고 표 */
+    else if(p){ var t=C.표값(p,s,s); 값=t.값; 근='요금표 '+(t.줄&&t.줄.부터>'2000-01-01'?t.줄.부터+' '+(t.줄.대상||''):'')+' 값'; }
+    S.nf.채움=값; S.nf.근=근;
     if(F('nf-p')) F('nf-p').value=값?돈(값):'';
   }
   async function 새등록저장(){
@@ -595,6 +706,7 @@ var 정산셈=(function(){
     var 단=돈읽기(F('nf-p').value), 할=Math.max(0,돈읽기(F('nf-d').value)); if(할>단){ w.textContent='할인이 1회 수강료보다 큽니다.'; return; }
     var row={id:새id(k,'e'),학생:k,학생코드:x.c||'',이름:x.n,학교:x.s,반:반,상태:'수강',단가:단,할인:할,할인사유:할?(F('nf-dw').value||'').trim():'',과대비:숫((F('nf-gd')||{}).value)||0,구분:C.과고반(반)?(F('nf-g').value||'기존'):'',
       시작:F('nf-s').value||'',종료:'',담당:'',메모:'홈페이지 정산에서 등록',만든때:지금때(),plan:S.plan[반]?S.plan[반]._id:''};
+    if(단>0){ row.단가때=row.시작||오늘(); row.단가근거=(단===S.nf.채움&&S.nf.근)?S.nf.근+'(등록 때 복사)':'손으로 넣음'; }   /* 12-05 4단계 적용 단가 고정 */
     말('저장하는 중…');
     try{ await 저장('enroll',[{id:row.id,doc:row,base:'',why:'등록 '+반+' '+돈(단)+(할?'−'+돈(할):'')}]);
       S.nf.s=row.시작; 말(x.n+' · '+반+' 등록했습니다 — 같은 학생의 다른 반을 이어서 고르세요.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
@@ -610,6 +722,7 @@ var 정산셈=(function(){
     if(할>단 && 단>0){ w.textContent='할인이 1회 수강료보다 큽니다.'; return; }
     if(s && e && e<s){ w.textContent='종료일이 시작일보다 앞섭니다.'; return; }
     var 고칠={단가:단,할인:할,할인사유:할?(F('ef-dw').value||'').trim():'',과대비:숫((F('ef-gd')||{}).value)||0,상태:F('ef-st').value||'수강',시작:s,종료:e,메모:(F('ef-m').value||'').trim()};
+    var 앞r=S.enroll[id]||{}; if(숫(앞r.단가)!==단){ 고칠.단가기록=(앞r.단가기록||[]).concat([{때:'',옛:숫(앞r.단가),새:단,왜:'손 고침',적은때:지금때()}]); if(!앞r.단가때) 고칠.단가때=s||오늘(); if(!앞r.단가근거) 고칠.단가근거='손으로 넣음'; }   /* 손 고침 = 날 없는 기록(모든 달에 새 값) */
     if(F('ef-g')) 고칠.구분=F('ef-g').value;
     말('저장하는 중…');
     try{ await 등록고침(id,고칠); S.편집=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말('고쳤습니다.'); 그리기(true); }catch(er){ w.textContent='저장하지 못했습니다 — '+잘못(er); 말(''); }
@@ -651,6 +764,10 @@ var 정산셈=(function(){
         막수=미.filter(function(x){ return x.막; }).length, 노수=들.filter(function(x){ return x.검.노; }).length,
         빨수=미.filter(function(x){ return x.검.빨; }).length, 멈수=미.filter(function(x){ return x.검.멈; }).length,
         종수=미.reduce(function(a,x){ return a+x.결.뺀.filter(function(z){ return z.종강; }).length; },0);
+    var 반값={}; 미.forEach(function(x){ x.결.줄.forEach(function(z){ if(z.특별||!z.단가) return; var m=반값[z.반]=반값[z.반]||{}; m[z.단가]=(m[z.단가]||0)+1; }); });
+    var 섞=Object.keys(반값).filter(function(c){ return Object.keys(반값[c]).length>1; }).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+    var 섞글=섞.length?'<details style="margin:6px 0"><summary>'+배지('노랑','노')+' 같은 반인데 적용 단가가 다른 반 '+섞.length+'개 — 틀림 아님(등록 시기·할인), 확인용</summary>'+
+      섞.map(function(c){ return '<div class="작">'+esc(c)+': '+Object.keys(반값[c]).sort(function(a,b){ return b-a; }).map(function(v){ return 돈(v)+' × '+반값[c][v]+'명'; }).join(' · ')+'</div>'; }).join('')+'</details>':'';
     var 보일=미.filter(function(x){ return S.검거름==='막힘'?(x.막||x.검.빨):(S.검거름==='노랑'?(!x.막&&x.검.노):true); });
     var 쓰는반={}; 미.forEach(function(x){ x.결.줄.forEach(function(z){ 쓰는반[z.반]=1; }); x.결.뺀.forEach(function(z){ 쓰는반[z.반]=1; }); });
     var 반목=Object.keys(쓰는반).sort(function(a,b){ return a.localeCompare(b,'ko'); });
@@ -693,7 +810,7 @@ var 정산셈=(function(){
         '<span>'+배지('빨강 '+빨수+'명','빨')+' '+배지('멈춤 '+멈수+'명','빨')+' '+배지('노랑 '+노수+'명','노')+'</span>'+(막수?'<span class="경고">빠지는 학생 '+막수+'명</span>':'')+(종수?'<span class="작">종강 반이라 뺀 등록 '+종수+'줄</span>':'')+'</div>'+
       '<div class="흐림" style="margin:6px 0">검산: <b>빨강</b>은 나가지 않습니다(중복·과대비 규칙은 「이번만 예외」에 까닭을 적으면 나감). <b>멈춤</b>은 금액 칸을 비우고 멈춥니다(원장님 메모 기다림·보류 반). '+
         '<b>노랑</b>은 나가지만 「확정」을 한 번 더 누릅니다 — 길이 규칙과 다름(표 값 따름) · 표 값과 지난달 값이 다름 · 지난달보다 30% 넘게 바뀜 · 할인 끝남 · 손 고침 · 학생코드 없음.</div>'+
-      '<div class="줄">'+거름('모두','모두 '+미.length)+거름('막힘','빨강·멈춤 '+미.filter(function(x){ return x.막||x.검.빨; }).length)+거름('노랑','노랑 '+노수)+'</div>'+
+      섞글+'<div class="줄">'+거름('모두','모두 '+미.length)+거름('막힘','빨강·멈춤 '+미.filter(function(x){ return x.막||x.검.빨; }).length)+거름('노랑','노랑 '+노수)+'</div>'+
       '<div class="표"><table><thead><tr><th></th><th>학생</th><th>반 · 회수 × 실제 1회</th><th class="n">합</th><th>월 할인(손)</th><th>이월 차감</th><th class="n">청구</th><th>검산 · 근거</th></tr></thead><tbody>'+
       (미몸||'<tr><td colspan="8" class="흐림">이 달에 청구할 등록 줄이 없습니다.</td></tr>')+'</tbody></table></div>'+
       '<div class="줄" style="margin-top:10px"><button type="button" data-act="bl-draft"'+막+'>초안 저장</button>'+
@@ -1412,6 +1529,11 @@ var 정산셈=(function(){
     if(a==='reload'){ load(); return; }
     if(!S.옴) return;
     if(a==='fp-save') 수강료저장(tr);
+    else if(a==='fp-open'){ S.값줄폼=S.값줄폼===tr.dataset.c?null:tr.dataset.c; S.전원확인=null; 그리기(true); }
+    else if(a==='fr-add') 값줄더하기(tr.dataset.c);
+    else if(a==='fr-all') 전원적용();
+    else if(a==='fr-keep'){ var 그=S.전원확인; S.전원확인=null; 말(그?그.c+': 기존 학생 적용 단가는 그대로 둡니다.':''); 그리기(true); }
+    else if(a==='nc-add') 새코드저장();
     else if(a==='en-view'){ S.보기=b.dataset.v; 그리기(true); }
     else if(a==='en-edit'){ S.편집=S.편집===tr.dataset.id?null:tr.dataset.id; 그리기(true); }
     else if(a==='en-save') 등록저장(S.편집);
@@ -1482,7 +1604,8 @@ var 정산셈=(function(){
     if(id==='fe-bad'){ S.문제만=el.checked; 그리기(true); return; }
     if(id==='fe-old'){ S.옛도=el.checked; 그리기(true); return; }
     if(id==='nf-who'){ S.nf.k=el.value; return; }
-    if(id==='nf-s'){ S.nf.s=el.value; return; }
+    if(id==='nf-s'){ S.nf.s=el.value; 새반값(); return; }
+    if(/^nc-/.test(id||'')){ 새코드값(); return; }
     if(id==='fe-alim'||id==='pf-alim'){ S.알림=el.checked; return; }
     if(id==='rf-d'){ if(el.value){ S.환불날=el.value; 그리기(true); } return; }
     if(id==='nf-ban'||id==='nf-g'){ 새반값(); return; }

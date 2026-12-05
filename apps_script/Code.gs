@@ -1316,7 +1316,7 @@ function consultImport() {
  * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
 var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감', stu: '정산_학생', gs: '정산_결제선생', alias: '정산_별칭' };
 var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1, tpay: 1, stu: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund·fee_adjust 로만, close 는 fee_close 로만
-var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo'];     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
+var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
 var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
 var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
 
@@ -1670,6 +1670,92 @@ function feeGsCheck_run() {
   console.log('정산_별칭 ' + fRows_('alias').length + '줄 · 열쇠 있는 수납 ' + keyed + ' · 취소 표시 ' + undo);
   return n;
 }
+/* 12-05 정산 4단계 — 수강료표 「값 줄」(적용 시작일·대상) + 등록 줄 적용 단가 고정. 편집기에서:
+ *   feeRowsCheck_run()  — 확인만(아무것도 안 씀): 바꿀 요금표 줄·채울 등록 줄 수와 값 갈래를 로그로(학생 이름 안 찍음)
+ *   feeRowsApply_run()  — 적용: 정산_요금표·정산_등록을 사본 탭(「…_4단계전_MMdd_HHmm」)으로 남긴 뒤, 같은 줄의 자료(JSON)에 칸을 더함.
+ *                         옛 줄·옛 칸(값·적용부터·옛값·구분값·단가)은 지우지 않음. 두 번 돌려도 같은 결과(이미 된 줄은 건너뜀).
+ * 요금표 값들 = [{부터:'YYYY-MM-DD', 값, 대상:'전원'|'새 등록만', 메모}] — 그날의 값 = 대상이 맞는 줄 중 부터가 가장 늦은 것
+ *   (새 등록만 = 등록 시작일 ≥ 부터인 학생만). 화면(fee.html 정산셈 값줄들·표값)과 같은 셈.
+ * 등록 단가(= 적용 단가)가 비었으면 시작일의 요금표 값(구분 칸이 있으면 그 구분값)으로 채우고 단가때·단가근거를 더함. */
+var F_NEWSTART = '2026-07-01';   // 과고 구분값 「재등록·신규」의 적용 시작일(원장님 Q311·Q315 — 20·21기 정규 55,000 → 65,000 새 등록만)
+function fPlanRows_(p) {
+  if (!p) return [];
+  var by = function (a, b) { return a.부터 < b.부터 ? -1 : (a.부터 > b.부터 ? 1 : 0); };
+  if (Array.isArray(p.값들) && p.값들.length) return p.값들.filter(function (q) { return q && q.부터; }).slice().sort(by);
+  var g = p.구분값 || {}, a = Number(g['기존']) || 0, b = Number(g['재등록·신규']) || 0;
+  if (a && b) return [{ 부터: '2000-01-01', 값: a, 대상: '전원', 메모: '옮김: 과고 구분값 기존' }, { 부터: F_NEWSTART, 값: b, 대상: '새 등록만', 메모: '옮김: 과고 구분값 재등록·신규' }];
+  var rows = [], from = '2000-01-01';
+  (Array.isArray(p.옛값) ? p.옛값 : []).filter(function (q) { return q && q.까지 && Number(q.값) > 0; })
+    .sort(function (x, y) { return String(x.까지) < String(y.까지) ? -1 : 1; })
+    .forEach(function (q) { var to = String(q.까지).slice(0, 7) + '-01'; if (to > from) { rows.push({ 부터: from, 값: Number(q.값), 대상: '전원', 메모: '옮김: 옛 값' }); from = to; } });
+  var v = Number(p.값) || a || b;
+  if (v) rows.push({ 부터: from, 값: v, 대상: '전원', 메모: rows.length ? '옮김: 지금 값' : '옮김: 값' });
+  return rows;
+}
+function fPlanAt_(p, day, start) {
+  var rows = fPlanRows_(p), at = null;
+  rows.forEach(function (q) { var ok = q.대상 === '새 등록만' ? String(start || day) >= q.부터 : String(day) >= q.부터; if (ok) at = q; });
+  if (!at && rows.length) at = rows[0];
+  return { 값: at ? Number(at.값) || 0 : 0, 줄: at };
+}
+function fBackupTab_(tab, suffix) {
+  var ss = pBook_(), src = ss.getSheetByName(tab); if (!src) return '';
+  var name = tab + suffix; if (ss.getSheetByName(name)) return name;
+  var nr = src.getLastRow(), nc = src.getLastColumn(), v = nr && nc ? src.getRange(1, 1, nr, nc).getValues() : [];
+  var dst = ss.insertSheet(name); if (v.length) dst.getRange(1, 1, v.length, nc).setValues(v);
+  return name;
+}
+function fRowsMigrate_(apply) {
+  return fLocked_(function () {
+    var P = fOpen_('plan'), E = fOpen_('enroll'), now = new Date(), iso = now.toISOString(), who = '4단계 옮김(편집기)', today = tToday_();
+    var rep = { ok: true, 모드: apply ? '적용' : '확인만', 요금표: 0, 값들있음: 0, 값들만듦: 0, 꼴: {}, 등록: 0, 옛등록취소: 0, 단가있음: 0, 채움: 0, 요금표없음: 0, 값없음: 0, 채운값: {}, 근거: {}, 사본: [] };
+    var plans = {}, pChg = [], eChg = [];
+    Object.keys(P.at).forEach(function (id) {
+      var d = fDocAt_(P, id); if (!d) return; rep.요금표++; plans[d.코드 || id] = d;
+      if (Array.isArray(d.값들) && d.값들.length) { rep.값들있음++; return; }
+      var g = d.구분값 || {}, k = (Number(g['기존']) && Number(g['재등록·신규'])) ? '과고 구분값 둘' : ((Array.isArray(d.옛값) && d.옛값.length) ? '옛 값 있음' : '값 하나');
+      rep.꼴[k] = (rep.꼴[k] || 0) + 1;
+      var rows = fPlanRows_(d).map(function (q) { return { 부터: q.부터, 값: Number(q.값) || 0, 대상: q.대상, 메모: q.메모, 만든때: iso, 누가: who }; });
+      if (!rows.length) return;
+      d.값들 = rows; rep.값들만듦++; pChg.push({ id: id, doc: d });
+    });
+    Object.keys(E.at).forEach(function (id) {
+      var r = fDocAt_(E, id); if (!r) return; rep.등록++;
+      if (r.옛등록 || r.취소) { rep.옛등록취소++; return; }
+      if (Number(r.단가) > 0) { rep.단가있음++; return; }
+      var p = plans[r.반]; if (!p) { rep.요금표없음++; return; }
+      var g = p.구분값 || {}, v = 0, why = '';
+      if (r.구분 && Number(g[r.구분]) > 0) { v = Number(g[r.구분]); why = '구분값 ' + r.구분; }
+      else { var at = fPlanAt_(p, r.시작 || today, r.시작 || today); v = at.값; why = '요금표 ' + (at.줄 ? at.줄.부터 + ' ' + at.줄.대상 : '') + ' 값'; }
+      if (!(v > 0)) { rep.값없음++; return; }
+      rep.채움++; rep.채운값[v] = (rep.채운값[v] || 0) + 1; var wk = why.replace(/\d{4}-\d{2}-\d{2}/, function (m) { return m; }); rep.근거[wk] = (rep.근거[wk] || 0) + 1;
+      r.단가 = v; r.단가때 = r.시작 || today; r.단가근거 = why + ' (4단계 옮김)'; eChg.push({ id: id, doc: r });
+    });
+    if (!apply || (!pChg.length && !eChg.length)) return rep;
+    var suf = '_4단계전_' + Utilities.formatDate(now, 'Asia/Seoul', 'MMdd_HHmm');
+    rep.사본 = [fBackupTab_(F_TABS.plan, suf), fBackupTab_(F_TABS.enroll, suf)];
+    if (!rep.사본[0] || !rep.사본[1]) return { ok: false, error: 'no backup', 사본: rep.사본 };
+    pChg.forEach(function (x) { x.doc.고친때 = iso; x.doc.누가 = who; fPut_(P, x.id, x.doc, who, now); });
+    eChg.forEach(function (x) { x.doc.고친때 = iso; x.doc.누가 = who; fPut_(E, x.id, x.doc, who, now); });
+    if (pChg.length) fWrite_(P);
+    if (eChg.length) fWrite_(E);
+    fAudit_({ name: who }, '4단계 옮김', 'plan·enroll', '요금표 값들 ' + pChg.length + '줄 · 등록 단가 채움 ' + eChg.length + '줄 · 사본 ' + rep.사본.join(', '));
+    fAuditFlush_();
+    return rep;
+  });
+}
+function fRowsLog_(rep) {
+  console.log('[' + (rep.모드 || '') + '] ' + (rep.ok === false ? '멈춤 — ' + rep.error : '끝'));
+  console.log('요금표 ' + rep.요금표 + '줄 · 값들 이미 ' + rep.값들있음 + ' · 값들 만듦 ' + rep.값들만듦 + ' (' + Object.keys(rep.꼴 || {}).map(function (k) { return k + ' ' + rep.꼴[k]; }).join(' · ') + ')');
+  console.log('등록 ' + rep.등록 + '줄 · 옛등록/취소 ' + rep.옛등록취소 + ' · 단가 있음(그대로) ' + rep.단가있음 + ' · 단가 채움 ' + rep.채움 + ' · 요금표 없음 ' + rep.요금표없음 + ' · 값 없음 ' + rep.값없음);
+  console.log('채운 값: ' + Object.keys(rep.채운값 || {}).sort().map(function (k) { return k + '원 ' + rep.채운값[k] + '줄'; }).join(' · '));
+  console.log('근거: ' + Object.keys(rep.근거 || {}).map(function (k) { return k + ' ' + rep.근거[k]; }).join(' · '));
+  if (rep.사본 && rep.사본.length) console.log('사본 탭: ' + rep.사본.join(', '));
+  return rep;
+}
+function feeRowsCheck_run() { return fRowsLog_(fRowsMigrate_(false)); }
+function feeRowsApply_run() { return fRowsLog_(fRowsMigrate_(true)); }
+
 // 12-04 ⑦ 월 마감(Q12 ①): 끝난 달만. 요약 = 화면이 셈한 숫자들(이름 없음). 그 뒤 그달 고침은 서버가 거절 → 다음 달 「조정」 줄
 var F_SUM_KEYS = ['청구', '할인', '이월', '조정', '수납', '환불', '미수', '강사', '남음', '줄수'];
 function fClose_(b, me) {
