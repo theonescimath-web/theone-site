@@ -1316,7 +1316,7 @@ function consultImport() {
  * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
 var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감', stu: '정산_학생', gs: '정산_결제선생', alias: '정산_별칭' };
 var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1, tpay: 1, stu: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund·fee_adjust 로만, close 는 fee_close 로만
-var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
+var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows', 'views'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
 var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
 var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
 
@@ -1331,6 +1331,12 @@ function fee_(action, b) {
     if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
     var boss = me.role === '원장';
     if (action === 'fee_load') return fLoad_(boss);
+    var res = fDo_(action, b, me, boss);
+    if (res && res.ok) fViewsAfter_(action, b, res);                  // 12-05 5단계: 「보기_」 읽기 전용 탭(바뀐 것만, 실패해도 저장은 그대로)
+    return res;
+  } finally { fAuditFlush_(); pFlush_(); console.timeEnd('fee ' + action); P_REQ.on = false; }
+}
+function fDo_(action, b, me, boss) {
     if (action === 'fee_pay') return fPay_(b, me);
     if (action === 'fee_pay_many') return fPayMany_(b, me);        // 결제선생 맞대기 = 수납 입력이라 실장도
     if (action === 'fee_gs_save') return fGsSave_(b, me);          // 12-05 결제선생 파일 줄 저장(요약 카드) — 실장도
@@ -1343,7 +1349,6 @@ function fee_(action, b) {
     if (action === 'fee_close') return fClose_(b, me);
     if (action === 'fee_adjust') return fAdjust_(b, me);
     return { ok: false, error: 'unknown action' };
-  } finally { fAuditFlush_(); pFlush_(); console.timeEnd('fee ' + action); P_REQ.on = false; }
 }
 function fParse_(v) { try { var o = JSON.parse(String(v || '')); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null; } catch (err) { return null; } }
 // 탭 하나 읽기(요청에서 한 번): 줄 값 · ID → 줄 차례
@@ -1739,6 +1744,7 @@ function fRowsMigrate_(apply) {
     eChg.forEach(function (x) { x.doc.고친때 = iso; x.doc.누가 = who; fPut_(E, x.id, x.doc, who, now); });
     if (pChg.length) fWrite_(P);
     if (eChg.length) fWrite_(E);
+    try { rep.보기 = fViews_({ plan: pChg.length ? 1 : 0, enroll: eChg.length ? 1 : 0 }); } catch (err) { console.error('fee views migrate'); }
     fAudit_({ name: who }, '4단계 옮김', 'plan·enroll', '요금표 값들 ' + pChg.length + '줄 · 등록 단가 채움 ' + eChg.length + '줄 · 사본 ' + rep.사본.join(', '));
     fAuditFlush_();
     return rep;
@@ -1751,10 +1757,135 @@ function fRowsLog_(rep) {
   console.log('채운 값: ' + Object.keys(rep.채운값 || {}).sort().map(function (k) { return k + '원 ' + rep.채운값[k] + '줄'; }).join(' · '));
   console.log('근거: ' + Object.keys(rep.근거 || {}).map(function (k) { return k + ' ' + rep.근거[k]; }).join(' · '));
   if (rep.사본 && rep.사본.length) console.log('사본 탭: ' + rep.사본.join(', '));
+  if (rep.보기) console.log('보기_ 탭 다시: ' + Object.keys(rep.보기).map(function (k) { return k + ' ' + rep.보기[k] + '줄'; }).join(' · '));
   return rep;
 }
 function feeRowsCheck_run() { return fRowsLog_(fRowsMigrate_(false)); }
 function feeRowsApply_run() { return fRowsLog_(fRowsMigrate_(true)); }
+
+/* 12-05 정산 5단계 — 시트에서 읽기만 하는 「보기_」 탭 넷(원장님 Q7 ①). 원본(정산_* 의 자료 JSON)은 그대로, 서버가 칸으로 펴서 덮어씀.
+ *   보기_청구 · 보기_수납 ← 정산_청구 / 보기_등록 ← 정산_등록 / 보기_요금표 ← 정산_요금표
+ * 만드는 때: 화면 저장(fee_save plan·enroll · fee_bill · fee_pay · fee_pay_many · fee_refund · fee_adjust · fee_pay_undo)이 끝난 뒤 바뀐 탭만,
+ *   편집기 feeViews_run()(넷 다), 4단계 옮김 적용 · feeImport · codeRemap 뒤. 1줄 = 「여기서 고치지 마세요」 안내, 2줄 = 머리, 3줄부터 자료.
+ *   탭 보호는 「경고만」(원장 계정이 실수로 고치려 하면 경고). 만들다 실패해도 저장 응답은 그대로(로그만). 보기 탭을 지워도 다음 저장 때 다시 생김. */
+var F_VIEWS = { 청구: '보기_청구', 수납: '보기_수납', 등록: '보기_등록', 요금표: '보기_요금표' };
+var F_VIEW_NOTE = '읽기 전용 — 여기서 고치지 마세요. 홈페이지 정산(fee.html)에서 고치면 저장할 때마다 이 탭을 다시 만들어 덮습니다.';
+function fViewNum_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function fViewTxt_(v) { return cTxt_(Array.isArray(v) ? v.join(', ') : (v == null ? '' : v)); }
+function fViewDocs_(t) { var T = fOpen_(t), out = []; Object.keys(T.at).forEach(function (id) { var d = fDocAt_(T, id); if (d) out.push({ id: id, doc: d }); }); return out; }
+function fViewSort_(a, b) { for (var i = 0; i < a.length; i++) { var x = String(a[i]), y = String(b[i]); if (x !== y) return x < y ? -1 : 1; } return 0; }
+function fViewPay_(docs, today) {
+  var head = ['월', '갈', '학생코드', '이름', '학교', '반들', '회수합', '청구', '할인', '이월', '받은 돈', '환불', '남은 돈', '상태', '기한', '마지막 받은 날', '청구ID'];
+  var rows = [], keys = [], by = {};
+  docs.forEach(function (x) { by[x.id] = x.doc; });
+  docs.forEach(function (x) {
+    var d = x.doc, 줄 = Array.isArray(d.줄) ? d.줄 : [], 갈 = String(d.갈 || '청구'), src = d.원청구 ? by[d.원청구] || {} : {}, code = d.학생코드 || src.학생코드 || '';   // 환불 줄은 원청구의 학생코드
+    var paid = 0, last = '';
+    (Array.isArray(d.수납내역) ? d.수납내역 : []).forEach(function (q) { if (q && !q.취소) { paid += fViewNum_(q.액); if (String(q.날 || '') > last) last = String(q.날 || ''); } });
+    var 환 = (Array.isArray(d.환불) ? d.환불 : []).reduce(function (a, q) { return a + fViewNum_(q && q.액); }, 0);
+    var 청 = fViewNum_(d.청구), 회 = 줄.reduce(function (a, z) { return a + fViewNum_(z && z.회); }, 0);
+    var 할 = d.할인합 !== undefined ? fViewNum_(d.할인합) : 줄.reduce(function (a, z) { return a + fViewNum_(z && z.회) * fViewNum_(z && z.할인); }, 0) + fViewNum_(d.월할인);
+    var 반들 = 줄.length ? 줄.map(function (z) { return z && z.반; }).filter(Boolean).join(', ') : String(d.반 || '');
+    var 기한 = String(d.기한 || (d.월 ? d.월 + '-10' : '')), 남 = 갈 === '환불' ? 0 : Math.max(0, 청 - paid), st;
+    if (d.취소) st = '취소';
+    else if (갈 === '환불') st = '환불';
+    else if (갈 === '조정' && fViewNum_(d.크레딧) > 0) st = '돌려줄 돈 ' + fViewNum_(d.크레딧);
+    else if (paid >= 청) st = '완납';
+    else st = (기한 && today > 기한) ? '연체' : (paid > 0 ? '부분' : '미납');
+    rows.push([fViewTxt_(d.월), fViewTxt_(갈), fViewTxt_(code), fViewTxt_(d.이름), fViewTxt_(d.학교), fViewTxt_(반들), 회, 갈 === '환불' ? -fViewNum_(d.환불액) : 청, 할, fViewNum_(d.이월),
+               paid, 환, 남, fViewTxt_(st), fViewTxt_(기한), fViewTxt_(last), fViewTxt_(x.id)]);
+    keys.push([String(d.월 || ''), String(d.이름 || ''), x.id]);
+  });
+  return fViewOrder_(head, rows, keys, function (a, b) { return a[0] !== b[0] ? (a[0] < b[0] ? 1 : -1) : fViewSort_(a.slice(1), b.slice(1)); });   // 달은 최근 먼저
+}
+function fViewPaid_(docs) {
+  var head = ['받은 날', '학생코드', '이름', '월', '금액', '수단', '출처', '메모', '누가', '적은때', '취소', '청구ID'];
+  var rows = [], keys = [];
+  docs.forEach(function (x) {
+    var d = x.doc;
+    (Array.isArray(d.수납내역) ? d.수납내역 : []).forEach(function (q) {
+      if (!q) return;
+      var c = q.취소 ? ('취소 ' + String(q.취소.때 || '').slice(0, 10) + (q.취소.사유 ? ' · ' + q.취소.사유 : '')) : '';
+      rows.push([fViewTxt_(q.날), fViewTxt_(d.학생코드), fViewTxt_(d.이름), fViewTxt_(d.월), fViewNum_(q.액), fViewTxt_(q.수단), fViewTxt_(q.출처), fViewTxt_(q.메모), fViewTxt_(q.누가), fViewTxt_(q.적은때), fViewTxt_(c), fViewTxt_(x.id)]);
+      keys.push([String(q.날 || ''), String(q.적은때 || ''), x.id]);
+    });
+  });
+  return fViewOrder_(head, rows, keys, function (a, b) { return -fViewSort_(a, b); });       // 최근 받은 날 먼저
+}
+function fViewEnroll_(docs, today) {
+  var head = ['학생코드', '이름', '학교', '반(코드)', '시작', '종료', '적용 단가', '단가 정한 날', '단가 근거', '단가 바뀜', '할인', '할인 사유', '상태', '옛등록', '등록ID'];
+  var rows = [], keys = [];
+  docs.forEach(function (x) {
+    var d = x.doc, st = d.취소 ? '취소' : ((d.종료 && String(d.종료) <= today) ? '퇴원' : String(d.상태 || '수강'));
+    rows.push([fViewTxt_(d.학생코드), fViewTxt_(d.이름), fViewTxt_(d.학교), fViewTxt_(d.반), fViewTxt_(d.시작), fViewTxt_(d.종료), fViewNum_(d.단가), fViewTxt_(d.단가때), fViewTxt_(d.단가근거),
+               (Array.isArray(d.단가기록) ? d.단가기록.length : 0), fViewNum_(d.할인), fViewTxt_(d.할인사유), fViewTxt_(st), d.옛등록 ? cTxt_('옛 등록') : '', fViewTxt_(x.id)]);
+    keys.push([d.옛등록 ? 1 : 0, String(d.이름 || ''), String(d.반 || ''), String(d.시작 || ''), x.id]);
+  });
+  return fViewOrder_(head, rows, keys, fViewSort_);
+}
+function fViewPlan_(docs, today) {
+  var head = ['코드', '반이름', '과목', '강사', '요일', '때', '지금 1회 값', '값 줄(적용 시작일·대상)', '개강', '종강', '방식'];
+  var rows = [], keys = [];
+  docs.forEach(function (x) {
+    var d = x.doc, code = d.코드 || x.id, at = fPlanAt_(d, today, today);
+    var lines = fPlanRows_(d).map(function (q) { return (q.부터 <= '2000-01-01' ? '처음부터' : q.부터 + '부터') + ' ' + fViewNum_(q.값) + '원' + (q.대상 === '새 등록만' ? ' 새 등록만' : ''); }).join(' / ');
+    rows.push([fViewTxt_(code), fViewTxt_(d.반이름), fViewTxt_(d.과목), fViewTxt_(d.강사), fViewTxt_(d.요일), fViewTxt_(d.때), at.값, fViewTxt_(lines), fViewTxt_(d.개강일), fViewTxt_(d.종강일), fViewTxt_(d.방식)]);
+    keys.push([String(code)]);
+  });
+  return fViewOrder_(head, rows, keys, fViewSort_);
+}
+function fViewOrder_(head, rows, keys, cmp) {
+  var idx = rows.map(function (r, i) { return i; }).sort(function (a, b) { return cmp(keys[a], keys[b]); });
+  return { head: head, rows: idx.map(function (i) { return rows[i]; }) };
+}
+function fViewWrite_(name, v) {
+  var ss = pBook_(), sh = ss.getSheetByName(name), fresh = !sh;
+  if (!sh) sh = ss.insertSheet(name);
+  var w = v.head.length, when = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  var note = [F_VIEW_NOTE + ' · 만든 때 ' + when + ' · ' + v.rows.length + '줄'];
+  while (note.length < w) note.push('');
+  var all = [note, v.head].concat(v.rows), nr = sh.getLastRow(), lc = sh.getLastColumn(), nc = lc > w ? lc : w;   // 전보다 줄·칸이 줄어도 남지 않게 다 지우고 씀
+  if (nr) sh.getRange(1, 1, nr, nc).clearContent();
+  sh.getRange(1, 1, all.length, w).setValues(all);
+  if (fresh) {
+    try {
+      sh.setFrozenRows(2);
+      sh.getRange(2, 1, 1, w).setFontWeight('bold');
+      if (sh.protect) { var p = sh.protect(); p.setDescription('보기 탭 — fee.html 에서 고칩니다'); p.setWarningOnly(true); }
+    } catch (err) { console.error('view look ' + name); }
+  }
+  return v.rows.length;
+}
+// want: { pay:1, enroll:1, plan:1 } (없으면 넷 다). 잠금 안에서 부름. 돌려줌 { 탭이름: 줄 수 }
+function fViews_(want) {
+  want = want || { pay: 1, enroll: 1, plan: 1 };
+  var today = tToday_(), n = {};
+  console.time('fee views');
+  if (want.pay) { var P = fViewDocs_('pay'); n[F_VIEWS.청구] = fViewWrite_(F_VIEWS.청구, fViewPay_(P, today)); n[F_VIEWS.수납] = fViewWrite_(F_VIEWS.수납, fViewPaid_(P)); }
+  if (want.enroll) n[F_VIEWS.등록] = fViewWrite_(F_VIEWS.등록, fViewEnroll_(fViewDocs_('enroll'), today));
+  if (want.plan) n[F_VIEWS.요금표] = fViewWrite_(F_VIEWS.요금표, fViewPlan_(fViewDocs_('plan'), today));
+  console.timeEnd('fee views');
+  return n;
+}
+var F_VIEW_ON = { fee_bill: 'pay', fee_pay: 'pay', fee_pay_many: 'pay', fee_refund: 'pay', fee_adjust: 'pay', fee_pay_undo: 'pay' };
+function fViewsAfter_(action, b, res) {
+  var t = action === 'fee_save' ? String(b.t || '') : F_VIEW_ON[action];
+  if (t !== 'pay' && t !== 'enroll' && t !== 'plan') return;
+  if (action === 'fee_save' && !(res.docs && res.docs.length)) return;
+  if (action === 'fee_pay_many' && !res.n) return;
+  var want = {}; want[t] = 1;
+  try {
+    var r = fLocked_(function () { return fViews_(want); });
+    res.views = r && r.ok === false ? 'busy' : 'ok';
+  } catch (err) { console.error('fee views ' + action + ' ' + (err && err.message)); res.views = 'fail'; }
+}
+// 편집기에서: feeViews_run() — 보기_ 탭 넷을 다시 만듦(로그엔 탭 이름·줄 수만)
+function feeViews_run() {
+  var r = fLocked_(function () { return fViews_(); });
+  if (r && r.ok === false) { console.log('잠금 못 잡음 — 잠시 뒤 다시'); return r; }
+  Object.keys(r).forEach(function (k) { console.log(k + ' ' + r[k] + '줄'); });
+  return r;
+}
 
 // 12-04 ⑦ 월 마감(Q12 ①): 끝난 달만. 요약 = 화면이 셈한 숫자들(이름 없음). 그 뒤 그달 고침은 서버가 거절 → 다음 달 「조정」 줄
 var F_SUM_KEYS = ['청구', '할인', '이월', '조정', '수납', '환불', '미수', '강사', '남음', '줄수'];
@@ -1823,6 +1954,7 @@ function feeImport() {
   });
   raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();   // 이름이 든 원문 지움
   console.log((said.join(' · ') || '없음') + ' 넣음 · 읽지 못한 줄 ' + bad + '개 · 가져오기 탭 비움');
+  if (put) { try { fViews_({ pay: by.pay ? 1 : 0, enroll: by.enroll ? 1 : 0, plan: by.plan ? 1 : 0 }); } catch (err) { console.error('fee views import'); } }
   return put;
 }
 
@@ -2418,6 +2550,7 @@ function codeRemap(dir) {
     var after = crLinks_();
     console.log('연결 뒤: 줄 ' + after.줄 + ' · 사용 ' + after.사용 + ' · 이어짐 ' + after.이어짐 +
                 (after.줄 === before.줄 && after.사용 === before.사용 && after.이어짐 === before.이어짐 ? ' — 같음' : ' — ★ 다름: 되돌리기 검토'));
+    if (!check) { try { fViews_(); console.log('보기_ 탭 다시 만듦'); } catch (err) { console.error('fee views remap'); } }   // 12-05 보기_ 탭은 remap 대상 아님 — 원본에서 다시
     if (!check) pLog_('code_remap_' + (dir === 'back' ? 'back' : 'fwd'));
     return { ok: true, dir: dir, n: T.n, before: before, after: after, tabs: tabs };
   } finally { if (!check) lock.releaseLock(); }
