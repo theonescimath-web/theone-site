@@ -1316,7 +1316,7 @@ function consultImport() {
  * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
 var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감', stu: '정산_학생', gs: '정산_결제선생', alias: '정산_별칭' };
 var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1, tpay: 1, stu: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund·fee_adjust 로만, close 는 fee_close 로만
-var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows', 'views'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
+var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows', 'views', 'gs_up'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
 var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
 var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
 
@@ -1348,7 +1348,24 @@ function fDo_(action, b, me, boss) {
     if (action === 'fee_refund') return fRefund_(b, me);
     if (action === 'fee_close') return fClose_(b, me);
     if (action === 'fee_adjust') return fAdjust_(b, me);
+    if (action === 'fee_gs_tel') return fGsTel_(b, me);            // 12-05 결제선생 청구서 올리기 파일 — 원장만
     return { ok: false, error: 'unknown action' };
+}
+// 12-05 원장님 「우리 홈피에서도 양식 다운로드해서 결제선생에 입력가능하게」: 학생코드들 → 보호자 번호(010-1234-5678 꼴). 퇴원·번호 없음은 뺌. 원장만, 감사 기록에 수만 남김
+function fGsTel_(b, me) {
+  var want = Array.isArray(b.codes) ? b.codes.slice(0, 800).map(function (c) { return str_(c, 40); }).filter(Boolean) : [];
+  if (!want.length) return { ok: false, error: 'bad' };
+  var set = {}, tel = {};
+  want.forEach(function (c) { set[c] = 1; });
+  pRowsT_('학생').forEach(function (r) {
+    var c = String(r['학생코드'] || '');
+    if (!set[c] || r['상태'] === '퇴원') return;
+    var t = pTel_(r['보호자번호'] || '');
+    if (/^01\d{8,9}$/.test(t)) tel[c] = t.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+  });
+  fAudit_(me, '번호', '결제선생 올리기 파일', want.length + '명 중 ' + Object.keys(tel).length + '명');
+  pLog_('f_gs_tel');
+  return { ok: true, tel: tel };
 }
 function fParse_(v) { try { var o = JSON.parse(String(v || '')); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null; } catch (err) { return null; } }
 // 탭 하나 읽기(요청에서 한 번): 줄 값 · ID → 줄 차례

@@ -1128,7 +1128,7 @@ var 정산셈=(function(){
       (미몸||'<tr><td colspan="8" class="흐림">이 달에 청구할 등록 줄이 없습니다.</td></tr>')+'</tbody></table></div>'+
       '<div class="줄" style="margin-top:10px"><button type="button" data-act="bl-draft"'+막+'>초안 저장</button>'+
       '<label class="작"><input type="checkbox" id="fe-alim"'+(S.알림?' checked':'')+'> 확정 때 학부모 알림톡(수강료 청구)</label><span style="flex:1"></span>'+
-      '<button type="button" class="'+(확?'sure':'주')+'" data-act="bl-go"'+(들.length&&!S.확정중&&!닫?'':' disabled')+'>'+(S.확정중?'만드는 중…':(확?'정말 확정 — '+들.length+'명 · '+돈(합)+'원'+(노수?' · 노랑 '+노수+'명 포함':'')+(막수?' · 빨강·멈춤 '+막수+'명 빠짐':''):'확정 → 청구 줄 만들기'))+'</button></div></div>';
+      '<button type="button" class="'+(확?'sure':'주')+'" data-act="bl-go"'+(들.length&&!S.확정중&&!닫?'':' disabled')+'>'+(S.확정중?'만드는 중…':(확?'정말 확정 — '+들.length+'명 · '+돈(합)+'원'+(노수?' · 노랑 '+노수+'명 포함':'')+(막수?' · 빨강·멈춤 '+막수+'명 빠짐':''):'확정 → 청구 줄 만들기'))+'</button></div></div>'+결제선생올림판(월);
   }
   function 검산글(x){ var 검=x.검;
     if(!검.목.length) return '<div>'+배지('검산 통과','초')+'</div>';
@@ -1651,6 +1651,79 @@ var 정산셈=(function(){
 
   /* ---- CSV 내려받기 (★14 학생 이름 넣음 — 원장님 PC 에만) ---- */
   function 셀(v){ if(typeof v==='number') return String(v); var t=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
+  /* 12-05 원장님(결제선생에서 본 것 ①): 결제선생 「청구서 관리 › 가져오기 › 엑셀 가져오기」 양식(탭 「청구서발송양식」 — 수취인 · 전화번호 · 청구금액 · 청구사유 · 안내메세지) 그대로 xlsx.
+     확정한 이 달 청구 줄 중 남은 돈이 있는 줄만, 금액 = 남은 돈. 번호는 서버(fee_gs_tel, 원장만)가 학생 탭 보호자 번호에서 줌 — 화면·파일 밖에 남기지 않음. 손 입력 오타(파기 「입력 오류」)를 줄이는 게 목적 */
+  var 양식머리=['수취인(선택입력항목)\n\n','전화번호(필수항목)\n\n*예시) 다음과같이 입력해주세요.\n010-1234-1234 또는 01012341234.','청구금액(필수항목)\n\n*예시) 다음과 같이 입력해주세요.\n150,000 또는 150000\n','청구사유(필수항목-100자 이내)\n\n*일부 특수문자와 이모지는 업로드되지 않습니다.',"안내메세지(선택입력항목-500자 이내)\n\n*안내메시지를 사용 하시려면 설정->청구서 발송관리->안내메시지를 '사용'으로 설정을 변경해주세요.\n*일부 특수문자와 이모지는 업로드되지 않습니다."];
+  function 올림줄(월){ return 값들(S.pay).filter(function(r){ return !r.취소 && r.갈==='청구' && r.월===월 && C.남은돈(r)>0; }).sort(이름순); }
+  function 순한글(t){ return String(t||'').replace(/[·•]/g,',').replace(/[^가-힣ㄱ-ㅎA-Za-z0-9 ,.\/()\-+%~]/g,' ').replace(/\s+/g,' ').trim(); }
+  function 청구사유(r){
+    var 머=Number(String(r.월||'').slice(5,7))+'월 ', 꼬=' 수강료';
+    var 줄=(r.줄&&r.줄.length?r.줄:[{반:r.반}]).map(function(z){ var p=S.plan[z.반]; return 순한글((p&&p.반이름)||z.반||'')+(숫(z.회)?' '+숫(z.회)+'회':''); }).filter(Boolean);
+    for(var n=줄.length;n>=1;n--){ var t=머+줄.slice(0,n).join(' / ')+(n<줄.length?' 외 '+(줄.length-n)+'반':'')+꼬; if(t.length<=100) return t; }
+    return (머+줄[0]).slice(0,100-꼬.length)+꼬;
+  }
+  function 결제선생올림판(월){
+    if(!원장()) return '';
+    var 줄=올림줄(월), 합=줄.reduce(function(a,r){ return a+C.남은돈(r); },0), 겹={}, 겹n=0;
+    줄.forEach(function(r){ var k=r.학생||r.이름; 겹[k]=(겹[k]||0)+1; if(겹[k]===2) 겹n++; });
+    return '<div class="card"><h3>결제선생 올리기 파일 — '+esc(월)+'</h3>'+
+      '<div class="흐림" style="margin-bottom:8px">확정한 이 달 청구 중 남은 돈이 있는 줄을 결제선생 「청구서 관리 › 가져오기 › 엑셀 가져오기」 양식 그대로 내려받습니다(전화번호 = 학생 탭 보호자 번호, 금액 = 남은 돈, 청구사유 = 「12월 반 회수 / … 수강료」 100자 안). 받은 파일을 결제선생에 올리고, 결제선생 미리보기에서 한 번 더 보고 보내세요.</div>'+
+      (됨('gs_up')?'':'<div class="경고">'+esc(옛서버)+'</div>')+
+      '<div class="합"><span>올릴 줄 <b>'+줄.length+'</b></span><span>금액 합 <b>'+돈(합)+'</b>원</span>'+(겹n?'<span class="경고">한 학생 두 줄 이상 '+겹n+'명(달 중간 추가 등) — 청구서도 따로 나갑니다</span>':'')+'</div>'+
+      '<div class="칸"><label style="flex:1 1 420px">안내메세지(선택 · 500자 안 · 모든 줄 같음)<input id="gs-up-msg" maxlength="500" placeholder="비우면 없음" value="'+esc(S.올림글||'')+'"></label>'+
+      '<button type="button" class="주" data-act="gs-up"'+(줄.length&&됨('gs_up')&&!S.올림중?'':' disabled')+'>'+(S.올림중?'만드는 중…':'결제선생 양식 xlsx 내려받기')+'</button></div><div class="경고" id="gs-up-warn"></div></div>';
+  }
+  function crc32(u){ var t=crc32.t, x=0xFFFFFFFF; if(!t){ t=crc32.t=new Uint32Array(256); for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; } }
+    for(var i=0;i<u.length;i++) x=t[(x^u[i])&0xFF]^(x>>>8); return (x^0xFFFFFFFF)>>>0; }
+  function zip묶음(files){
+    var en=new TextEncoder(), 앞=[], 뒤=[], off=0;
+    files.forEach(function(f){ var nm=en.encode(f.이름), d=typeof f.내용==='string'?en.encode(f.내용):f.내용, crc=crc32(d), h=new DataView(new ArrayBuffer(30)), c=new DataView(new ArrayBuffer(46));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(10,0,true); h.setUint16(12,0x21,true); h.setUint32(14,crc,true); h.setUint32(18,d.length,true); h.setUint32(22,d.length,true); h.setUint16(26,nm.length,true);
+      c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(14,0x21,true); c.setUint32(16,crc,true); c.setUint32(20,d.length,true); c.setUint32(24,d.length,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+      앞.push(new Uint8Array(h.buffer),nm,d); 뒤.push(new Uint8Array(c.buffer),nm); off+=30+nm.length+d.length; });
+    var cs=뒤.reduce(function(a,x){ return a+x.length; },0), e=new DataView(new ArrayBuffer(22));
+    e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
+    return new Blob(앞.concat(뒤,[new Uint8Array(e.buffer)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  function xlsx만들기(탭,rows,너비){
+    var ss=[], ssi={}, X=function(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+    function 번(t){ t=String(t==null?'':t); if(!(t in ssi)){ ssi[t]=ss.length; ss.push(t); } return ssi[t]; }
+    var 열=function(i){ return String.fromCharCode(65+i); };
+    var 몸=rows.map(function(r,ri){ return '<row r="'+(ri+1)+'"'+(ri===0?' ht="96" customHeight="1"':'')+'>'+r.map(function(v,ci){ if(v===''||v==null) return ''; return '<c r="'+열(ci)+(ri+1)+'" t="s" s="'+(ri===0?1:2)+'"><v>'+번(v)+'</v></c>'; }).join('')+'</row>'; }).join('');
+    var NS='http://schemas.openxmlformats.org/', 머='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    return zip묶음([
+      {이름:'[Content_Types].xml',내용:머+'<Types xmlns="'+NS+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>'},
+      {이름:'_rels/.rels',내용:머+'<Relationships xmlns="'+NS+'package/2006/relationships"><Relationship Id="rId1" Type="'+NS+'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+      {이름:'xl/workbook.xml',내용:머+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+NS+'officeDocument/2006/relationships"><sheets><sheet name="'+X(탭)+'" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+      {이름:'xl/_rels/workbook.xml.rels',내용:머+'<Relationships xmlns="'+NS+'package/2006/relationships"><Relationship Id="rId1" Type="'+NS+'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'+
+        '<Relationship Id="rId2" Type="'+NS+'officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="'+NS+'officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>'},
+      {이름:'xl/styles.xml',내용:머+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts>'+
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'+
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+        '<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
+      {이름:'xl/worksheets/sheet1.xml',내용:머+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main"><cols>'+너비.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols><sheetData>'+몸+'</sheetData></worksheet>'},
+      {이름:'xl/sharedStrings.xml',내용:머+'<sst xmlns="'+NS+'spreadsheetml/2006/main" count="'+ss.length+'" uniqueCount="'+ss.length+'">'+ss.map(function(t){ return '<si><t xml:space="preserve">'+X(t)+'</t></si>'; }).join('')+'</sst>'}
+    ]);
+  }
+  async function 결제선생올림(월){
+    var w=F('gs-up-warn'), 줄=올림줄(월), 글=String((F('gs-up-msg')||{}).value||'').trim().slice(0,500); S.올림글=글;
+    if(!줄.length){ if(w) w.textContent='올릴 줄이 없습니다.'; return; }
+    var 코=[]; 줄.forEach(function(r){ var c=r.학생코드||(/^S[A-Z0-9]{8}$/.test(String(r.학생||''))?r.학생:''); r._코=c; if(c && 코.indexOf(c)<0) 코.push(c); });
+    S.올림중=true; 말('번호 받는 중…');
+    try{
+      var res=코.length?await call({action:'fee_gs_tel',codes:코}):{tel:{}}, tel=(res&&res.tel)||{};
+      var 몸=[], 빠=[];
+      줄.forEach(function(r){ var t=r._코?tel[r._코]:''; if(!t){ 빠.push(r.이름||'?'); return; } 몸.push([순한글(r.이름||''),t,String(C.남은돈(r)),청구사유(r),글?순한글(글).slice(0,500):'']); });
+      if(!몸.length){ S.올림중=false; if(w) w.textContent='보호자 번호가 있는 학생이 없습니다 — 학생 탭 「보호자번호」를 채워 주세요.'; 말(''); 그리기(true); return; }
+      var 이름='결제선생_청구서_'+월+'.xlsx', blob=xlsx만들기('청구서발송양식',[양식머리].concat(몸),[19.44,24,22,42.22,61.78]);
+      var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=이름; document.body.appendChild(a); a.click(); S.올림파일=blob;
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+      S.올림중=false; 그리기(true);
+      말(이름+' 내려받았습니다 — '+몸.length+'줄 · '+돈(몸.reduce(function(a,r){ return a+Number(r[2]); },0))+'원'+(빠.length?' · 보호자 번호 없어 빠진 '+빠.length+'명: '+빠.slice(0,8).join(', ')+(빠.length>8?' 외':''):'')+'. 학생 번호가 들어 있으니 결제선생에 올린 뒤 지우세요.');
+    }catch(e){ S.올림중=false; 그리기(true); 말('만들지 못했습니다 — '+잘못(e)); }
+  }
   function CSV받기(이름,rows){
     var t='﻿'+rows.map(function(r){ return r.map(셀).join(','); }).join('\r\n');
     try{ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})); a.download=이름; document.body.appendChild(a); a.click();
@@ -1889,6 +1962,7 @@ var 정산셈=(function(){
     else if(a==='tp-save') 강사정산저장(S.월);
     else if(a==='tp-csv') CSV강사(S.월);
     else if(a==='csv-bill') CSV청구(S.월);
+    else if(a==='gs-up') 결제선생올림(S.월);
     else if(a==='csv-pay') CSV수납(S.월);
     else if(a==='aj-add') 조정넣기();
     else if(a==='cl-go'){ if(S.마감확인>Date.now()) 마감하기(S.월); else { S.마감확인=Date.now()+6000; 그리기(true); setTimeout(function(){ if(S.마감확인 && S.마감확인<=Date.now()){ S.마감확인=0; 그리기(); } },6100); } }
