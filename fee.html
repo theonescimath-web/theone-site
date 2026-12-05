@@ -44,6 +44,8 @@
 #feview td.n,#feview th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #feview td.좁{white-space:nowrap}
 #feview tr.묶음 td{background:var(--rose,#eef4fc);font-weight:700}
+#feview tr.bl-block td{background:#fdeeee}
+#feview tr.bl-yel td{background:#fff8e0}
 #feview tr.흐린 td{opacity:.55}
 #feview tr.폼 td{background:var(--soft,#f6f6f8)}
 #feview .배지{display:inline-block;font-size:11.5px;border-radius:999px;padding:0 7px;border:1px solid var(--line,#d1d5db);margin:1px 3px 1px 0;white-space:nowrap}
@@ -130,7 +132,7 @@ var 정산셈=(function(){
       var b=기별[g.기]=기별[g.기]||{줄:[],과목:{}}; b.줄.push(r); b.과목[g.과목]=1; });
     Object.keys(기별).forEach(function(기){ var b=기별[기], 다=다섯.every(function(q){ return b.과목[q]; });
       b.줄.forEach(function(r){ var 할=숫(r.할인);
-        if(다 && !할) 일.push({id:r.id,반:r.반,지금:할,맞음:10000,사유:다섯사유});
+        if(다 && !할 && !끝난할인(다섯사유,String(오늘||'').slice(0,7))) 일.push({id:r.id,반:r.반,지금:할,맞음:10000,사유:다섯사유});   /* 12-05 Q315 전과목 할인 12-01 끝 — 더는 넣으라고 안 함 */
         else if(!다 && 할 && r.할인사유===다섯사유) 일.push({id:r.id,반:r.반,지금:할,맞음:0,사유:''}); }); });
     return 일;
   }
@@ -144,15 +146,77 @@ var 정산셈=(function(){
     var 구=plan.구분값||{}; if(r.구분 && 숫(구[r.구분])>0) return {값:숫(구[r.구분]),곳:'요금표 '+r.구분};
     return {값:숫(plan.값),곳:숫(plan.값)?'요금표':''};
   }
-  /* 12-04 ★5 1회 할인은 하나만(큰 것) — 등록 줄 할인(다섯 과목·기타)과 과대비 손 고름(1회 45,000 / 47,500 — Q292 답 전까지 규칙 없이 손으로) 중. 특별 값이면 할인 없음 */
-  var 과대비값=[45000,47500];
-  function 할인고름(r,단){
-    if(단.특별) return {액:0,사유:'',안씀:[]};
-    var 후=[]; if(숫(r.할인)>0) 후.push({액:숫(r.할인),사유:r.할인사유||''});
-    var g=숫(r.과대비); if(g>0 && 단.값>g) 후.push({액:단.값-g,사유:'과대비 1회 '+돈(g)});
+  /* 12-04 ★5 1회 할인은 하나만(큰 것) — 등록 줄 할인(다섯 과목·기타)과 과대비 중. 특별 값이면 할인 없음
+     12-05 Q292 ①: 과대비(특목반 SPC) 1회 값은 규칙 — 과학(물·화·생·지) 4 + 수학 2 이상 40,000 · 과학 3 + 수학 3 47,500 · 그 밖 55,000 · 면접·기출은 안 셈(할인 없음).
+     등록 줄의 손 고름(과대비)이 있으면 그 값을 쓰되 규칙과 다르면 검산 빨강(이번만 예외 + 까닭이어야 나감).
+     12-05 Q315: 전과목(다섯 과목) 할인은 2026-12-01 끝 — 끝난 날 ≤ 청구 달 1일이면 안 붙고 검산 노랑 「할인 끝남」 */
+  var 과대비값=[40000,47500];
+  var 할인끝={'다섯 과목 할인':'2026-12-01','전과목 할인':'2026-12-01'};
+  function 끝난할인(사유,월){ var e=할인끝[String(사유||'').trim()]; return !!(e && 월 && e<=월+'-01'); }
+  var 과학말=/물리|화학|생명|지구/, 수학말=/공수|대수|미적|확통|기하|수학/, 뺄말=/면접|기출/;
+  function 과대비반(반,plan){ var c=String(반||''); return /^SPC-/.test(c) || /과대비|특목반/.test(c+' '+((plan&&plan.반이름)||'')); }
+  function 과목갈래(반,plan){ var t=((plan&&plan.과목)||'')+' '+String(반||'').replace(/^SPC-/,''); if(뺄말.test(t)) return ''; return 과학말.test(t)?'과학':(수학말.test(t)?'수학':''); }
+  function 과대비규칙(과,수){ return (과>=4&&수>=2)?40000:((과>=3&&수>=3)?47500:55000); }
+  function 할인고름(r,단,월,과규){
+    if(단.특별) return {액:0,사유:'',안씀:[],끝남:''};
+    var 후=[], 끝남='';
+    if(숫(r.할인)>0){ if(끝난할인(r.할인사유,월)) 끝남=String(r.할인사유).trim(); else 후.push({액:숫(r.할인),사유:r.할인사유||''}); }
+    var 손g=숫(r.과대비), g=손g||(과규?과규.값:0);
+    if(g>0 && 단.값>g) 후.push({액:단.값-g,사유:'과대비 1회 '+돈(g)+(!손g&&과규&&과규.글?' ('+과규.글+')':'')});
     후.sort(function(a,b){ return b.액-a.액; });
     var 큰=후[0]||{액:0,사유:''};
-    return {액:Math.min(큰.액,단.값),사유:큰.사유,안씀:후.slice(1).map(function(q){ return (q.사유||'할인')+' '+돈(q.액); })};
+    return {액:Math.min(큰.액,단.값),사유:큰.사유,안씀:후.slice(1).map(function(q){ return (q.사유||'할인')+' '+돈(q.액); }),끝남:끝남};
+  }
+  /* 12-05 Q315·Q318 수업 길이 → 1회 값 「안내」(막지 않음 — 수강료표 값이 기준). 「때」의 첫 시각 범위로 길이를 셈. 모르는 묶음·청운고(원장님 보류)는 null */
+  function 길이분(때){ var m=String(때||'').match(/(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/); if(!m) return 0; var a=+m[1]*60+ +m[2], b=+m[3]*60+ +m[4]; if(b<=a) b+=1440; return b-a; }
+  function 길이안내(코드,plan){
+    var c=String(코드||''), 분=길이분(plan&&plan.때), 과=((plan&&plan.과목)||'')+' '+c, 표=null;
+    if(!분 || 뺄말.test(과) || /청운/.test(c+' '+((plan&&plan.반이름)||''))) return null;   /* 면접·기출은 따로 값(60,000) */
+    if(/^MID-/.test(c)) 표={120:45000,150:50000,180:60000};                       /* 중등 */
+    else if(/^HIG\d-/.test(c) && !수학말.test(과)) return 40000;                    /* 고등 과학 내신 — 길이 상관없음 */
+    else if(/^KSA-/.test(c)) 표={180:90000};                                         /* 한과영 */
+    else if(/^SHS\d-/.test(c)) 표=/특강/.test(c)?{150:50000}:null;                  /* 과고 기수반은 등록 시기로 갈림 — 안내 없음 */
+    else if(/^(HIG\d|FLH\d|SPC)-/.test(c)) 표={120:50000,150:55000};               /* 고등·특목대비 일반반 */
+    return 표&&표[분]?표[분]:null;
+  }
+  /* 12-05 정산 3단계 — 보내기 전 검산(설계 B). 수준: 빨(빨강 — 나가지 않음) · 멈(멈춤 — 금액 칸 비우고 나가지 않음) · 노(노랑 — 나가지만 한 번 더 누름).
+     풀림 = 「이번만 예외」에 까닭을 적으면 나가는 빨강(중복·과대비 규칙). o = {월, 결(학생청구셈), 요금표, 지난:[지난달 청구 줄], 이번:[이 달 청구 줄], 보냄:[결제선생 이 달 발송 줄], 코드, 멈춤, 손, 예외} */
+  function 검산(o){
+    var 결=o.결, 월=o.월, 목=[], m=o.손||{};
+    function 더(lv,글,덧){ var q={lv:lv,글:글}; if(덧) Object.keys(덧).forEach(function(k){ q[k]=덧[k]; }); 목.push(q); }
+    if(o.멈춤) 더('멈','청구 멈춤 — '+o.멈춤,{빈:true});
+    var 지난반={}, 지난통째=false, 지난합=0;
+    (o.지난||[]).forEach(function(r){ 지난합+=숫(r.청구)+숫(r.이월); if(r.줄&&r.줄.length) r.줄.forEach(function(z){ 지난반[z.반]=숫(z.단가); }); else 지난통째=true; });
+    var 과틀=[];
+    결.줄.forEach(function(z){
+      var p=o.요금표?o.요금표[z.반]:null;
+      if(/청운/.test(z.반+' '+((p&&p.반이름)||''))) 더('멈',z.반+': 원장님 보류(청운고) — 금액을 손으로 정할 때까지 멈춤',{빈:true});
+      else if(p && p.보류) 더('멈',z.반+': '+p.보류,{빈:true});
+      if(!z.단가) 더('빨',z.반+': 1회 수강료 없음 — ① 수강료표에 값을 넣으세요',{빈:true});
+      if(z.회모름) 더('빨',z.반+': 회수 모름 — 위 「반별 회수」에 넣으세요',{빈:true});
+      if(z.과다름) 과틀.push(z);
+      if(z.끝남) 더('노',z.반+': 할인 끝남('+z.끝남+' 2026-12-01 끝) — 원 1회 '+돈(z.단가));
+      var 안=길이안내(z.반,p); if(p && 안 && 숫(p.값) && 숫(p.값)!==안) 더('노',z.반+': 길이 규칙과 다름(표 값 따름) — 표 '+돈(p.값)+' / 길이 안내 '+돈(안));
+      var 앞키=z.옛반&&지난반[z.옛반]!=null?z.옛반:z.반;
+      if(지난반[앞키]!=null && 지난반[앞키]>0 && z.단가>0 && 지난반[앞키]!==z.단가) 더('노',z.반+': 표 '+돈(z.단가)+' / 지난달 '+돈(지난반[앞키])+(z.옛반&&앞키===z.옛반?' ('+z.옛반+')':''));
+    });
+    if(과틀.length){ var 고른={}; 과틀.forEach(function(z){ 고른[돈(z.과손)]=1; });
+      더('빨','과대비 규칙과 다름 — 규칙 1회 '+돈(과틀[0].과규)+' / 고른 '+Object.keys(고른).join('·')+' ('+(과틀.length>2?과틀[0].반+' 외 '+(과틀.length-1)+'반':과틀.map(function(z){ return z.반; }).join(', '))+', Q292)',{풀림:true}); }
+    var 합2=결.줄.reduce(function(a,z){ return a+z.회*(z.단가-z.할인); },0);
+    if(합2!==결.합 || 결.청구>결.합 || 결.청구<0) 더('빨','셈이 안 맞음 — 근거를 확인하세요');
+    var 손글=[]; if(m.회 && Object.keys(m.회).length) 손글.push('회수'); if(숫(결.월할인)>0) 손글.push('월 할인 '+돈(결.월할인)); if(!(m.이월===''||m.이월==null) && 숫(m.이월)!==결.제안이월) 손글.push('이월 '+돈(결.이월));
+    if(손글.length) 더('노','손 고침 — '+손글.join(' · '));
+    if(지난합>0 && 결.줄.length){ var 이=결.합-결.월할인, 율=Math.round((이-지난합)*100/지난합);
+      if(Math.abs(이-지난합)>지난합*0.3) 더('노','지난달 '+돈(지난합)+' → '+돈(이)+' ('+(율>0?'+':'')+율+'%)');
+      var a=Object.keys(지난반).length, b=결.줄.length; if(!지난통째 && a && a!==b) 더('노','반 수 '+a+' → '+b); }
+    var 이번=o.이번||[]; if(결.줄.length && 이번.length) 더('빨','중복 — 이 달 청구가 이미 '+이번.length+'줄 있음('+이번.map(function(r){ return r.반||''; }).join(', ')+'). 달 중간에 반을 더한 것이면 이번만 예외',{풀림:true});
+    (o.보냄||[]).slice(0,3).forEach(function(g){ 더('빨','중복 — 결제선생에 이 달 청구서가 이미 나감(발송 '+String(g.발송일시||'').slice(5,10)+' · '+돈(g.청구금액)+'원'+(g.번호끝?' · …'+g.번호끝:'')+')',{풀림:true}); });
+    if(!o.코드) 더('노','학생코드 없음 — 학부모 화면·알림톡과 안 이어짐');
+    (결.경고||[]).forEach(function(w){ if(/1회 수강료 없음|회수 모름/.test(w)) return; 더('노',w); });
+    var 예=String(o.예외||'').trim(), 풀림=목.some(function(q){ return q.lv==='빨'&&q.풀림; });
+    var 막=목.some(function(q){ return q.lv==='멈' || (q.lv==='빨' && !q.풀림); }) || (풀림 && !예);
+    function 센(lv){ return 목.filter(function(q){ return q.lv===lv; }).length; }
+    return {목:목,빨:센('빨'),멈:센('멈'),노:센('노'),풀림:풀림,막:막,빈:목.some(function(q){ return q.빈; }),예외:풀림?예:''};
   }
   /* 12-04 ★8 휴강 이월 — 청구 줄에 남긴 수업 날(일) 가운데, 청구 뒤에 넣은 학원 휴강일에 걸린 회수 × 실제 1회를 다음 달에 뺌. 학생 결석은 이월 없음 */
   function 휴강이월셈(앞청구들,앞달력){
@@ -187,7 +251,12 @@ var 정산셈=(function(){
     var 이미={}, 통째=false;
     이번.forEach(function(r){ if(r.줄 && r.줄.length) r.줄.forEach(function(z){ 이미[z.반]=1; }); else 통째=true; });
     var 대상=(o.등록||[]).filter(function(r){ return !r.취소 && (r.상태||'수강')!=='휴강' && (!r.종료||r.종료>첫) && (!r.시작||r.시작<=끝); });
+    /* 12-05 Q316: 요금표 종강일이 청구 달 앞이면 청구 줄을 만들지 않음(종강 달과 같으면 그 달 회차까지) */
+    var 종뺀=[]; 대상=대상.filter(function(r){ var p=o.요금표?o.요금표[r.반]:null; if(p && p.종강일 && p.종강일<첫){ 종뺀.push({반:r.반,왜:'종강 '+p.종강일,종강:true}); return false; } return true; });
     if(통째 && 대상.length){ 경고.push('이 달 청구가 이미 있음(반 내역 없음) — 이 학생은 뺌'); 대상.forEach(function(r){ 뺀.push({반:r.반,왜:'이 달 청구 있음'}); }); 대상=[]; }
+    /* 12-05 Q292: 과대비 반(특목반)의 과학·수학 과목 수(이 달에 청구할 반만) */
+    var 과셈={과학:{},수학:{}}; 대상.forEach(function(r){ if(이미[r.반]) return; var p=o.요금표?o.요금표[r.반]:null; if(!과대비반(r.반,p)) return; var g=과목갈래(r.반,p); if(g) 과셈[g][(p&&p.과목)||r.반]=1; });
+    var n과=Object.keys(과셈.과학).length, n수=Object.keys(과셈.수학).length, 과값=과대비규칙(n과,n수), 과글='과학 '+n과+'+수학 '+n수;
     대상.forEach(function(r){
       if(이미[r.반]){ 뺀.push({반:r.반,왜:'이 달 이미 청구함'}); return; }
       var plan=o.요금표 ? o.요금표[r.반] : null, 단=단가고름(r,plan,o.특), 월정=!!(plan && plan.방식==='월정액'), 반=o.반표?o.반표[r.반]:null;
@@ -195,14 +264,17 @@ var 정산셈=(function(){
                  : 줄회수(r,반,월,o.달력);
       var 자동=회.회, 손줄=(o.회손&&!월정) ? o.회손[r.반] : null;   /* 12-04 ★1 이 학생 이 반만 손 회수(청구 줄마다) */
       if(손줄!=null && 손줄!=='') 회={회:Math.max(0,Math.floor(숫(손줄))),왜:'이 학생 손 회수 (자동 '+자동+'회)',경고:''};
-      var 할=할인고름(r,단), 금=회.회*(단.값-할.액);
+      var 과반=과대비반(r.반,plan) && !!과목갈래(r.반,plan), 과손=숫(r.과대비), 과다름=!!(과반 && 과손>0 && !단.특별 && 과손!==과값);
+      var 할=할인고름(r,단,월,과반?{값:과값,글:과글}:null), 금=회.회*(단.값-할.액);
       var 날들=월정 ? null : 수업날들(반,월,o.달력&&o.달력.휴강일);
       var 날=날들 ? 날들.filter(function(d){ return (!r.시작||d>=r.시작) && (!r.종료||d<r.종료); }).map(function(d){ return +d.slice(8); }) : null;
       if(!단.값) 경고.push(r.반+': 1회 수강료 없음');
       if(회.경고) 경고.push(r.반+': '+회.경고);
-      줄.push({반:r.반,회:회.회,자동회:자동,단가:단.값,할인:할.액,할인사유:할.액?할.사유:'',안씀:할.안씀,특별:!!단.특별,금액:금,왜:회.왜,곳:단.곳,월정:월정,날:날});
+      줄.push({반:r.반,회:회.회,자동회:자동,단가:단.값,할인:할.액,할인사유:할.액?할.사유:'',안씀:할.안씀,특별:!!단.특별,금액:금,왜:회.왜,곳:단.곳,월정:월정,날:날,
+               회모름:회.왜==='회수 모름',끝남:할.끝남||'',과규:과반?과값:0,과손:과손,과다름:과다름,옛반:r.옛반||''});
     });
     if(뺀.length && !통째) 경고.push('이미 청구한 반 '+뺀.length+'개 뺌');
+    뺀=뺀.concat(종뺀);
     var 합=줄.reduce(function(a,z){ return a+z.금액; },0);
     var 꼴=(o.월할인&&o.월할인.꼴)==='비율' ? '비율' : '정액', 값=Math.max(0,숫(o.월할인&&o.월할인.값));
     var 월할=꼴==='비율' ? Math.floor(합*Math.min(값,100)/100) : Math.min(값,합);
@@ -221,7 +293,8 @@ var 정산셈=(function(){
   }
   return {두:두,숫:숫,돈:돈,끝날:끝날,달날들:달날들,요일:요일,지난달:지난달,수업날들:수업날들,낸돈:낸돈,남은돈:남은돈,과납:과납,
           수납상태:수납상태,과고반:과고반,반상태:반상태,다섯점검:다섯점검,다섯사유:다섯사유,단가고름:단가고름,줄회수:줄회수,
-          지난달과납:지난달과납,학생청구셈:학생청구셈,특별고름:특별고름,할인고름:할인고름,과대비값:과대비값,휴강이월셈:휴강이월셈,휴강인가:휴강인가};
+          지난달과납:지난달과납,학생청구셈:학생청구셈,특별고름:특별고름,할인고름:할인고름,과대비값:과대비값,휴강이월셈:휴강이월셈,휴강인가:휴강인가,
+          끝난할인:끝난할인,과대비반:과대비반,과목갈래:과목갈래,과대비규칙:과대비규칙,길이분:길이분,길이안내:길이안내,검산:검산};
 })();
   /* ↑ 정산셈 끝 */
   var C=정산셈, 돈=C.돈, 숫=C.숫;
@@ -249,7 +322,7 @@ var 정산셈=(function(){
          탭:'plan',월:오늘().slice(0,7),손:{},보기:'반',찾기:'',퇴원도:false,문제만:false,편집:null,수납폼:null,환불폼:null,환불날:오늘(),새등록:false,
          학생목록:null,옛도:false,nf:{q:'',k:'',s:''},확정중:false,확정확인:0,수납거름:'남음',밀림:false,알림:true,바쁨:false,
          feat:{},tpay:{},close:{},stu:{},학생폼:null,연체만:false,gs:null,tset:null,tm:{},마감확인:0,aj:{q:'',k:''},
-         gsrows:{},gsSalt:'',기간:{k:'이번',a:'',b:''},카드:null,alias:{},k:{},맞상태:{},맞확인:0,취확인:'',맞거름:'할것'};
+         gsrows:{},gsSalt:'',기간:{k:'이번',a:'',b:''},카드:null,alias:{},k:{},맞상태:{},맞확인:0,취확인:'',맞거름:'할것',검거름:'모두'};
   function 원장(){ return S.role==='원장'; }
   function 됨(f){ return !!S.feat[f]; }                         /* 12-04 서버가 그 일을 하는지(옛 서버면 흐리게) */
   function 마감됨(월){ return !!(S.close[월] && S.close[월].잠금); }
@@ -375,8 +448,8 @@ var 정산셈=(function(){
       '<div class="표"><table><thead><tr><th>반 (수업 코드)</th><th>강사</th><th>요일</th><th class="n">등록</th><th>방식</th><th>값 (원)</th><th>과고 구분값</th><th>적용부터</th><th>상태</th><th></th></tr></thead><tbody>'+
       (몸||'<tr><td colspan="10" class="흐림">반이 없습니다.</td></tr>')+'</tbody></table></div></div>'+
       '<div class="card"><h3>할인 규칙</h3><div class="흐림">'+
-      '· 1회 할인은 등록 줄마다 <b>하나만, 큰 것</b> — 과고 같은 기수 다섯 과목(수학·물리·화학·생명·지구)을 모두 들으면 과목마다 1회 10,000원(②에서 어긋난 줄을 빨갛게 보임), 과대비는 ②에서 1회 45,000 / 47,500 을 손으로 고름(Q292 답 전까지). 둘 다면 큰 할인만 씁니다.<br>'+
-      '· 형제 할인은 없습니다(원장님 12-05). 달마다 학생 월 합에서 손으로 뺄 값이 있을 때만 ③ 「월 할인(손)」에 넣습니다 — 기본 0, 비율이면 100원 아래 버림. 할인은 0원 밑으로 내려가지 않습니다.<br>'+
+      '· 1회 할인은 등록 줄마다 <b>하나만, 큰 것</b> — 과고 같은 기수 다섯 과목(수학·물리·화학·생명·지구)을 모두 들으면 과목마다 1회 10,000원(전과목 할인 — <b>2026-12-01 끝남</b>, 12월 청구부터 안 붙고 ③ 검산에 노랑 「할인 끝남」 · ②에서 어긋난 줄을 빨갛게 보임), 과대비(특목반)는 Q292 규칙으로 자동 — 과학 4 + 수학 2 이상 1회 40,000 · 과학 3 + 수학 3 47,500 · 그 밖 55,000 · 면접·기출은 할인 없음. ②의 손 고름이 규칙과 다르면 ③ 검산 빨강. 둘 다면 큰 할인만 씁니다.<br>'+
+      '· 이 밖의 할인 칸은 없습니다(원장님 12-05). 달마다 학생 월 합에서 손으로 뺄 값이 있을 때만 ③ 「월 할인(손)」에 넣습니다 — 기본 0, 비율이면 100원 아래 버림. 할인은 0원 밑으로 내려가지 않습니다.<br>'+
       '· 규칙표에 없는 학생별 1회 값은 같은 곳 「특별 값」에 — 고른 반(안 고르면 모든 반)에 요금표·등록 값 대신 쓰고, 할인까지 넣은 값이라 1회 할인은 붙이지 않습니다.<br>'+
       '· 회수는 요일 × 달력으로 자동 셈하고 ③에서 반별 또는 학생 줄마다 손으로 고칩니다. 매달 1일 청구, 10일이 지나면 연체(⑤).<br>'+
       '· 달 중간에 들어온 학생은 그달 남은 수업 회수만 청구합니다(Q306).<br>'+
@@ -423,7 +496,7 @@ var 정산셈=(function(){
         '<label>1회 수강료(할인 전)<input class="돈" id="ef-p" inputmode="numeric" value="'+(숫(r.단가)?esc(돈(r.단가)):'')+'"></label>'+
         '<label>1회 할인<input class="돈" id="ef-d" inputmode="numeric" value="'+(할?esc(돈(할)):'')+'"></label>'+
         '<label>할인 사유<input id="ef-dw" value="'+esc(r.할인사유||'')+'"></label>'+
-        '<label>과대비 1회 값(손 고름)<select id="ef-gd">'+과대비옵(r.과대비)+'</select></label>'+
+        '<label>과대비 1회 값(비우면 규칙)<select id="ef-gd">'+과대비옵(r.과대비)+'</select></label>'+
         (C.과고반(r.반)?'<label>구분<select id="ef-g"><option'+(r.구분==='재등록·신규'?'':' selected')+'>기존</option><option'+(r.구분==='재등록·신규'?' selected':'')+'>재등록·신규</option></select></label>':'')+
         '<label>상태<select id="ef-st"><option'+((r.상태||'수강')==='수강'?' selected':'')+'>수강</option><option'+(r.상태==='휴강'?' selected':'')+'>휴강</option></select></label>'+
         '<label>시작<input type="date" id="ef-s" value="'+esc(r.시작||'')+'"></label><label>종료(이날부터 퇴원)<input type="date" id="ef-e" value="'+esc(r.종료||'')+'"></label>'+
@@ -453,18 +526,19 @@ var 정산셈=(function(){
       '<div class="표"><table><thead><tr><th>'+(S.보기==='반'?'학생':'반')+'</th><th>상태</th><th class="n">1회(할인 전)</th><th class="n">1회 할인</th><th class="n">실제 1회</th><th>구분</th><th>시작</th><th>종료</th><th>표시</th><th></th></tr></thead><tbody>'+
       (몸||'<tr><td colspan="10" class="흐림">새 등록 줄이 없습니다. 「새 등록」으로 넣으세요.</td></tr>')+'</tbody></table></div></div>';
   }
-  function 과대비옵(v){ return '<option value="">아님</option>'+C.과대비값.map(function(g){ return '<option value="'+g+'"'+(숫(v)===g?' selected':'')+'>'+돈(g)+'</option>'; }).join(''); }
+  function 과대비옵(v){ return '<option value="">규칙대로</option>'+C.과대비값.map(function(g){ return '<option value="'+g+'"'+(숫(v)===g?' selected':'')+'>'+돈(g)+'</option>'; }).join(''); }
   /* 12-04 학생 설정(정산_학생): 특별 1회 값(★7) — ID = 학생코드 · 12-05 형제 할인 뺌(원장님: 그런 제도 없음 — 예전에 저장된 형제 칸은 지우지 않고 그대로 두되 셈·화면에 안 씀) */
   function 학생설정배지(k){ var x=S.stu[k]; if(!x) return '';
-    return (x.특별값?배지('특별 1회 '+돈(x.특별값.값)+((x.특별값.반들||[]).length?' · '+x.특별값.반들.length+'반':' · 모든 반'),'노'):''); }
+    return (x.특별값?배지('특별 1회 '+돈(x.특별값.값)+((x.특별값.반들||[]).length?' · '+x.특별값.반들.length+'반':' · 모든 반'),'노'):'')+(x.멈춤?' '+배지('청구 멈춤','빨'):''); }
   function 학생설정폼(k,g){
     var x=S.stu[k]||{}, 특=x.특별값||{}, ok=됨('stu'), 반들={}; g.forEach(function(r){ if(r.반) 반들[r.반]=1; });
     return '<tr class="폼"><td colspan="10">'+(ok?'':'<div class="경고">'+esc(옛서버)+'</div>')+'<div class="칸">'+
       '<label>특별 1회 값(비우면 없음)<input class="돈" id="sf-v" inputmode="numeric" value="'+(숫(특.값)?esc(돈(특.값)):'')+'"></label>'+
       '<span class="작" style="display:flex;flex-direction:column;gap:2px">적용 반(안 고르면 모든 반)'+Object.keys(반들).map(function(b){ return '<label style="flex-direction:row;gap:4px;align-items:center"><input type="checkbox" class="sf-ban" value="'+esc(b)+'"'+((특.반들||[]).indexOf(b)>=0?' checked':'')+'> '+esc(b)+'</label>'; }).join('')+'</span>'+
       '<label>특별 값 사유<input id="sf-w" value="'+esc(특.사유||'')+'"></label>'+
+      '<label>청구 멈춤 까닭(비우면 없음)<input id="sf-hold" placeholder="예: 원장님 메모 기다림" value="'+esc(x.멈춤||'')+'"></label>'+
       '<button type="button" class="주" data-act="st-save" data-k="'+esc(k)+'"'+(ok?'':' disabled')+'>저장</button></div>'+
-      '<div class="작" style="margin-top:6px">특별 값 = 할인까지 넣은 실제 1회 값. 고른 반에 요금표·등록 값 대신 쓰고 1회 할인은 붙이지 않습니다.</div><div class="경고" id="sf-warn"></div></td></tr>';
+      '<div class="작" style="margin-top:6px">특별 값 = 할인까지 넣은 실제 1회 값. 고른 반에 요금표·등록 값 대신 쓰고 1회 할인은 붙이지 않습니다. 청구 멈춤을 적으면 ③에서 이 학생 금액 칸을 비우고 보내지 않습니다(지우면 풀림).</div><div class="경고" id="sf-warn"></div></td></tr>';
   }
   async function 학생설정저장(k){
     var w=F('sf-warn'); if(!됨('stu')){ w.textContent=옛서버; return; }
@@ -472,7 +546,7 @@ var 정산셈=(function(){
     var 반들=[].map.call(root.querySelectorAll('.sf-ban:checked'),function(i){ return i.value; }), 코드='';
     g.forEach(function(r){ if(r.학생코드) 코드=r.학생코드; });
     var doc={학생:k,학생코드:코드||(앞&&앞.학생코드)||'',이름:h0.이름||(앞&&앞.이름)||'',학교:h0.학교||(앞&&앞.학교)||'',
-      특별값:v>0?{값:v,반들:반들,사유:(F('sf-w').value||'').trim()}:null,형제:(앞&&앞.형제)||null};   /* 12-05 형제 칸은 고치지 않고 옛 값 그대로 둠(셈에는 안 씀) */
+      특별값:v>0?{값:v,반들:반들,사유:(F('sf-w').value||'').trim()}:null,멈춤:((F('sf-hold')||{}).value||'').trim().slice(0,100)||null,형제:(앞&&앞.형제)||null};   /* 12-05 형제 칸은 고치지 않고 옛 값 그대로 둠(셈에는 안 씀) */
     말('저장하는 중…');
     try{ await 저장('stu',[{id:k,doc:doc,base:앞?String(앞.고친때||''):'',why:'학생 설정 특별 '+(v||'-')}]);
       S.학생폼=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말('학생 설정을 저장했습니다.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
@@ -488,7 +562,7 @@ var 정산셈=(function(){
       '<label>구분<select id="nf-g"><option>기존</option><option>재등록·신규</option></select></label>'+
       '<label>1회 수강료(할인 전)<input class="돈" id="nf-p" inputmode="numeric"></label>'+
       '<label>1회 할인<input class="돈" id="nf-d" inputmode="numeric"></label><label>할인 사유<input id="nf-dw"></label>'+
-      '<label>과대비 1회 값<select id="nf-gd">'+과대비옵('')+'</select></label>'+
+      '<label>과대비 1회 값(비우면 규칙)<select id="nf-gd">'+과대비옵('')+'</select></label>'+
       '<label>시작<input type="date" id="nf-s" value="'+esc(시작)+'"></label>'+
       '<button type="button" class="주" data-act="en-add">등록</button></div><div class="경고" id="nf-warn"></div>'+
       '<div class="작">명단 = 학부모용 시트 「학생」 탭(+ 새로 등록한 학생). 시작일 기본 = 이달 1일(달 중간이면 그날로 — 남은 수업만 청구). 반을 고르면 요금표 값이 1회 수강료에 들어갑니다. 같은 학생의 같은 반이 이미 있으면 넣지 않습니다.</div></div>';
@@ -550,15 +624,21 @@ var 정산셈=(function(){
   function 달력(월){ return S.cal[월]||{휴강일:[],반별회수:{}}; }
   function 초안(월){ var r=null; Object.keys(S.run).forEach(function(id){ var x=S.run[id]; if(x.월===월 && x.상태==='초안') r=x; }); return r; }
   function 손(월){ if(!S.손[월]){ var d=초안(월); S.손[월]=d&&d.손?JSON.parse(JSON.stringify(d.손)):{}; } return S.손[월]; }
+  /* 12-05 정산 3단계: 결제선생에 이 달 이미 나간 청구서(발송·파기 아님) — 이름으로(「가 & 나」는 나눠서) */
+  function 보낸청구(월){ var o={}; 값들(S.gsrows||{}).forEach(function(g){ if(g.갈!=='발송'||g.청구월!==월||g.파기일시) return;
+      String(g.이름||'').split(/[&,\/·+]|및/).forEach(function(n){ var t=이름표(n); if(t) (o[t]=o[t]||[]).push(g); }); }); return o; }
   function 청구미리(월){
-    var 학=학생별(S.enroll), 낸=학생별(S.pay), 달=달력(월), h=손(월), 오=[];
+    var 학=학생별(S.enroll), 낸=학생별(S.pay), 달=달력(월), h=손(월), 오=[], 앞월=C.지난달(월), 보낸=보낸청구(월);
     Object.keys(학).forEach(function(k){
       var m=h[k]||{}, 월할=(m.값==null) ? {꼴:'정액',값:0} : {꼴:m.꼴||'정액',값:m.값};
       var 결=C.학생청구셈({월:월,등록:학[k],반표:S.반표,요금표:S.plan,달력:달,앞달력:달력(C.지난달(월)),청구들:낸[k]||[],월할인:월할,
         이월:(m.이월===''||m.이월==null)?null:m.이월,특:특별(k),회손:m.회||null});
-      if(!결.줄.length && !결.뺀.length) return;
+      if(!결.줄.length && !결.뺀.some(function(z){ return !z.종강; })) return;   /* 종강 반만 있는 학생은 줄 없음(Q316) */
       var 첫=학[k][0], 코드=''; 학[k].forEach(function(r){ if(r.학생코드) 코드=r.학생코드; });
-      오.push({k:k,이름:첫.이름||'',학교:첫.학교||'',코드:코드,결:결,뺌:!!m.뺌||결.청구<=0,손:m,월할:월할});
+      var 그=(낸[k]||[]).filter(function(r){ return !r.취소 && r.갈==='청구'; }), 멈=(S.stu[k]&&S.stu[k].멈춤)||'';
+      var 검=C.검산({월:월,결:결,요금표:S.plan,지난:그.filter(function(r){ return r.월===앞월; }),이번:그.filter(function(r){ return r.월===월; }),
+        보냄:보낸[이름표(첫.이름||'')]||[],코드:코드,멈춤:멈,손:m,예외:m.예외});
+      오.push({k:k,이름:첫.이름||'',학교:첫.학교||'',코드:코드,결:결,검:검,막:검.막,뺌:!!m.뺌||결.청구<=0,손:m,월할:월할});
     });
     오.sort(function(a,b){ return (a.이름+a.학교).localeCompare(b.이름+b.학교,'ko'); });
     return 오;
@@ -566,9 +646,12 @@ var 정산셈=(function(){
   function 회차id(월){ var d=초안(월); return d?d._id:(월+'-'+(Object.keys(S.run).filter(function(q){ return S.run[q].월===월; }).length+1)); }
   function 판청구(){
     var 월=S.월, 달=달력(월), 미=청구미리(월), 청구일=(손(월)._청구일)||(월+'-01'), 기한=(손(월)._기한)||(월+'-10'), 닫=마감됨(월), 막=닫?' disabled':'';
-    var 들=미.filter(function(x){ return !x.뺌; }), 합=들.reduce(function(a,x){ return a+x.결.청구; },0),
+    var 들=미.filter(function(x){ return !x.뺌 && !x.막; }), 합=들.reduce(function(a,x){ return a+x.결.청구; },0),
         할=들.reduce(function(a,x){ return a+x.결.할인합; },0), 이=들.reduce(function(a,x){ return a+x.결.이월; },0),
-        경=미.filter(function(x){ return x.결.경고.length; }).length;
+        막수=미.filter(function(x){ return x.막; }).length, 노수=들.filter(function(x){ return x.검.노; }).length,
+        빨수=미.filter(function(x){ return x.검.빨; }).length, 멈수=미.filter(function(x){ return x.검.멈; }).length,
+        종수=미.reduce(function(a,x){ return a+x.결.뺀.filter(function(z){ return z.종강; }).length; },0);
+    var 보일=미.filter(function(x){ return S.검거름==='막힘'?(x.막||x.검.빨):(S.검거름==='노랑'?(!x.막&&x.검.노):true); });
     var 쓰는반={}; 미.forEach(function(x){ x.결.줄.forEach(function(z){ 쓰는반[z.반]=1; }); x.결.뺀.forEach(function(z){ 쓰는반[z.반]=1; }); });
     var 반목=Object.keys(쓰는반).sort(function(a,b){ return a.localeCompare(b,'ko'); });
     var 휴=(달.휴강일||[]).map(function(q,i){ return '<span class="배지">'+esc(q.날)+' '+esc((q.반들&&q.반들.length)?q.반들.join(', '):'전체')+(q.사유?' · '+esc(q.사유):'')+
@@ -578,8 +661,8 @@ var 정산셈=(function(){
         '<td class="n">'+(날?날.length:'<span class="경고">모름</span>')+'</td>'+
         '<td><input class="회 cal-n" inputmode="numeric" aria-label="손 회수" value="'+(손회==null||손회===''?'':esc(손회))+'" placeholder="'+(날?날.length:'')+'"></td>'+
         '<td class="작">'+(날?esc(날.map(function(d){ return +d.slice(8); }).join(' · ')):'')+'</td></tr>'; }).join('');
-    var 미몸=미.map(function(x){ var r=x.결, m=x.손;
-      return '<tr data-k="'+esc(x.k)+'"'+(x.뺌?' class="흐린"':'')+'><td><input type="checkbox" class="bl-on"'+(x.뺌?'':' checked')+(r.청구<=0?' disabled':'')+' aria-label="'+esc(x.이름)+' 넣기"></td>'+
+    var 미몸=보일.map(function(x){ var r=x.결, m=x.손, 검=x.검, 꼴=(x.막?'bl-block':(검.노?'bl-yel':''))+(x.뺌&&!x.막?' 흐린':'');
+      return '<tr data-k="'+esc(x.k)+'"'+(꼴?' class="'+꼴.trim()+'"':'')+'><td><input type="checkbox" class="bl-on"'+(x.뺌||x.막?'':' checked')+(r.청구<=0||x.막?' disabled':'')+' aria-label="'+esc(x.이름)+' 넣기"></td>'+
         '<td>'+esc(x.이름)+' <span class="작">'+esc(x.학교)+'</span></td>'+
         '<td class="작">'+r.줄.map(function(z){ var hv=(m.회&&m.회[z.반]!=null)?m.회[z.반]:'';
             return esc(z.반)+' '+(z.월정?'월정액':'<input class="회 bl-n" data-ban="'+esc(z.반)+'" inputmode="numeric" aria-label="'+esc(z.반)+' 회수" style="width:46px" value="'+esc(hv)+'" placeholder="'+z.자동회+'">회')+' × '+돈(z.단가-z.할인)+
@@ -588,11 +671,12 @@ var 정산셈=(function(){
         '<td class="좁"><select class="bl-way" aria-label="월 할인 꼴"><option'+(x.월할.꼴==='비율'?'':' selected')+'>정액</option><option'+(x.월할.꼴==='비율'?' selected':'')+'>비율</option></select> '+
           '<input class="돈 bl-val" inputmode="numeric" aria-label="월 할인 값" style="width:70px" value="'+(숫(x.월할.값)?esc(x.월할.꼴==='비율'?x.월할.값:돈(x.월할.값)):'')+'" placeholder="0">'+(r.월할인?'<div class="작">−'+돈(r.월할인)+'</div>':'')+'</td>'+
         '<td><input class="돈 bl-carry" inputmode="numeric" aria-label="이월 차감" value="'+((m.이월===''||m.이월==null)?'':esc(돈(m.이월)))+'" placeholder="'+(r.제안이월?esc(돈(r.제안이월)):'0')+'">'+(r.휴강이월?'<div class="작">휴강 '+돈(r.휴강이월)+' 포함</div>':'')+'</td>'+
-        '<td class="n"><b>'+돈(r.청구)+'</b></td>'+
-        '<td class="작">'+(r.경고.length?'<span class="경고">'+r.경고.map(esc).join('<br>')+'</span>':'')+'<details><summary>근거</summary>'+esc(r.근거)+'</details></td></tr>'; }).join('');
+        '<td class="n"><b>'+(검.빈?'<span title="금액 칸 비움">—</span>':돈(r.청구))+'</b></td>'+
+        '<td class="작">'+검산글(x)+'<details><summary>근거</summary>'+esc(r.근거)+'</details></td></tr>'; }).join('');
     var 런=값들(S.run).filter(function(x){ return x.월===월 && x.상태!=='초안'; })
       .map(function(x){ return 배지(x.상태+' · '+(x.줄수||0)+'명 · '+돈(x.합계)+'원 · '+때글(x.확정때||x.만든때),x.상태==='확정'?'초':'노'); }).join('');
     var 확=S.확정확인>Date.now();
+    function 거름(v,글){ return '<button type="button" data-act="bl-f" data-v="'+v+'" aria-pressed="'+(S.검거름===v)+'"'+(S.검거름===v?' class="주"':'')+'>'+글+'</button>'; }
     return '<div class="card"><h3>③ 월 청구 만들기</h3><div class="칸">'+
       '<label>수강월<input type="month" id="bl-m" value="'+esc(월)+'"></label><label>청구일<input type="date" id="bl-d" value="'+esc(청구일)+'"></label>'+
       '<label>납부 기한<input type="date" id="bl-due" value="'+esc(기한)+'"></label></div>'+
@@ -605,13 +689,21 @@ var 정산셈=(function(){
       '<label>사유<input id="cal-why"></label><button type="button" data-act="cal-add"'+막+'>휴강일 넣기</button></div></div>'+
       '<div class="card"><h3>반별 회수 — '+esc(월)+'</h3>'+(반목.length?'<div class="표"><table><thead><tr><th>반</th><th>요일</th><th>개강 ~ 종강</th><th class="n">자동</th><th>손 회수</th><th>수업 날</th></tr></thead><tbody>'+회몸+'</tbody></table></div>'+
         '<div class="줄" style="margin-top:8px"><button type="button" data-act="cal-save"'+막+'>손 회수 저장</button><span class="작">비우면 자동 값을 씁니다.</span></div>':'<div class="흐림">이 달에 수강 중인 반이 없습니다.</div>')+'</div>'+
-      '<div class="card"><h3>미리 보기</h3><div class="합"><span>넣을 학생 <b>'+들.length+'</b>명</span><span>청구 합 <b>'+돈(합)+'</b>원</span><span>할인 합 <b>'+돈(할)+'</b>원</span><span>이월 차감 <b>'+돈(이)+'</b>원</span>'+(경?'<span class="경고">경고 있는 학생 '+경+'명</span>':'')+'</div>'+
-      '<div class="표"><table><thead><tr><th></th><th>학생</th><th>반 · 회수 × 실제 1회</th><th class="n">합</th><th>월 할인(손)</th><th>이월 차감</th><th class="n">청구</th><th>경고 · 근거</th></tr></thead><tbody>'+
+      '<div class="card"><h3>미리 보기 · 보내기 전 검산</h3><div class="합"><span>넣을 학생 <b>'+들.length+'</b>명</span><span>청구 합 <b>'+돈(합)+'</b>원</span><span>할인 합 <b>'+돈(할)+'</b>원</span><span>이월 차감 <b>'+돈(이)+'</b>원</span>'+
+        '<span>'+배지('빨강 '+빨수+'명','빨')+' '+배지('멈춤 '+멈수+'명','빨')+' '+배지('노랑 '+노수+'명','노')+'</span>'+(막수?'<span class="경고">빠지는 학생 '+막수+'명</span>':'')+(종수?'<span class="작">종강 반이라 뺀 등록 '+종수+'줄</span>':'')+'</div>'+
+      '<div class="흐림" style="margin:6px 0">검산: <b>빨강</b>은 나가지 않습니다(중복·과대비 규칙은 「이번만 예외」에 까닭을 적으면 나감). <b>멈춤</b>은 금액 칸을 비우고 멈춥니다(원장님 메모 기다림·보류 반). '+
+        '<b>노랑</b>은 나가지만 「확정」을 한 번 더 누릅니다 — 길이 규칙과 다름(표 값 따름) · 표 값과 지난달 값이 다름 · 지난달보다 30% 넘게 바뀜 · 할인 끝남 · 손 고침 · 학생코드 없음.</div>'+
+      '<div class="줄">'+거름('모두','모두 '+미.length)+거름('막힘','빨강·멈춤 '+미.filter(function(x){ return x.막||x.검.빨; }).length)+거름('노랑','노랑 '+노수)+'</div>'+
+      '<div class="표"><table><thead><tr><th></th><th>학생</th><th>반 · 회수 × 실제 1회</th><th class="n">합</th><th>월 할인(손)</th><th>이월 차감</th><th class="n">청구</th><th>검산 · 근거</th></tr></thead><tbody>'+
       (미몸||'<tr><td colspan="8" class="흐림">이 달에 청구할 등록 줄이 없습니다.</td></tr>')+'</tbody></table></div>'+
       '<div class="줄" style="margin-top:10px"><button type="button" data-act="bl-draft"'+막+'>초안 저장</button>'+
       '<label class="작"><input type="checkbox" id="fe-alim"'+(S.알림?' checked':'')+'> 확정 때 학부모 알림톡(수강료 청구)</label><span style="flex:1"></span>'+
-      '<button type="button" class="'+(확?'sure':'주')+'" data-act="bl-go"'+(들.length&&!S.확정중&&!닫?'':' disabled')+'>'+(S.확정중?'만드는 중…':(확?'정말 확정 — '+들.length+'명 · '+돈(합)+'원':'확정 → 청구 줄 만들기'))+'</button></div></div>';
+      '<button type="button" class="'+(확?'sure':'주')+'" data-act="bl-go"'+(들.length&&!S.확정중&&!닫?'':' disabled')+'>'+(S.확정중?'만드는 중…':(확?'정말 확정 — '+들.length+'명 · '+돈(합)+'원'+(노수?' · 노랑 '+노수+'명 포함':'')+(막수?' · 빨강·멈춤 '+막수+'명 빠짐':''):'확정 → 청구 줄 만들기'))+'</button></div></div>';
   }
+  function 검산글(x){ var 검=x.검;
+    if(!검.목.length) return '<div>'+배지('검산 통과','초')+'</div>';
+    return 검.목.map(function(q){ var 예=q.lv==='빨'&&q.풀림&&검.예외; return '<div>'+배지(예?'빨강 → 예외':(q.lv==='빨'?'빨강':(q.lv==='멈'?'멈춤':'노랑')),(q.lv==='노'||예)?'노':'빨')+' '+esc(q.글)+'</div>'; }).join('')+
+      (검.풀림?'<input class="bl-ex" aria-label="이번만 예외 — 까닭" placeholder="이번만 예외 — 까닭(적으면 나감)" value="'+esc(검.예외)+'" style="width:100%;margin-top:4px">':''); }
   async function 달력저장(월,고칠,요지){
     var 앞=S.cal[월]||null, doc={월:월,휴강일:(고칠.휴강일||(앞&&앞.휴강일)||[]),반별회수:(고칠.반별회수||(앞&&앞.반별회수)||{})};
     말('저장하는 중…');
@@ -619,20 +711,21 @@ var 정산셈=(function(){
     catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
   }
   async function 초안저장(월){
-    var d=초안(월), id=회차id(월), 미=청구미리(월).filter(function(x){ return !x.뺌; });
+    var d=초안(월), id=회차id(월), 미=청구미리(월).filter(function(x){ return !x.뺌 && !x.막; });
     말('저장하는 중…');
     try{ await 저장('run',[{id:id,doc:{월:월,상태:'초안',손:손(월),줄수:미.length,합계:미.reduce(function(a,x){ return a+x.결.청구; },0),만든때:(d&&d.만든때)||지금때()},base:d?String(d.고친때||''):'',why:월+' 초안'}]);
       S.손[월]=null; 말('초안을 저장했습니다 (확정 전이라 청구 줄은 아직 없습니다).'); 그리기(true); }catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
   }
   async function 확정(월){
     if(S.확정중) return; S.확정중=true; S.확정확인=0; 그리기(true);
-    var 미=청구미리(월).filter(function(x){ return !x.뺌 && x.결.청구>0; }), h=손(월), 청구일=h._청구일||(월+'-01'), 기한=h._기한||(월+'-10');
+    var 미=청구미리(월).filter(function(x){ return !x.뺌 && !x.막 && x.결.청구>0; }), h=손(월), 청구일=h._청구일||(월+'-01'), 기한=h._기한||(월+'-10');   /* 12-05 검산 빨강·멈춤은 빠짐 */
     var d=초안(월), runId=회차id(월), 합=0, 경=[], pays=[];
     미.forEach(function(x){ var r=x.결, 반이름=r.줄.map(function(z){ return z.반; });
       pays.push({id:새id(x.k,'c'),doc:{학생:x.k,학생코드:x.코드,이름:x.이름,학교:x.학교,갈:'청구',월:월,청구일:청구일,반:(반이름.length>2?반이름[0]+' 외 '+(반이름.length-1)+'반':반이름.join(' · ')),
         청구:r.청구,이월:r.이월,근거:r.근거,줄:r.줄.map(function(z){ var o={반:z.반,회:z.회,단가:z.단가,할인:z.할인}; if(z.날) o.날=z.날; if(z.할인사유) o.할인사유=z.할인사유; if(z.특별) o.특별=true; return o; }),비고:'월 청구 '+runId,수납내역:[],
-        run:runId,기한:기한,확정:true,할인합:r.할인합,월할인:r.월할인}});
-      합+=r.청구; if(r.경고.length) 경.push(x.이름+': '+r.경고.join(' / ')); });
+        run:runId,기한:기한,확정:true,할인합:r.할인합,월할인:r.월할인,
+        검산:x.검.목.length?{노랑:x.검.목.filter(function(q){ return q.lv==='노'; }).map(function(q){ return q.글; }).slice(0,20),예외:x.검.예외||''}:null}});
+      합+=r.청구; if(x.검.목.length) 경.push(x.이름+': '+x.검.목.map(function(q){ return q.글; }).join(' / ')+(x.검.예외?' [예외: '+x.검.예외+']':'')); });
     말('청구 줄 만드는 중… '+pays.length+'명');
     try{
       var r=await call({action:'fee_bill',notify:!!S.알림,run:{id:runId,doc:{월:월,상태:'확정',손:h,합계:합,경고:경.slice(0,200),청구일:청구일,기한:기한,만든때:(d&&d.만든때)||지금때()}},pays:pays});
@@ -928,7 +1021,7 @@ var 정산셈=(function(){
   }
   /* ---- 12-05 입금 맞대기(정산 설계 a) — 저장된 결제선생 줄(위 요약 기간)을 열린 청구와 맞댐 ----
      열쇠 = k<해시>(승인번호 + 결제일시 분 — 발송·결제내역 두 파일이 같은 열쇠) · 옛 열쇠 g…(승인번호만)도 「이미 넣음」으로 봄.
-     찾는 차례: 별칭(번호해시) → 별칭(결제자 이름) → 이름 → 이름 묶음(「가&나」) → 같은 금액·청구 월. 청구 월은 품목 앞머리 「N월」. 현장 납부(파기)는 기본 꺼짐 · 사람이 확인. */
+     찾는 차례: 별칭(번호해시) → 별칭(결제자 이름) → 이름 → 여러 이름 묶음(가 & 나) → 같은 금액·청구 월. 청구 월은 품목 앞머리 「N월」. 현장 납부(파기)는 기본 꺼짐 · 사람이 확인. */
   async function 열쇠채우기(){ var 소=S.gsrows, 금=S.gsSalt||'local';
     for(var id in 소){ var r=소[id]; if(S.k[id]) continue;
       if(r.갈==='결제') S.k[id]=r.승인번호?'k'+id.slice(3):'';
@@ -953,8 +1046,8 @@ var 정산셈=(function(){
       if(이름들.length>1 && !별.번[x.번해] && !별.이[이름표(x.이름)]){
         var 묶=이름들.map(function(n){ return 열린.filter(function(r){ return 이름표(r.이름)===n && 달맞(r,x) && 남(r)>0; }); });
         if(묶.every(function(b){ return b.length===1; }) && 묶.reduce(function(a,b){ return a+남(b[0]); },0)===x.액){
-          x.판='맞음'; x.묶음=묶.map(function(b){ return {id:b[0].id,액:남(b[0])}; }); x.묶음.forEach(function(z){ 쓴[z.id]=(쓴[z.id]||0)+z.액; }); x.왜='이름 묶음 — '+이름들.length+'명 남은 돈 합 = 결제 금액'; return; }
-        x.판='여럿'; x.후보=[].concat.apply([],묶).map(function(r){ return r.id; }); x.왜='이름 묶음 — 금액이 안 맞음. 고르면 결제 금액을 한 청구에 넣음'; return; }
+          x.판='맞음'; x.묶음=묶.map(function(b){ return {id:b[0].id,액:남(b[0])}; }); x.묶음.forEach(function(z){ 쓴[z.id]=(쓴[z.id]||0)+z.액; }); x.왜='여러 이름 묶음(가 & 나) — '+이름들.length+'명 남은 돈 합 = 결제 금액'; return; }
+        x.판='여럿'; x.후보=[].concat.apply([],묶).map(function(r){ return r.id; }); x.왜='여러 이름 묶음(가 & 나) — 금액이 안 맞음. 고르면 결제 금액을 한 청구에 넣음'; return; }
       var 사=사람(x), 딱=사.filter(function(r){ return 달맞(r,x) && 남(r)===x.액; });
       if(딱.length===1){ x.판='맞음'; x.후보=[딱[0].id]; x.자동=딱[0].id; 쓴[딱[0].id]=(쓴[딱[0].id]||0)+x.액; return; }
       if(딱.length>1){ x.판='여럿'; x.후보=딱.map(function(r){ return r.id; }); x.왜='같은 금액 청구 '+딱.length+'개 — 고르세요'; return; }
@@ -1027,7 +1120,7 @@ var 정산셈=(function(){
   async function 입금넣기(){
     S.맞확인=0; if(S.바쁨) return; var o=입금셈(), items=[], 기억=[];
     o.후.forEach(function(x){ if(!x.켬) return; var 메='결제선생 '+(x.유형||'')+' #'+x.열쇠;
-      if(x.묶음) x.묶음.forEach(function(z){ items.push({id:z.id,entry:{날:x.날,액:z.액,수단:'결제선생',메모:메+' (이름 묶음)',열쇠:x.열쇠,출처:'결제선생'}}); });
+      if(x.묶음) x.묶음.forEach(function(z){ items.push({id:z.id,entry:{날:x.날,액:z.액,수단:'결제선생',메모:메+' (여러 이름 묶음)',열쇠:x.열쇠,출처:'결제선생'}}); });
       else items.push({id:x.고름,entry:{날:x.날,액:x.액,수단:'결제선생',메모:메,열쇠:x.열쇠,출처:'결제선생'}});
       if(!x.묶음 && x.고름 && x.판!=='맞음' && x.기억) 기억.push({x:x,r:S.pay[x.고름]}); });
     o.현.forEach(function(x){ if(!(x.켬 && x.고름 && x.받은액>0)) return;
@@ -1345,6 +1438,7 @@ var 정산셈=(function(){
     else if(a==='sum-k'){ S.기간.k=b.dataset.v; if(S.기간.k==='직접' && !S.기간.a){ var 기=기간(); S.기간.a=기[0]; S.기간.b=기[1]; } 그리기(true); }
     else if(a==='sum-card'){ S.카드=S.카드===b.dataset.v?null:b.dataset.v; 그리기(true); }
     else if(a==='mt-f'){ S.맞거름=b.dataset.v; 그리기(true); }
+    else if(a==='bl-f'){ S.검거름=b.dataset.v; 그리기(true); }
     else if(a==='mt-go'){ if(S.맞확인>Date.now()) 입금넣기(); else { S.맞확인=Date.now()+6000; 그리기(true); } }
     else if(a==='cx-go'){ var ck=b.dataset.k; if(S.취확인===ck) 취소표시(ck); else { S.취확인=ck; 그리기(true); } }
     else if(a==='gs-match'){ 결제맞대기(); 그리기(true); }
@@ -1399,6 +1493,7 @@ var 정산셈=(function(){
       else if(el.classList.contains('bl-way')){ m.꼴=el.value; if(m.값==null) m.값=0; }
       else if(el.classList.contains('bl-val')) m.값=(m.꼴==='비율')?Math.min(100,Math.max(0,parseFloat(el.value)||0)):Math.max(0,돈읽기(el.value));
       else if(el.classList.contains('bl-carry')) m.이월=String(el.value).trim()===''?'':Math.max(0,돈읽기(el.value));
+      else if(el.classList.contains('bl-ex')){ var ev=String(el.value).trim().slice(0,200); if(ev) m.예외=ev; else delete m.예외; }
       S.확정확인=0; 그리기(true); }
   });
   var 찾기틀=null;
