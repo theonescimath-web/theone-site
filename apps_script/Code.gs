@@ -1979,6 +1979,117 @@ function feeImport() {
   return put;
 }
 
+/* 12-05 편집기에서: 등록 초안(tsv)을 화면 「등록 한꺼번에 넣기」와 같은 규칙으로 정산_등록에 넣음 — 원장님 「너가 우선 정산 시스템에 넣어주고 내가 수정」
+ * 1) 「정산_초안」 탭(없으면 만듦) A1 에 초안 tsv 를 머리줄째 붙여 넣음(이름 · 학교 · 학년 · 학생코드 · 반 · 구분 · 적용단가 · 1회할인 · 할인비율 · 할인사유 · 과대비 · 시작 · 확인 · 근거 · 이전단가 · 바뀐날)
+ * 2) feeDraftCheck() — 쓰지 않고 넣음/건넘/틀림·노랑 수와 틀린 줄(줄 번호·까닭)만 로그
+ * 3) feeDraftImport() — 정산_등록에 넣고(같은 학생·같은 반 이미 있으면 건넘) 「보기_등록」 다시 쓰고 「정산_초안」 탭을 비움
+ * 학생 = 학생코드 → 이름+학교 → 이름 하나(학교 다르면 노랑) · 「확인」 칸 까닭 → 확인(노랑) · 로그에 이름 없음 */
+var F_DRAFT_COLS = { 이름: [/^이름$/, /학생\s*이름/, /성명/], 학교: [/^학교/], 학년: [/학년/], 학생코드: [/학생\s*코드/], 반: [/^반(\s*코드)?$/, /^반\s*\(코드\)$/], 구분: [/^구분/],
+  단가: [/적용\s*단가/, /^단가/], 할인: [/^1회\s*할인$/, /^할인$/, /할인\s*금액/], 할인비율: [/할인\s*비율/], 할인사유: [/할인\s*사유/], 과대비: [/과대비/], 시작: [/^시작/],
+  확인: [/^확인/], 근거: [/근거/], 메모: [/^메모/], 이전단가: [/이전\s*단가/, /앞\s*단가/], 바뀐날: [/바뀐\s*날/, /바뀜\s*날/] };
+function feeDraftCheck() { return fDraft_(false); }
+function feeDraftImport() { return fDraft_(true); }
+function fDraft_(go) {
+  var ss = pBook_(), raw = ss.getSheetByName('정산_초안');
+  if (!raw) { ss.insertSheet('정산_초안'); console.log('「정산_초안」 탭을 만들었습니다 — A1 에 초안 tsv 를 머리줄째 붙여 넣고 다시 돌리세요'); return 0; }
+  var all = raw.getDataRange().getDisplayValues();
+  if (all.length < 2) { console.log('정산_초안 탭이 비어 있습니다'); return 0; }
+  var head = all[0].map(function (c) { return String(c || '').trim(); }), col = {};
+  Object.keys(F_DRAFT_COLS).forEach(function (k) { for (var j = 0; j < F_DRAFT_COLS[k].length; j++) { var i = -1; head.some(function (h, x) { if (F_DRAFT_COLS[k][j].test(h)) { i = x; return true; } return false; }); if (i >= 0) { col[k] = i; break; } } });
+  if (col.이름 == null || col.반 == null) { console.log('머리줄에 「이름」과 「반」 칸이 있어야 합니다'); return 0; }
+  var tz = 'Asia/Seoul', today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var num = function (t) { var n = parseInt(String(t == null ? '' : t).replace(/[^0-9-]/g, ''), 10); return isNaN(n) ? 0 : n; };
+  var rate = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(x) ? Math.max(0, Math.min(100, x)) : 0; };
+  var rateAmt = function (u, r) { return u > 0 && r > 0 ? Math.floor(u * Math.min(100, r) / 100 / 100) * 100 : 0; };
+  var sch = function (v) { return String(v || '').replace(/\s+/g, '').replace(/고등학교$/, '고').replace(/중학교$/, '중'); };
+  var nm = function (v) { return String(v || '').replace(/\s+/g, ''); };
+  var oldKey = function (n, s) { var t = (n || '') + '|' + (s || ''), h = 5381; for (var i = 0; i < t.length; i++) { h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; } return 'p' + h.toString(36) + '-' + t.length; };
+  var gwago = function (c) { var m = String(c || '').match(/^\s*(\d{2})기\s*(수학|물리|화학|생명|지구)(.*)$/); return !!(m && !/특강/.test(m[3])); };
+  var keepCls = function (c) { c = String(c || ''); return F_KEEP_RE.test(c) && !/특강/.test(c); };
+  var split = function (c) { return gwago(c) || keepCls(c); };
+  var students = pRowsT_('학생').filter(function (r) { return r['학생코드'] && r['상태'] !== '퇴원'; })
+    .map(function (r) { return { c: String(r['학생코드']), n: String(r['표시이름'] || ''), s: String(r['학교'] || '') }; });
+  var plan = {}; fRows_('plan').forEach(function (x) { if (x.doc.코드) { var p = JSON.parse(JSON.stringify(x.doc)); p._id = x.id; plan[x.doc.코드] = p; } });
+  var have = {}, seen = {};
+  var keys = function (k, c, n, s, cls) { return [k ? k + '|' + cls : '', c ? c + '|' + cls : '', nm(n) + '|' + sch(s) + '|' + cls]; };
+  fRows_('enroll').forEach(function (x) { var r = x.doc; if (r.옛등록) return; if (r.종료 && r.종료 <= today) return;
+    var k = r.학생 || r.학생코드 || oldKey(r.이름, r.학교); keys(k, r.학생코드, r.이름, r.학교, r.반).forEach(function (q) { if (q) have[q] = 1; }); });
+  var rows = all.slice(1).map(function (r, i) { var o = { 줄: i + 2 }; Object.keys(col).forEach(function (k) { o[k] = String(r[col[k]] == null ? '' : r[col[k]]).trim(); }); return o; })
+    .filter(function (o) { return o.이름 && o.반; });
+  var cnt = { 넣음: 0, 건넘: 0, 틀림: 0, 노랑: 0 }, bad = [], put = [];
+  rows.forEach(function (o) {
+    o.노 = o.확인 ? o.확인.split(/\s*·\s*/).filter(Boolean) : []; o.틀 = ''; o.건 = ''; o.k = ''; o.코 = ''; o.n = o.이름; o.s = o.학교;
+    var x = null;
+    if (o.학생코드) x = students.filter(function (q) { return q.c === o.학생코드; })[0] || null;
+    if (!x) {
+      var same = students.filter(function (q) { return nm(q.n) === nm(o.이름); }), both = same.filter(function (q) { return o.학교 && sch(q.s) === sch(o.학교); });
+      if (both.length === 1) x = both[0];
+      else if (both.length > 1) o.틀 = '같은 이름·학교 ' + both.length + '명';
+      else if (same.length === 1) { x = same[0]; if (o.학교) o.노.push('학교 다름(학생 탭: ' + (x.s || '-') + ')'); }
+      else if (same.length > 1) o.틀 = '같은 이름 ' + same.length + '명(학교로 못 가름)';
+    }
+    if (x) { o.k = x.c; o.코 = x.c; o.n = x.n; o.s = x.s || o.학교; }
+    else if (!o.틀) { o.k = oldKey(o.이름, o.학교); o.노.push('학생 탭에 없음'); }
+    var p = plan[o.반];
+    if (!o.틀 && !p) o.틀 = '요금표에 없는 반 코드 ' + o.반;
+    if (!o.틀) ['단가', '할인', '과대비'].forEach(function (f) { if (o[f] && !/^[0-9,\s원]+$/.test(o[f])) o.틀 = f + ' 칸이 숫자가 아님'; });
+    if (!o.틀 && o.할인비율 && !/^[0-9.\s%]+$/.test(o.할인비율)) o.틀 = '할인비율 칸이 숫자가 아님';
+    if (!o.틀 && o.시작 && !/^\d{4}-\d{2}-\d{2}$/.test(o.시작)) o.틀 = '시작일 꼴(YYYY-MM-DD) 아님';
+    if (!o.틀 && o.구분 && ['기존', '재등록·신규'].indexOf(o.구분) < 0) o.틀 = '구분은 「기존」 또는 「재등록·신규」';
+    if (!o.틀 && (o.이전단가 || o.바뀐날) && !(/^[0-9,\s원]+$/.test(o.이전단가 || '') && /^\d{4}-\d{2}-\d{2}$/.test(o.바뀐날 || ''))) o.틀 = '이전단가·바뀐날은 둘 다';
+    o.시 = o.시작 || (today.slice(0, 7) + '-01'); o.단 = num(o.단가); o.할 = Math.max(0, num(o.할인)); o.율 = o.할인비율 ? rate(o.할인비율) : 0; o.채움 = 0;
+    if (!o.틀) {
+      if (o.율 > 0 && !o.할) o.할 = -1;
+      var unknown = split(o.반) && !o.구분 && fPlanRows_(p).some(function (q) { return q.대상 === '새 등록만'; });
+      var start = split(o.반) && o.구분 === '기존' ? '2000-01-01' : o.시;
+      if (!o.단 && !unknown) { o.채움 = fPlanAt_(p, o.시, start).값; o.단 = o.채움; }
+      else if (o.단) o.채움 = fPlanAt_(p, o.시, start).값;
+      if (unknown && !o.단 && o.노.indexOf('구분 모름') < 0) o.노.push('구분 모름');
+      o.앞단 = o.바뀐날 ? num(o.이전단가) : 0;
+      if (o.앞단 && o.바뀐날 <= o.시) o.틀 = '바뀐날이 시작일보다 앞';
+      if (o.앞단 && !o.단) o.틀 = '이전단가가 있으면 적용단가도 넣어야 함';
+      if (o.할 === -1) o.할 = rateAmt(o.단, o.율);
+      if (o.할 > o.단 && o.단 > 0) o.틀 = '할인이 1회 수강료보다 큼';
+      if (p.종강일 && p.종강일 < today) o.노.push('폐강 반');
+    }
+    if (!o.틀) {
+      var ks = keys(o.k, o.코, o.n, o.s, o.반);
+      if (ks.some(function (q) { return q && have[q]; })) o.건 = '이미 등록';
+      else if (ks.some(function (q) { return q && seen[q]; })) o.건 = '파일 안에서 겹침';
+      else ks.forEach(function (q) { if (q) seen[q] = 1; });
+    }
+    if (o.틀) { cnt.틀림++; bad.push(o.줄 + '줄: ' + o.틀); return; }
+    if (o.건) { cnt.건넘++; return; }
+    cnt.넣음++; if (o.노.length) cnt.노랑++;
+    put.push(o);
+  });
+  console.log((go ? '넣기' : '시험') + ' — 줄 ' + rows.length + ' · 넣음 ' + cnt.넣음 + '(노랑 ' + cnt.노랑 + ') · 건넘 ' + cnt.건넘 + ' · 틀림 ' + cnt.틀림 + ' · 학생 ' + Object.keys(put.reduce(function (a, o) { a[o.k] = 1; return a; }, {})).length + '명');
+  if (bad.length) console.log('틀린 줄(넣지 않음): ' + bad.slice(0, 60).join(' / '));
+  if (!go || !put.length) return cnt.넣음;
+  return fLocked_(function () {
+    var T = fOpen_('enroll'), now = new Date(), iso = now.toISOString(), base = Date.now().toString(36), me = { name: '편집기(등록 초안)' };
+    put.forEach(function (o, i) {
+      var p = plan[o.반], id = o.k + '_e' + base + i.toString(36) + Math.random().toString(36).slice(2, 4);
+      var doc = { id: id, 학생: o.k, 학생코드: o.코 || '', 이름: o.n, 학교: o.s || '', 반: o.반, 상태: '수강', 단가: o.단, 할인: o.할, 할인사유: o.할 ? (o.할인사유 || '') : '',
+        과대비: num(o.과대비) || 0, 구분: split(o.반) ? o.구분 : '', 시작: o.시, 종료: '', 담당: '', 메모: (o.메모 || '등록 초안에서 넣음').slice(0, 200), 만든때: iso, plan: p && p._id ? p._id : '' };
+      if (o.율 > 0 && o.할 > 0) doc.할인비율 = o.율;
+      if (o.단 > 0) { doc.단가때 = o.시; doc.단가근거 = (o.채움 && o.단 === o.채움 ? '요금표 값(초안에서 넣음)' : '초안 값(요금표 ' + (o.채움 ? o.채움 : '-') + ')') + ' · 등록 초안 12-05'; }
+      if (o.앞단) doc.단가기록 = [{ 때: o.바뀐날, 옛: o.앞단, 새: o.단, 왜: (o.근거 || '초안').slice(0, 120), 적은때: iso }];
+      if (o.근거) doc.초안근거 = o.근거.slice(0, 300);
+      if (o.노.length) doc.확인 = o.노.join(' · ').slice(0, 300);
+      doc.고친때 = iso; doc.누가 = me.name;
+      var clean = fClean_(doc); if (!clean || !F_ID.test(id)) return;
+      fPut_(T, id, clean, me.name, now);
+    });
+    fWrite_(T);
+    fAudit_(me, '만듦', 'enroll/등록 초안', put.length + '줄(노랑 ' + cnt.노랑 + ')'); fAuditFlush_();
+    try { fViews_({ enroll: 1 }); } catch (err) { console.error('fee views draft'); }
+    raw.getRange(1, 1, raw.getLastRow(), Math.max(1, raw.getLastColumn())).clearContent();   // 이름이 든 원문 지움
+    console.log('정산_등록에 ' + put.length + '줄 넣음 · 정산_초안 탭 비움 — 정산 화면 ② 「확인할 줄만」으로 노랑을 봅니다');
+    return put.length;
+  });
+}
+
 /* ══ 카카오 알림톡 (솔라피) — 12-03 원장님 「알림톡도 가보자」 ═══════════════════════════
  * 알림 여섯: 결석 · 지각(출석부 저장) · 성적(alimtalkTests) · 청구(alimtalkBill) · 입금(alimtalkPaid) · 상담접수(홈페이지 상담 신청)
  * 스크립트 속성(값은 코드에 안 넣음):
