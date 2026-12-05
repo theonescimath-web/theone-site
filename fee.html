@@ -64,6 +64,7 @@
 #feview table.nf-t input.돈{width:84px}
 #feview table.nf-t button{white-space:nowrap}
 #feview .nf-gw{font-size:12.5px;margin:6px 0 0}
+#feview input.nf-ra,#feview #ef-a{font-weight:800;color:var(--brand,#1553b0)}
 #feview .합{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:0 0 8px}
 #feview .합 b{font-variant-numeric:tabular-nums}
 #feview #fe-msg{font-size:13px;color:#b45309;min-height:18px}
@@ -652,10 +653,11 @@ var 정산셈=(function(){
     var 줄=등록줄().filter(function(r){ var s=C.반상태(r,오);
       if(!S.퇴원도 && s==='퇴원') return false;
       if(찾 && ((r.이름||'')+' '+(r.학교||'')+' '+(r.반||'')+' '+(S.plan[r.반]?반이름(r.반):'')).toLowerCase().indexOf(찾)<0) return false;
-      if(S.문제만 && !(다섯[r.id] || !숫(r.단가))) return false; return true; });
+      if(S.문제만 && !(다섯[r.id] || !숫(r.단가))) return false; if(S.확인만 && !r.확인) return false; return true; });
     var 문=0;
     function 한줄(r){
       var s=C.반상태(r,오), p=S.plan[r.반], 단=C.단가고름(r,p,특별(학생키(r)),오), 할c=C.할인고름(r,단,오.slice(0,7)), 할=할c.액, 표시='', 등때=p?C.표값(p,r.시작||오,C.첫시작(r)||오).값:0;
+      if(r.확인 && !r.옛등록) 표시+=배지('확인: '+r.확인,'노');
       if(r.옛등록) 표시+=배지('옛 등록·청구 제외');
       else if(단.특별) 표시+=배지('특별 1회 값 '+돈(단.값)+' — 할인 없이','노');
       else if(!숫(r.단가)){ 표시+=배지(p?'적용 단가 비어 있음 → 요금표(시작일 값) '+돈(단.값):'적용 단가 비어 있음','빨'); 문++; }
@@ -682,6 +684,7 @@ var 정산셈=(function(){
         '<label>상태<select id="ef-st"><option'+((r.상태||'수강')==='수강'?' selected':'')+'>수강</option><option'+(r.상태==='휴강'?' selected':'')+'>휴강</option></select></label>'+
         '<label>시작<input type="date" id="ef-s" value="'+esc(r.시작||'')+'"></label><label>종료(이날부터 퇴원)<input type="date" id="ef-e" value="'+esc(r.종료||'')+'"></label>'+
         '<label>메모<input id="ef-m" value="'+esc(r.메모||'')+'"></label>'+
+        (r.확인?'<label class="작" style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ef-ok" checked>확인 끝(노랑 지움)</label>':'')+
         '<button type="button" class="주" data-act="en-save">고친 대로 저장</button></div><div class="경고" id="ef-warn"></div></td></tr>';
       return tr;
     }
@@ -694,7 +697,7 @@ var 정산셈=(function(){
                            : esc(h0.이름||'')+' <span class="작">'+esc(h0.학교||'')+' · '+g.length+'반</span> '+학생설정배지(k)+
                              '<button type="button" data-act="st-open" data-k="'+esc(k)+'" style="padding:1px 8px;font-weight:400">'+(S.학생폼===k?'닫기':'특별 값')+'</button>';
       return '<tr class="묶음"><td colspan="10">'+머+'</td></tr>'+(S.보기!=='반'&&S.학생폼===k?학생설정폼(k,g):'')+g.map(한줄).join(''); }).join('');
-    var 새=S.새등록?새등록폼():'';
+    var 새=S.새등록?새등록폼():'', 확n=값들(S.enroll).filter(function(r){ return 새것(r) && r.확인; }).length;
     return '<div class="card"><h3>② 수강 등록</h3>'+
       '<div class="흐림" style="margin-bottom:8px">12월부터 새로 등록합니다 — 「새 등록」에서 학생과 요금표 반을 골라 넣으세요(같은 학생 여러 반은 이어서). 학원관리에서 옮긴 옛 등록은 기록으로만 두고 청구에 넣지 않습니다. 1회 수강료가 비었거나 다섯 과목 할인이 규칙과 다른 줄은 빨강입니다. 학생별 특별 1회 값은 「학생별」 보기에서 넣습니다.</div>'+
       '<div class="줄"><button type="button" data-act="en-view" data-v="반" aria-pressed="'+(S.보기==='반')+'"'+(S.보기==='반'?' class="주"':'')+'>반별</button>'+
@@ -703,7 +706,8 @@ var 정산셈=(function(){
       '<label class="작"><input type="checkbox" id="fe-out"'+(S.퇴원도?' checked':'')+'> 퇴원 포함</label>'+
       '<label class="작"><input type="checkbox" id="fe-bad"'+(S.문제만?' checked':'')+'> 빨간 줄만</label>'+
       '<label class="작"><input type="checkbox" id="fe-old"'+(S.옛도?' checked':'')+'> 옛 등록 보기(기록, '+값들(S.enroll).filter(function(r){ return r.옛등록 && !r.취소; }).length+'줄)</label>'+
-      '<span style="flex:1"></span><button type="button" class="주" data-act="en-new">'+(S.새등록?'새 등록 닫기':'새 등록')+'</button></div>'+새+
+      (확n||S.확인만?'<label class="작"><input type="checkbox" id="fe-chk"'+(S.확인만?' checked':'')+'> 확인할 줄만(노랑 '+확n+')</label>':'')+
+      '<span style="flex:1"></span><button type="button" data-act="im-open"'+(S.일괄?' class="주"':'')+'>등록 한꺼번에 넣기</button><button type="button" class="주" data-act="en-new">'+(S.새등록?'새 등록 닫기':'새 등록')+'</button></div>'+(S.일괄?일괄폼():'')+새+
       '<div class="합"><span>보이는 줄 <b>'+줄.length+'</b></span><span>빨간 표시 <b>'+문+'</b></span></div>'+
       '<div class="표"><table><thead><tr><th>'+(S.보기==='반'?'학생':'반')+'</th><th>상태</th><th class="n">적용 단가</th><th class="n">1회 할인</th><th class="n">실제 1회</th><th>구분</th><th>시작</th><th>종료</th><th>표시</th><th></th></tr></thead><tbody>'+
       (몸||'<tr><td colspan="10" class="흐림">새 등록 줄이 없습니다. 「새 등록」으로 넣으세요.</td></tr>')+'</tbody></table></div></div>';
@@ -864,6 +868,115 @@ var 정산셈=(function(){
       말(x.n+' · '+(넣.length-못)+'반 넣음'+건글+(못?' · '+못+'반 저장 못 함(위 글 확인)':'')+' — 같은 학생의 다른 반을 이어서 고를 수 있습니다.'); 그리기(true); }
     catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
   }
+  /* 12-05 원장님 「지금 현재 결제선생이랑 재원생 입력된 값을 기준으로 너가 우선 정산 시스템에 넣어줄 수 있어? 그리고 내가 수정하는게 나을거 같은데」
+     등록 초안 파일(tsv·xlsx) → 미리보기 → 두 번 눌러 저장(100줄씩). 학생 = 학생코드 → 이름+학교 → 이름 하나(학교 다르면 노랑).
+     같은 학생·같은 반(퇴원 아님)이 이미 있으면 건넘. 「확인」 칸에 까닭이 있는 줄은 노랑(확인)으로 넣고 ②에서 「확인할 줄만」으로 거름 */
+  var 일괄칸={이름:[/^이름$/,/학생\s*이름/,/성명/],학교:[/^학교/],학년:[/학년/],학생코드:[/학생\s*코드/],반:[/^반(\s*코드)?$/,/^반\s*\(코드\)$/],구분:[/^구분/],단가:[/적용\s*단가/,/^단가/],
+    할인:[/^1회\s*할인$/,/^할인$/,/할인\s*금액/],할인비율:[/할인\s*비율/],할인사유:[/할인\s*사유/],과대비:[/과대비/],시작:[/^시작/],확인:[/^확인/],근거:[/근거/],메모:[/^메모/]};
+  function 학교꼴(v){ return String(v||'').replace(/\s+/g,'').replace(/고등학교$/,'고').replace(/중학교$/,'중'); }
+  function 이름꼴(v){ return String(v||'').replace(/\s+/g,''); }
+  async function 일괄읽기(f){
+    말('파일 읽는 중…');
+    try{
+      var buf=await f.arrayBuffer(), h2=new Uint8Array(buf.slice(0,2)), rows;
+      if(h2[0]===0x50 && h2[1]===0x4b) rows=await xlsx읽기(buf);
+      else { var txt; try{ txt=new TextDecoder('utf-8',{fatal:true}).decode(buf); }catch(e){ txt=new TextDecoder('euc-kr').decode(buf); } txt=txt.replace(/^\uFEFF/,'');
+        rows=/\t/.test(txt.split(/\r?\n/)[0]) ? txt.split(/\r?\n/).filter(function(l){ return l.trim(); }).map(function(l){ return l.split('\t'); }) : CSV읽기(txt); }
+      var 머=(rows[0]||[]).map(function(c){ return String(c==null?'':c).trim(); }), 칸={};
+      Object.keys(일괄칸).forEach(function(k){ for(var j=0;j<일괄칸[k].length;j++){ var i=-1; 머.some(function(h,x){ if(일괄칸[k][j].test(h)){ i=x; return true; } return false; }); if(i>=0){ 칸[k]=i; break; } } });
+      if(칸.이름==null || 칸.반==null) throw new Error('머리줄에 「이름」과 「반」 칸이 있어야 합니다');
+      var 줄=rows.slice(1).map(function(r){ var o={}; Object.keys(칸).forEach(function(k){ o[k]=String(r[칸[k]]==null?'':r[칸[k]]).trim(); }); return o; }).filter(function(o){ return o.이름 && o.반; });
+      S.일괄={파일:f.name,줄:줄,거름:'전체',확인:0}; 일괄판정(); 말(''); 그리기(true);
+    }catch(e){ 말('파일을 읽지 못했습니다 — '+((e&&e.message)||e)); }
+  }
+  function 일괄판정(){
+    var G=S.일괄; if(!G || !G.줄) return; 학생목록받기();
+    var 학=S.students||[], 있={}, 본={}, 오=오늘();
+    function 키들(k,c,n,sc,반){ return [k?k+'|'+반:'', c?c+'|'+반:'', 이름꼴(n)+'|'+학교꼴(sc)+'|'+반]; }
+    값들(S.enroll).filter(새것).forEach(function(r){ if(C.반상태(r,오)!=='퇴원') 키들(학생키(r),r.학생코드,r.이름,r.학교,r.반).forEach(function(q){ if(q) 있[q]=1; }); });
+    G.줄.forEach(function(o){
+      o.노=o.확인?o.확인.split(/\s*·\s*/).filter(Boolean):[]; o.틀=''; o.건=''; o.k=''; o.코=''; o.n=o.이름; o.s=o.학교;
+      var x=null;
+      if(o.학생코드) x=학.filter(function(q){ return q.c && q.c===o.학생코드; })[0]||null;
+      if(!x){ var 같=학.filter(function(q){ return 이름꼴(q.n)===이름꼴(o.이름); }), 학같=같.filter(function(q){ return o.학교 && 학교꼴(q.s)===학교꼴(o.학교); });
+        if(학같.length===1) x=학같[0];
+        else if(학같.length>1) o.틀='같은 이름·학교 '+학같.length+'명 — 「새 등록」으로 고르세요';
+        else if(같.length===1){ x=같[0]; if(o.학교) o.노.push('학교 다름(학생 탭: '+(x.s||'-')+')'); }
+        else if(같.length>1) o.틀='같은 이름 '+같.length+'명(학교로 못 가름) — 「새 등록」으로 고르세요'; }
+      if(x){ o.k=x.c||열쇠({n:x.n,s:x.s}); o.코=x.c||''; o.n=x.n; o.s=x.s||o.학교; }
+      else if(!o.틀){ o.k=열쇠({n:o.이름,s:o.학교}); o.노.push('학생 탭에 없음'); }
+      var p=S.plan[o.반];
+      if(!o.틀 && !p) o.틀='요금표에 없는 반 코드';
+      if(!o.틀) ['단가','할인','과대비'].forEach(function(f){ if(o[f] && !/^[0-9,\s원]+$/.test(o[f])) o.틀=f+' 칸이 숫자가 아님'; });
+      if(!o.틀 && o.할인비율 && !/^[0-9.\s%]+$/.test(o.할인비율)) o.틀='할인비율 칸이 숫자가 아님';
+      if(!o.틀 && o.시작 && !/^\d{4}-\d{2}-\d{2}$/.test(o.시작)) o.틀='시작일 꼴(YYYY-MM-DD) 아님';
+      if(!o.틀 && o.구분 && ['기존','재등록·신규'].indexOf(o.구분)<0) o.틀='구분은 「기존」 또는 「재등록·신규」';
+      o.시=o.시작||(오.slice(0,7)+'-01'); o.단=돈읽기(o.단가); o.할=Math.max(0,돈읽기(o.할인)); o.율=o.할인비율?율읽기(o.할인비율):0; o.채움=0;
+      if(!o.틀){
+        if(o.율>0 && !o.할) o.할=-1;   /* 비율만 있으면 단가 정한 뒤 셈 */
+        var 모름=C.구분반(o.반) && !o.구분 && C.값줄들(p).some(function(q){ return q.대상==='새 등록만'; });
+        if(!o.단 && !모름){ var t=C.표값(p,o.시,C.구분반(o.반)&&o.구분==='기존'?'2000-01-01':o.시); o.채움=t.값; o.단=t.값; }
+        else if(o.단){ var t2=C.표값(p,o.시,C.구분반(o.반)&&o.구분==='기존'?'2000-01-01':o.시); o.채움=t2.값; }
+        if(모름 && o.노.indexOf('구분 모름')<0) o.노.push('구분 모름');
+        if(o.할===-1) o.할=율액(o.단,o.율);
+        if(o.할>o.단 && o.단>0) o.틀='할인이 1회 수강료보다 큼';
+        if(폐강(o.반)) o.노.push('폐강 반');
+      }
+      if(!o.틀){ var 키=키들(o.k,o.코,o.n,o.s,o.반);
+        if(키.some(function(q){ return q && 있[q]; })) o.건='이미 등록';
+        else if(키.some(function(q){ return q && 본[q]; })) o.건='파일 안에서 겹침';
+        else 키.forEach(function(q){ if(q) 본[q]=1; }); }
+      o.상태=o.틀?'틀림':(o.건?'건넘':'넣음');
+    });
+  }
+  function 일괄문서(o){
+    var G=S.일괄, p=S.plan[o.반], 구=C.구분반(o.반)?o.구분:'';
+    var doc={id:새id(o.k,'e'),학생:o.k,학생코드:o.코||'',이름:o.n,학교:o.s||'',반:o.반,상태:'수강',단가:o.단,할인:o.할,할인사유:o.할?(o.할인사유||''):'',과대비:숫(o.과대비)||0,구분:구,
+      시작:o.시,종료:'',담당:'',메모:(o.메모||'등록 초안에서 넣음').slice(0,200),만든때:지금때(),plan:p&&p._id?p._id:''};
+    if(o.율>0 && o.할>0) doc.할인비율=o.율;
+    if(o.단>0){ doc.단가때=o.시; doc.단가근거=(o.채움 && o.단===o.채움?'요금표 값(초안에서 넣음)':'초안 값(요금표 '+(o.채움?돈(o.채움):'-')+')')+' · '+String(G.파일||'').slice(0,60); }
+    if(o.근거) doc.초안근거=o.근거.slice(0,300);
+    if(o.노.length) doc.확인=o.노.join(' · ').slice(0,300);
+    return doc;
+  }
+  async function 일괄넣기(){
+    var G=S.일괄; if(!G || !G.줄 || G.넣는중) return; 일괄판정();
+    var 넣=G.줄.filter(function(o){ return o.상태==='넣음'; }); if(!넣.length){ 말('넣을 줄이 없습니다.'); return; }
+    G.넣는중=true; G.확인=0; var 된=0, 못=0, 학={};
+    try{
+      for(var i=0;i<넣.length;i+=100){
+        var 묶=넣.slice(i,i+100).map(function(o){ var d=일괄문서(o); return {id:d.id,doc:d,base:'',why:'등록 초안 '+d.반+' '+돈(d.단가)+(d.할?'−'+돈(d.할):'')}; });
+        말('넣는 중… '+i+' / '+넣.length+'줄'); 그리기(true);
+        var r=await 저장('enroll',묶), 된것=(r&&r.docs)||[]; 된+=된것.length; 못+=묶.length-된것.length; 된것.forEach(function(x){ 학[x.doc.학생]=1; });
+      }
+    }catch(e){ G.넣는중=false; 일괄판정(); 그리기(true); 말('넣다가 멈춤 — '+된+'줄 넣음 · '+잘못(e)+' — 파일을 다시 올리면 넣은 줄은 건너뜁니다.'); return; }
+    var 노=넣.filter(function(o){ return o.노.length; }).length;
+    S.일괄=null; S.확인만=노>0; S.보기='학생';
+    그리기(true);
+    말('등록 초안: '+된+'줄 넣음(학생 '+Object.keys(학).length+'명) · 그중 노랑(확인할 줄) '+노+'줄'+(못?' · '+못+'줄 저장 못 함':'')+(노?' — 「확인할 줄만」을 켜 두었습니다. 줄마다 「고치기」 → 「확인 끝」으로 지웁니다.':''));
+  }
+  function 일괄폼(){
+    var G=S.일괄;
+    var h='<div class="card" style="margin:0 0 10px"><b>등록 한꺼번에 넣기</b> <span class="작">초안 파일(tsv·xlsx · 머리줄: 이름 · 학교 · 학년 · 학생코드 · 반 · 구분 · 적용단가 · 1회할인 · 할인비율 · 할인사유 · 과대비 · 시작 · 확인 · 근거)을 올리면 먼저 보여 줍니다. 「넣기」를 두 번 눌러야 저장합니다. 같은 학생·같은 반이 이미 있으면 건너뜁니다. 「확인」 칸에 까닭이 있는 줄은 노랑으로 넣습니다. 적용단가가 비면 시작일의 요금표 값.</span>'+
+      '<div class="줄" style="margin:8px 0"><input type="file" id="im-file" accept=".tsv,.txt,.csv,.xlsx"><span style="flex:1"></span><button type="button" data-act="im-close">닫기</button></div>';
+    if(!G || !G.줄) return h+'</div>';
+    var 센={넣음:0,건넘:0,틀림:0}, 노=0, 학={}, 할줄=0;
+    G.줄.forEach(function(o){ 센[o.상태]++; if(o.상태==='넣음'){ if(o.노.length) 노++; if(o.할>0) 할줄++; 학[o.k]=1; } });
+    var 거=G.거름||'전체', 보일=G.줄.filter(function(o){ return 거==='전체' || (거==='노랑'?(o.상태==='넣음'&&o.노.length):o.상태===거); });
+    function 단추(v,글){ return '<button type="button" data-act="im-f" data-v="'+v+'"'+(거===v?' class="주"':'')+'>'+글+'</button>'; }
+    h+='<div class="합"><span>'+esc(G.파일)+' · '+G.줄.length+'줄</span><span>넣을 줄 <b>'+센.넣음+'</b> (학생 '+Object.keys(학).length+'명 · 할인 '+할줄+'줄)</span><span>그중 노랑 <b>'+노+'</b></span><span>건넘 <b>'+센.건넘+'</b></span><span>틀림(안 넣음) <b>'+센.틀림+'</b></span></div>'+
+      '<div class="줄">'+단추('전체','전체')+단추('노랑','노랑 '+노)+단추('틀림','틀림 '+센.틀림)+단추('건넘','건넘 '+센.건넘)+'<span style="flex:1"></span>'+
+      (센.넣음?'<button type="button" class="'+(G.확인>Date.now()?'sure':'주')+'" data-act="im-go"'+(G.넣는중?' disabled':'')+'>'+(G.넣는중?'넣는 중…':(G.확인>Date.now()?'한 번 더 누르면 '+센.넣음+'줄을 넣습니다':센.넣음+'줄 넣기'))+'</button>':'')+'</div>'+
+      '<div class="표" style="max-height:420px;overflow-y:auto"><table><thead><tr><th>학생</th><th>반</th><th>구분</th><th class="n">적용 단가</th><th class="n">1회 할인</th><th class="n">할인 뒤 1회</th><th>시작</th><th>표시</th><th>근거</th></tr></thead><tbody>'+
+      보일.slice(0,400).map(function(o){
+        var 표=(o.상태==='틀림'?배지('안 넣음 — '+o.틀,'빨'):(o.상태==='건넘'?배지('건넘 — '+o.건):''))+o.노.map(function(q){ return 배지(q,'노'); }).join('');
+        return '<tr'+(o.상태!=='넣음'?' class="흐린"':(o.노.length?' class="bl-yel"':''))+'><td>'+esc(o.n||o.이름)+' <span class="작">'+esc(o.s||o.학교||'')+(o.코?' · '+esc(o.코):'')+'</span></td><td>'+(S.plan[o.반]?반글(o.반):esc(o.반))+'</td><td class="좁">'+esc(o.구분||'')+'</td>'+
+          '<td class="n">'+(o.단?돈(o.단):'-')+(o.채움&&o.단!==o.채움?'<div class="작">요금표 '+돈(o.채움)+'</div>':'')+'</td><td class="n">'+(o.할?돈(o.할):'-')+(o.할&&o.할인사유?'<div class="작">'+esc(o.할인사유)+'</div>':'')+'</td>'+
+          '<td class="n"><b>'+(o.단?돈(Math.max(0,o.단-o.할)):'-')+'</b></td><td class="좁">'+esc(o.시)+'</td><td>'+표+'</td><td class="작">'+esc(o.근거||'')+'</td></tr>'; }).join('')+
+      (보일.length>400?'<tr><td colspan="9" class="작">… '+(보일.length-400)+'줄 더(위 거름 단추로 나눠 보세요)</td></tr>':'')+
+      (보일.length?'':'<tr><td colspan="9" class="흐림">이 거름에 줄이 없습니다.</td></tr>')+'</tbody></table></div></div>';
+    return h;
+  }
   async function 등록고침(id,고칠){
     var 앞=S.enroll[id]; if(!앞) throw new Error('not found');
     var doc=Object.assign({},앞,고칠);
@@ -877,6 +990,7 @@ var 정산셈=(function(){
     var 고칠={단가:단,할인:할,할인비율:(S.할기준&&S.할기준.ef==='율'&&할>0&&F('ef-dr'))?율읽기(F('ef-dr').value):0,할인사유:할?(F('ef-dw').value||'').trim():'',과대비:숫((F('ef-gd')||{}).value)||0,상태:F('ef-st').value||'수강',시작:s,종료:e,메모:(F('ef-m').value||'').trim()};
     var 앞r=S.enroll[id]||{}; if(숫(앞r.단가)!==단){ 고칠.단가기록=(앞r.단가기록||[]).concat([{때:'',옛:숫(앞r.단가),새:단,왜:'손 고침',적은때:지금때()}]); if(!앞r.단가때) 고칠.단가때=s||오늘(); if(!앞r.단가근거) 고칠.단가근거='손으로 넣음'; }   /* 손 고침 = 날 없는 기록(모든 달에 새 값) */
     if(F('ef-g')) 고칠.구분=F('ef-g').value;
+    if(F('ef-ok') && F('ef-ok').checked) 고칠.확인='';
     말('저장하는 중…');
     try{ await 등록고침(id,고칠); S.편집=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말('고쳤습니다.'); 그리기(true); }catch(er){ w.textContent='저장하지 못했습니다 — '+잘못(er); 말(''); }
   }
@@ -1676,7 +1790,7 @@ var 정산셈=(function(){
 
   /* ---- 이벤트 ---- */
   root.addEventListener('click',function(e){
-    var t=e.target.closest('.fe-tabs button'); if(t){ S.탭=t.dataset.p; S.편집=null; S.수납폼=null; S.환불폼=null; S.새등록=false; S.학생폼=null; S.찾기=''; S.마감확인=0; 그리기(true); return; }
+    var t=e.target.closest('.fe-tabs button'); if(t){ S.탭=t.dataset.p; S.편집=null; S.수납폼=null; S.환불폼=null; S.새등록=false; S.일괄=null; S.학생폼=null; S.찾기=''; S.마감확인=0; 그리기(true); return; }
     var b=e.target.closest('[data-act]'); if(!b) return;
     var a=b.dataset.act, tr=b.closest('tr');
     if(a==='reload'){ load(); return; }
@@ -1694,6 +1808,10 @@ var 정산셈=(function(){
     else if(a==='en-new'){ S.새등록=!S.새등록; if(!S.새등록) S.nf={q:'',k:'',s:'',rows:[]}; 그리기(true); }
     else if(a==='nf-del'){ var di=+tr.dataset.i; if(S.nf.rows && S.nf.rows[di]) S.nf.rows.splice(di,1); 새줄그림(); }
     else if(a==='en-add') 새등록저장();
+    else if(a==='im-open'){ S.일괄=S.일괄?null:{}; 그리기(true); }
+    else if(a==='im-close'){ S.일괄=null; 그리기(true); }
+    else if(a==='im-f'){ if(S.일괄){ S.일괄.거름=b.dataset.v; 그리기(true); } }
+    else if(a==='im-go'){ var G=S.일괄; if(!G) return; if(G.확인>Date.now()) 일괄넣기(); else { 일괄판정(); G.확인=Date.now()+6000; 그리기(true); setTimeout(function(){ if(S.일괄 && S.일괄.확인 && S.일괄.확인<=Date.now()){ S.일괄.확인=0; 그리기(); } },6100); } }
     else if(a==='cal-add'){ var 날=F('cal-day').value; if(!날 || 날.slice(0,7)!==S.월){ 말('이 달('+S.월+')의 날을 골라 주세요.'); return; }
       var 휴=(달력(S.월).휴강일||[]).slice(); 휴.push({날:날,반들:F('cal-ban').value?[F('cal-ban').value]:[],사유:(F('cal-why').value||'').trim()});
       휴.sort(function(x,y){ return x.날.localeCompare(y.날); }); 달력저장(S.월,{휴강일:휴},'휴강일 넣음 '+날); }
@@ -1757,6 +1875,8 @@ var 정산셈=(function(){
     if(id==='fe-out'){ S.퇴원도=el.checked; 그리기(true); return; }
     if(id==='fe-bad'){ S.문제만=el.checked; 그리기(true); return; }
     if(id==='fe-old'){ S.옛도=el.checked; 그리기(true); return; }
+    if(id==='fe-chk'){ S.확인만=el.checked; 그리기(true); return; }
+    if(id==='im-file'){ if(el.files && el.files[0]) 일괄읽기(el.files[0]); return; }
     if(id==='nf-who'){ S.nf.k=el.value; 줄다시(); return; }
     if(id==='nf-s'){ S.nf.s=el.value; (S.nf.rows||[]).forEach(function(z){ if(!z.s손) z.s=el.value; }); 줄다시(); return; }
     if(id==='nf-gd'){ S.nf.gd=el.value; (S.nf.rows||[]).forEach(function(z){ if(!z.gd손 && C.과대비반(z.c,S.plan[z.c])) z.gd=el.value; }); 새줄그림(); return; }
