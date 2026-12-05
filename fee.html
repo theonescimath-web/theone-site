@@ -58,6 +58,17 @@
 #feview .칸{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 #feview .칸 label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--sub,#4a5162)}
 @media (max-width:640px){#feview{padding:14px 16px 50px}#feview input,#feview select{font-size:16px}#feview input.돈{width:104px}#feview button{padding:7px 11px}}
+#feview .카드들{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0}
+#feview .카드{border:1px solid var(--line,#e6e7ec);border-radius:10px;padding:8px 10px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit;color:inherit}
+#feview .카드[aria-pressed=true]{outline:2px solid var(--brand,#1553b0);outline-offset:1px}
+#feview .카드 .이름{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:5px}
+#feview .카드 .이름 i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#98a2b3}
+#feview .카드 .큰{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+#feview .카드 .작은{font-size:12px;color:var(--sub,#4a5162);font-variant-numeric:tabular-nums}
+#feview .카드.수납 .이름 i{background:#067647} #feview .카드.취소 .이름 i{background:#b42318} #feview .카드.미납 .이름 i{background:#98a2b3} #feview .카드.파기 .이름 i{background:#344054} #feview .카드.발송 .이름 i{background:var(--brand,#1553b0)}
+#feview .띠{font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#feview .띠 button{padding:2px 9px}
+@media (max-width:760px){#feview .카드들{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
 </style>
 </head>
@@ -68,6 +79,7 @@ body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
   <div class="card" id="fe-lock"><span id="fe-lock-t">확인하는 중…</span></div>
   <div id="fe-body" hidden>
     <div class="sub" id="fe-sub" style="margin-bottom:8px"></div>
+    <div class="card" id="fe-sum" style="margin-bottom:12px"></div>
     <div class="fe-tabs" role="group" aria-label="정산 칸">
       <button type="button" data-p="plan" data-boss="1" aria-pressed="false">① 수강료표</button>
       <button type="button" data-p="enr" data-boss="1" aria-pressed="false">② 수강 등록</button>
@@ -236,7 +248,8 @@ var 정산셈=(function(){
   var S={role:'',plan:{},enroll:{},pay:{},cal:{},run:{},students:[],TT:[],반표:{},옴:false,
          탭:'plan',월:오늘().slice(0,7),손:{},보기:'반',찾기:'',퇴원도:false,문제만:false,편집:null,수납폼:null,환불폼:null,환불날:오늘(),새등록:false,
          학생목록:null,옛도:false,nf:{q:'',k:'',s:''},확정중:false,확정확인:0,수납거름:'남음',밀림:false,알림:true,바쁨:false,
-         feat:{},tpay:{},close:{},stu:{},학생폼:null,연체만:false,gs:null,tset:null,tm:{},마감확인:0,aj:{q:'',k:''}};
+         feat:{},tpay:{},close:{},stu:{},학생폼:null,연체만:false,gs:null,tset:null,tm:{},마감확인:0,aj:{q:'',k:''},
+         gsrows:{},gsSalt:'',기간:{k:'이번',a:'',b:''},카드:null};
   function 원장(){ return S.role==='원장'; }
   function 됨(f){ return !!S.feat[f]; }                         /* 12-04 서버가 그 일을 하는지(옛 서버면 흐리게) */
   function 마감됨(월){ return !!(S.close[월] && S.close[월].잠금); }
@@ -262,7 +275,8 @@ var 정산셈=(function(){
       else if(t==='enroll'||t==='pay'){ v.id=v.id||x.id; S[t][v.id]=v; }
       else if(t==='cal') S.cal[x.id]=v;
       else if(t==='run') S.run[x.id]=Object.assign({_id:x.id},v);
-      else if(t==='tpay'||t==='close'||t==='stu') S[t][x.id]=v; });
+      else if(t==='tpay'||t==='close'||t==='stu') S[t][x.id]=v;
+      else if(t==='gs') S.gsrows[x.id]=v; });
     if(t==='plan') 반표만들기();
   }
   /* 홈페이지엔 시간표가 없음 — 요금표 줄의 요일·개강일·종강일로 반표를 만듦(정산셈.수업날들이 읽는 꼴) */
@@ -277,9 +291,9 @@ var 정산셈=(function(){
     말('불러오는 중…');
     try{
       var r=await call({action:'fee_load'});
-      S.role=r.role; S.plan={}; S.enroll={}; S.pay={}; S.cal={}; S.run={}; S.tpay={}; S.close={}; S.stu={}; S.학생목록=null; S.손={}; S.tset=null; S.tm={};
+      S.role=r.role; S.plan={}; S.enroll={}; S.pay={}; S.cal={}; S.run={}; S.tpay={}; S.close={}; S.stu={}; S.학생목록=null; S.손={}; S.tset=null; S.tm={}; S.gsrows={}; S.gsSalt=r.gsSalt||'';
       S.feat={}; (r.feat||[]).forEach(function(f){ S.feat[f]=1; });
-      ['plan','enroll','pay','cal','run','tpay','close','stu'].forEach(function(t){ 넣기(t,(r.rows||{})[t]); }); 반표만들기();
+      ['plan','enroll','pay','cal','run','tpay','close','stu','gs'].forEach(function(t){ 넣기(t,(r.rows||{})[t]); }); 반표만들기();
       S.students=r.students||[]; S.옴=true;
       if(!원장() && !/^(pay|due)$/.test(S.탭)) S.탭='pay';
       [].forEach.call(root.querySelectorAll('.fe-tabs button'),function(b){ b.hidden=!!b.dataset.boss && !원장(); });
@@ -319,6 +333,7 @@ var 정산셈=(function(){
     if(!억지 && 입력중()){ S.밀림=true; return; }
     S.밀림=false;
     [].forEach.call(root.querySelectorAll('.fe-tabs button'),function(b){ b.setAttribute('aria-pressed',String(b.dataset.p===S.탭)); });
+    var sm=F('fe-sum'); if(sm) sm.innerHTML=판요약();
     var p=F('fe-panel'); if(!p) return;
     var 판=원장() ? {plan:판수강료,enr:판등록,bill:판청구,pay:판수납,due:판미수,tpay:판강사,close:판마감}[S.탭] : {pay:판수납,due:판미수}[S.탭];
     p.innerHTML=판 ? 판() : 판준비(S.탭);
@@ -797,11 +812,118 @@ var 정산셈=(function(){
       if(hi<0) throw new Error('표');
       var 머리=rows[hi].map(function(c){ return String(c==null?'':c).trim(); }), 줄=rows.slice(hi+1).filter(function(r){ return r.some(function(c){ return String(c==null?'':c).trim(); }); });
       var 맞=맞춤추정(머리); try{ var 옛=JSON.parse(localStorage.getItem('fee_gs_map')||'null'); if(옛 && 옛.머리===머리.join('|')) 맞=옛.맞춤; }catch(e){}
-      S.gs={파일:f.name,머리:머리,줄:줄.slice(0,2000),맞춤:맞,결과:null,확인:0};
+      var 꼴=결제선생꼴(머리), 저장글='';
+      if(꼴){ var 문서=await 결제선생문서(꼴,머리,줄); 저장글=await 결제선생저장(문서,f.name);
+        var ix=function(h){ return 머리.indexOf(h); };
+        맞=꼴==='발송' ? {날:ix('결제일시'),이름:ix('이름'),액:ix('결제금액(원)'),상태:ix('수납상태'),코드:'',번호:ix('승인번호')}
+                     : {날:ix('결제일시'),이름:ix('이름'),액:ix('결제금액(원)'),상태:ix('결제상태'),코드:'',번호:ix('승인번호')}; }
+      S.gs={파일:f.name,머리:머리,줄:줄.slice(0,2000),맞춤:맞,결과:null,확인:0,꼴:꼴};
       if(맞.날!==''&&맞.이름!==''&&맞.액!=='') 결제맞대기();
-      말(f.name+' — '+줄.length+'줄 읽음. 열 맞춤을 확인하고 「맞대기」를 누르세요.');
+      말(f.name+' — '+줄.length+'줄 읽음'+(꼴?' (결제선생 '+(꼴==='발송'?'발송·수납내역':'결제내역')+' · '+저장글+')':'')+'. 열 맞춤을 확인하고 「맞대기」를 누르세요.');
     }catch(e){ 말(e.message==='xls'?'예전 엑셀(.xls)은 못 읽습니다 — xlsx 나 CSV 로 받아(엑셀 「다른 이름으로 저장」) 올려 주세요.':'파일을 읽지 못했습니다 — CSV(쉼표) 또는 xlsx 로 올려 주세요.'); }
     그리기(true);
+  }
+  /* ---- 12-05 결제선생 파일 줄 저장 + 첫 화면 요약 카드(정산 설계 A) ----
+     발송·수납내역(19칸) = 청구서 한 장 한 줄(상태 수납·미납·파기·취소) · 결제내역(18칸) = 승인 한 줄(결제·취소).
+     번호는 원문을 두지 않고 해시(gsSalt)·끝 4자리만. 서버 정산_결제선생 에 한 줄 = 문서 하나(같은 줄은 덮음). */
+  var 발송칸=['발송일시','이름','전화번호','청구금액(원)','결제금액(원)','품목','안내메시지','발송인','재발송 횟수','수납상태','수납방법','결제수단','카드','결제일시','승인번호','취소일시','취소승인번호','파기일시','파기사유'];
+  var 결제칸=['결제상태','결제일시','취소일시','청구금액(원)','결제금액(원)','승인번호','결제수단','매입사명','수납유형','청구서상태','이름','전화번호','품목(청구사유)'];
+  function 결제선생꼴(머리){ function 다(L){ return L.every(function(h){ return 머리.indexOf(h)>=0; }); } return 다(발송칸)?'발송':(다(결제칸)?'결제':''); }
+  function 때읽기(v){
+    var s=String(v==null?'':v).trim(); if(!s) return '';
+    if(/^\d{5}(\.\d+)?$/.test(s)){ var t=new Date(Date.UTC(1899,11,30)+Math.round(parseFloat(s)*864e5)); return t.toISOString().slice(0,19).replace('T',' '); }
+    var m=s.match(/(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/); if(!m) return '';
+    return m[1]+'-'+C.두(+m[2])+'-'+C.두(+m[3])+' '+C.두(+(m[4]||0))+':'+(m[5]||'00')+':'+(m[6]||'00');
+  }
+  /* 품목 앞머리 「N월」 → 청구 월(보낸 날에 가장 가까운 해) */
+  function 품목월(품,때){ var m=String(품||'').match(/^\s*(\d{1,2})\s*월/); if(!m||!때) return ''; var mo=+m[1]; if(mo<1||mo>12) return '';
+    var y=+때.slice(0,4), 보=y*12+(+때.slice(5,7)), 고=[y-1,y,y+1].sort(function(a,b){ return Math.abs(a*12+mo-보)-Math.abs(b*12+mo-보); })[0];
+    return 고+'-'+C.두(mo); }
+  async function sha(t){ var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(function(x){ return (x<16?'0':'')+x.toString(16); }).join(''); }
+  async function 결제선생문서(꼴,머리,줄){
+    var ix={}; 머리.forEach(function(h,i){ if(ix[h]===undefined) ix[h]=i; });
+    function 칸(r,h){ var i=ix[h]; return i===undefined?'':String(r[i]==null?'':r[i]).trim(); }
+    var 소금=S.gsSalt||'local', out=[], 센={};
+    for(var i=0;i<줄.length;i++){ var r=줄[i], 번=칸(r,'전화번호').replace(/\D/g,''), 번해=번?(await sha(소금+'|tel|'+번)).slice(0,16):'', 끝=번.slice(-4);
+      var d, 열;
+      if(꼴==='발송'){
+        var 보=때읽기(칸(r,'발송일시')); if(!보) continue;
+        d={갈:'발송',때:보,발송일시:보,이름:칸(r,'이름'),번호해시:번해,번호끝:끝,청구금액:돈읽기(칸(r,'청구금액(원)')),결제금액:돈읽기(칸(r,'결제금액(원)')),품목:칸(r,'품목').slice(0,300),
+           발송인:칸(r,'발송인').slice(0,30),재발송:돈읽기(칸(r,'재발송 횟수')),상태:칸(r,'수납상태'),수납방법:칸(r,'수납방법').slice(0,60),결제수단:칸(r,'결제수단').slice(0,30),카드:칸(r,'카드').slice(0,30),
+           결제일시:때읽기(칸(r,'결제일시')),승인번호:칸(r,'승인번호').slice(0,30),취소일시:때읽기(칸(r,'취소일시')),취소승인번호:칸(r,'취소승인번호').slice(0,30),파기일시:때읽기(칸(r,'파기일시')),파기사유:칸(r,'파기사유').slice(0,100)};
+        d.청구월=품목월(d.품목,보);
+        열=[보,d.이름,번,d.청구금액,d.품목].join('|');
+      } else {
+        var 결=때읽기(칸(r,'결제일시')), 취=때읽기(칸(r,'취소일시')); if(!결 && !취) continue;
+        d={갈:'결제',때:결||취,상태:칸(r,'결제상태'),결제일시:결,취소일시:취,청구금액:돈읽기(칸(r,'청구금액(원)')),결제금액:돈읽기(칸(r,'결제금액(원)')),승인번호:칸(r,'승인번호').slice(0,30),
+           결제수단:칸(r,'결제수단').slice(0,30),매입사명:칸(r,'매입사명').slice(0,30),수납유형:칸(r,'수납유형').slice(0,20),청구서상태:칸(r,'청구서상태').slice(0,20),이름:칸(r,'이름'),번호해시:번해,번호끝:끝,
+           품목:칸(r,'품목(청구사유)').slice(0,300),공급가:돈읽기(칸(r,'공급가')),부가세:돈읽기(칸(r,'부가세')),카드사명:칸(r,'카드사명').slice(0,30),할부:칸(r,'할부개월').slice(0,10),취소번호:칸(r,'취소번호').slice(0,30)};
+        d.청구월=품목월(d.품목,d.때);
+        열=d.승인번호 ? [d.승인번호,(결||취).slice(0,16)].join('|') : [결,취,d.이름,번,d.결제금액].join('|');
+      }
+      센[열]=(센[열]||0)+1; if(센[열]>1) 열+='|'+센[열];
+      out.push({id:(꼴==='발송'?'gb_':'gp_')+(await sha(소금+'|'+꼴+'|'+열)).slice(0,24),doc:d}); }
+    return out;
+  }
+  async function 결제선생저장(docs,src){
+    docs.forEach(function(x){ var 옛=S.gsrows[x.id]||{}; S.gsrows[x.id]=Object.assign({},x.doc,{맞춤:옛.맞춤,처리:옛.처리}); });
+    if(!됨('gs')) return '서버 새 판 전이라 이 화면에서만 셈';
+    var 새=0, 바=0, 같=0;
+    for(var i=0;i<docs.length;i+=300){ 말('결제선생 줄 저장하는 중… '+i+' / '+docs.length);
+      var r=await call({action:'fee_gs_save',src:String(src||'').slice(0,20),docs:docs.slice(i,i+300)}); 새+=r.add||0; 바+=r.up||0; 같+=r.same||0; }
+    return '저장: 새 '+새+' · 바뀜 '+바+' · 같음 '+같;
+  }
+  /* 기간: 이번달 · 지난달 · 직접입력 */
+  function 기간(){ var 이=오늘().slice(0,7);
+    if(S.기간.k==='지난'){ var 지=C.지난달(이); return [지+'-01',지+'-'+C.두(C.끝날(지))]; }
+    if(S.기간.k==='직접' && S.기간.a && S.기간.b) return S.기간.a<=S.기간.b?[S.기간.a,S.기간.b]:[S.기간.b,S.기간.a];
+    return [이+'-01',이+'-'+C.두(C.끝날(이))]; }
+  function 안(때,기){ var d=String(때||'').slice(0,10); return !!d && d>=기[0] && d<=기[1]; }
+  function 파기갈래(r){ var w=String(r.파기사유||''); return /현장/.test(w)?'현장 납부':(/퇴원/.test(w)?'퇴원':(/오류|잘못|수정/.test(w)?'입력 오류':'그 밖')); }
+  /* 요약 셈 — 발송 카드 기준 = 보낸 날(다섯 카드 합 = 발송). 받은 돈 = 결제내역 결제일 +, 취소일 − (+ ④에서 손으로 넣은 결제선생 밖 현금·이체) */
+  function 요약셈(기){
+    var 발=값들(S.gsrows).filter(function(r){ return r.갈==='발송' && 안(r.발송일시,기); }), o={발송:{n:0,액:0,재:0}}, 상=['수납','취소','미납','파기'];
+    상.forEach(function(k){ o[k]={n:0,액:0}; });
+    발.forEach(function(r){ o.발송.n++; o.발송.액+=숫(r.청구금액); if(숫(r.재발송)>0) o.발송.재++;
+      var k=상.indexOf(r.상태)>=0?r.상태:'미납'; o[k].n++; o[k].액+=k==='수납'||k==='취소'?숫(r.결제금액)||숫(r.청구금액):숫(r.청구금액); });
+    o.파기갈래={}; 발.filter(function(r){ return r.상태==='파기'; }).forEach(function(r){ var g=파기갈래(r); o.파기갈래[g]=(o.파기갈래[g]||0)+1; });
+    var 결=0, 취=0, 결수=0; 값들(S.gsrows).forEach(function(r){ if(r.갈!=='결제') return; if(r.결제일시 && 안(r.결제일시,기)){ 결+=숫(r.결제금액); 결수++; } if(r.취소일시 && 안(r.취소일시,기)) 취+=숫(r.결제금액); });
+    var 밖=0; 값들(S.pay).forEach(function(r){ (r.수납내역||[]).forEach(function(q){ if(q && !q.취소 && !q.열쇠 && /^(현금|이체)$/.test(q.수단||'') && 안(q.날,기)) 밖+=숫(q.액); }); });
+    o.받은={결:결,취:취,결수:결수,밖:밖,합:결-취+밖};
+    o.미납전체={n:0,액:0}; 값들(S.gsrows).forEach(function(r){ if(r.갈==='발송' && r.상태==='미납'){ o.미납전체.n++; o.미납전체.액+=숫(r.청구금액); } });
+    o.줄=발; return o;
+  }
+  function 판요약(){
+    var 기=기간(), o=요약셈(기), 있=Object.keys(S.gsrows).length;
+    function 단추(v,글){ return '<button type="button" data-act="sum-k" data-v="'+v+'" aria-pressed="'+(S.기간.k===v)+'"'+(S.기간.k===v?' class="주"':'')+'>'+글+'</button>'; }
+    function 율(n){ return o.발송.n?(Math.round(n*1000/o.발송.n)/10)+'%':'-'; }
+    function 카드(k,글,n,액,덧){ return '<button type="button" class="카드 '+k+'" data-act="sum-card" data-v="'+k+'" aria-pressed="'+(S.카드===k)+'"><span class="이름"><i></i>'+글+'</span>'+
+      '<span class="큰">'+n+'건</span><span class="작은">'+돈(액)+'원'+(덧?' · '+덧:'')+'</span></button>'; }
+    var 갈=o.파기갈래, 파글=['입력 오류','현장 납부','퇴원','그 밖'].filter(function(g){ return 갈[g]; }).map(function(g){ return g+' '+갈[g]; }).join(' · ');
+    var h='<div class="줄" style="margin:0"><h3 style="margin:0">결제선생 발송·수납 요약</h3><span style="flex:1"></span>'+단추('이번','이번달')+단추('지난','지난달')+단추('직접','직접입력')+
+      (S.기간.k==='직접'?'<input type="date" id="sum-a" value="'+esc(기[0])+'" aria-label="시작 날"><span class="작">~</span><input type="date" id="sum-b" value="'+esc(기[1])+'" aria-label="끝 날">':'<span class="작">'+esc(기[0])+' ~ '+esc(기[1])+'</span>')+'</div>';
+    if(!있) return h+'<div class="흐림" style="margin-top:8px">아직 결제선생 파일이 없습니다 — 결제선생 「발송·수납내역」·「결제내역」 엑셀을 ④ 수납 아래 「결제선생 파일」에 올리면 채워집니다(여러 달 한 번에 골라도 됨).</div>';
+    h+='<div class="띠" style="margin-top:6px"><button type="button" data-act="sum-card" data-v="미납전체">지금 미납 <b>'+o.미납전체.n+'</b>건 · '+돈(o.미납전체.액)+'원 ›</button>'+
+       '<button type="button" data-act="sum-card" data-v="파기">이 기간 파기 <b>'+o.파기.n+'</b>건'+(파글?' ('+esc(파글)+')':'')+' ›</button></div>';
+    h+='<div class="카드들">'+카드('발송','발송',o.발송.n,o.발송.액,'재 '+o.발송.재)+카드('수납','수납',o.수납.n,o.수납.액,율(o.수납.n))+카드('취소','취소',o.취소.n,o.취소.액,율(o.취소.n))+
+       카드('미납','미납',o.미납.n,o.미납.액,율(o.미납.n))+카드('파기','파기',o.파기.n,o.파기.액,율(o.파기.n))+'</div>';
+    h+='<div class="합" style="margin:0"><span>받은 돈(결제일 기준) <b>'+돈(o.받은.합)+'</b>원</span><span class="작">= 결제선생 결제 '+돈(o.받은.결)+' − 취소 '+돈(o.받은.취)+(o.받은.밖?' + 결제선생 밖(④ 손 수납 현금·이체) '+돈(o.받은.밖):'')+'</span></div>'+
+       '<div class="작">카드 다섯은 이 기간에 <b>보낸</b> 청구서의 지금 상태입니다(합 = 발송). 받은 돈은 결제내역 파일의 결제일·취소일로 셉니다 — 결제내역을 안 올린 달은 0.</div>';
+    if(S.카드) h+=요약목록(S.카드,기,o);
+    return h;
+  }
+  function 요약목록(k,기,o){
+    var 줄=k==='미납전체' ? 값들(S.gsrows).filter(function(r){ return r.갈==='발송' && r.상태==='미납'; }) : (k==='발송'?o.줄:o.줄.filter(function(r){ return r.상태===k || (k==='미납' && ['수납','취소','파기'].indexOf(r.상태)<0); }));
+    줄=줄.slice().sort(function(a,b){ return String(b.발송일시).localeCompare(String(a.발송일시)); });
+    var 색={수납:'초',취소:'빨',미납:'',파기:'노'};
+    var 몸=줄.slice(0,300).map(function(r){ var 날=r.상태==='수납'?r.결제일시:(r.상태==='취소'?r.취소일시:(r.상태==='파기'?r.파기일시:''));
+      return '<tr><td class="좁">'+배지(r.상태||'?',색[r.상태])+'</td><td class="좁 작">'+esc(String(r.발송일시||'').slice(0,16))+'</td><td class="좁 작">'+esc(String(날||'').slice(0,16))+'</td>'+
+        '<td>'+esc(r.이름||'')+(r.번호끝?' <span class="작">***-'+esc(r.번호끝)+'</span>':'')+'</td><td class="n">'+돈(r.청구금액)+'</td><td class="n">'+(숫(r.결제금액)?돈(r.결제금액):'-')+'</td>'+
+        '<td class="작">'+esc(r.품목||'')+(r.청구월?' '+배지(r.청구월):'')+'</td><td class="작">'+esc(r.상태==='파기'?(r.파기사유||''):(r.수납방법||''))+'</td></tr>'; }).join('');
+    var 제={미납전체:'지금 미납(모든 달)',발송:'보낸 청구서',수납:'수납',취소:'취소',미납:'미납',파기:'파기'}[k]||k;
+    return '<div style="margin-top:10px"><div class="줄" style="margin:0 0 4px"><b>'+esc(제)+' '+줄.length+'건</b><span style="flex:1"></span><button type="button" data-act="sum-card" data-v="'+esc(k)+'">닫기</button></div>'+
+      '<div class="표"><table><thead><tr><th>상태</th><th>보낸 때</th><th>결제·취소·파기</th><th>받는 사람</th><th class="n">청구</th><th class="n">결제</th><th>품목</th><th>수납 방법 · 파기 사유</th></tr></thead><tbody>'+
+      (몸||'<tr><td colspan="8" class="흐림">없습니다.</td></tr>')+'</tbody></table></div>'+(줄.length>300?'<div class="작">앞 300건만 보입니다.</div>':'')+'</div>';
   }
   function 청구글(id){ var r=S.pay[id]; return r ? (r.이름||'')+' · '+(r.월||'')+' · '+(r.반||'')+(r.갈==='조정'?' (조정)':'')+' · 남은 '+돈(C.남은돈(r)) : id; }
   /* 맞대기: 같은 사람(학생코드 또는 이름) + 남은 돈 = 결제 금액 + 날짜 창(청구일 15일 전 ~ 그달 끝 62일 뒤)이 딱 하나면 「맞음」 */
@@ -835,7 +957,7 @@ var 정산셈=(function(){
   function 판결제선생(){
     var g=S.gs, h='<div class="card"><h3>결제선생 파일로 수납 맞대기</h3><div class="흐림">결제선생에서 내려받은 결제 내역(CSV·xlsx)을 고르면 열린 청구 줄과 금액·이름(또는 학생코드)·날짜로 맞대 봅니다. '+
       '파일은 이 브라우저 안에서만 읽고 서버로 보내지 않습니다 — 고른 줄의 수납(날·금액)만 「수납 넣기」와 같은 길로 넣습니다. 같은 파일을 다시 올려도 이미 넣은 줄은 건너뜁니다.</div>'+
-      '<div class="줄" style="margin-top:8px"><input type="file" id="gs-file" accept=".csv,.txt,.xlsx" aria-label="결제선생 파일">'+(g?'<span class="작">'+esc(g.파일)+' · '+g.줄.length+'줄</span><button type="button" data-act="gs-reset">지우기</button>':'')+'</div>';
+      '<div class="줄" style="margin-top:8px"><input type="file" id="gs-file" accept=".csv,.txt,.xlsx" multiple aria-label="결제선생 파일">'+(g?'<span class="작">'+esc(g.파일)+' · '+g.줄.length+'줄</span><button type="button" data-act="gs-reset">지우기</button>':'')+'</div>';
     if(!g) return h+'</div>';
     h+='<div class="칸">'+맞춤칸.map(function(q){ return '<label>'+q[1]+'<select class="gs-map" data-k="'+q[0]+'"><option value="">'+(q[0]==='날'||q[0]==='이름'||q[0]==='액'?'고르세요':'없음')+'</option>'+
       g.머리.map(function(t,i){ return '<option value="'+i+'"'+(g.맞춤[q[0]]===i?' selected':'')+'>'+esc(t||('열 '+(i+1)))+'</option>'; }).join('')+'</select></label>'; }).join('')+
@@ -1092,6 +1214,8 @@ var 정산셈=(function(){
     else if(a==='st-open'){ S.학생폼=S.학생폼===b.dataset.k?null:b.dataset.k; 그리기(true); }
     else if(a==='st-save') 학생설정저장(b.dataset.k);
     else if(a==='gs-reset'){ S.gs=null; 그리기(true); }
+    else if(a==='sum-k'){ S.기간.k=b.dataset.v; if(S.기간.k==='직접' && !S.기간.a){ var 기=기간(); S.기간.a=기[0]; S.기간.b=기[1]; } 그리기(true); }
+    else if(a==='sum-card'){ S.카드=S.카드===b.dataset.v?null:b.dataset.v; 그리기(true); }
     else if(a==='gs-match'){ 결제맞대기(); 그리기(true); }
     else if(a==='gs-go'){ if(S.gs && S.gs.확인>Date.now()) 결제넣기(); else if(S.gs){ S.gs.확인=Date.now()+6000; 그리기(true); } }
     else if(a==='tp-set-save') 강사설정저장();
@@ -1107,7 +1231,8 @@ var 정산셈=(function(){
     var el=e.target, id=el.id, tr=el.closest('tr');
     if(id==='bl-m'){ if(el.value){ S.월=el.value; S.확정확인=0; S.마감확인=0; 그리기(true); } return; }
     if(id==='fe-late'){ S.연체만=el.checked; 그리기(true); return; }
-    if(id==='gs-file'){ var gf=el.files&&el.files[0]; if(gf) 결제파일읽기(gf); return; }
+    if(id==='gs-file'){ var gfs=[].slice.call(el.files||[]); (async function(){ for(var gi=0;gi<gfs.length;gi++) await 결제파일읽기(gfs[gi]); })(); return; }
+    if(id==='sum-a'||id==='sum-b'){ S.기간[id==='sum-a'?'a':'b']=el.value; S.기간.k='직접'; 그리기(true); return; }
     if(id==='aj-who'){ S.aj.k=el.value; return; }
     if(el.classList.contains('gs-map')){ S.gs.맞춤[el.dataset.k]=el.value===''?'':+el.value; S.gs.결과=null; 맞춤기억(); 그리기(true); return; }
     if(el.classList.contains('gs-pick')){ var gx=S.gs.결과[+el.dataset.i]; gx.고름=el.value; gx.켬=!!el.value; S.gs.확인=0; 그리기(true); return; }
