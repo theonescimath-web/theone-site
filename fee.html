@@ -95,6 +95,9 @@
 #feview .pos-줄{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #feview .pos-줄 .작{min-width:30px}
 #feview .pos button{min-width:64px;font-variant-numeric:tabular-nums}
+#feview tr.소계 td{font-weight:700;background:#f2f4f7}
+#feview tr.합계 td{font-weight:800;background:#101828;color:#fff}
+@media print{body.fe-인쇄 *{visibility:hidden!important}body.fe-인쇄 #feview .정산표,body.fe-인쇄 #feview .정산표 *{visibility:visible!important}body.fe-인쇄 #feview .정산표{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}body.fe-인쇄 #feview .정산표 button{display:none!important}body.fe-인쇄 #feview tr.합계 td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media (max-width:760px){#feview .카드들{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
 </style>
@@ -1877,6 +1880,49 @@ var 정산셈=(function(){
     var tp=S.tpay[월]; o.강사=tp?숫(tp.합계):0; o.남음=o.수납-o.환불-o.강사;
     return o;
   }
+  /* 12-05 원장님(결제선생에서 본 것 ⑤): 월 정산표 두 탭 — 반·과목별(이 달 청구를 반 몫으로) / 받는 길별(이 달 날짜로 받은 돈) · 소계 · 검은 합계 띠 · 인쇄 */
+  function 정산표판(월){
+    var k=S.정산표||'반';
+    function 단(v,글){ return '<button type="button" data-act="st-k" data-v="'+v+'" aria-pressed="'+(k===v)+'"'+(k===v?' class="주"':'')+'>'+글+'</button>'; }
+    return '<div class="card 정산표"><div class="줄" style="margin:0"><h3 style="margin:0">'+esc(월)+' 월 정산표 <span class="작">— '+(k==='반'?'반·과목별':'받는 길별')+'</span></h3><span style="flex:1"></span>'+
+      단('반','반·과목별')+단('길','받는 길별')+'<button type="button" data-act="st-print">인쇄</button></div>'+(k==='반'?정산표반(월):정산표길(월))+'</div>';
+  }
+  function 정산표반(월){
+    var 반={}, 청합=0, 줄합=0, 낸합=0, 안나낸=0, 학={};
+    값들(S.pay).forEach(function(r){ if(r.취소 || r.갈!=='청구' || r.월!==월) return;
+      var 줄=(r.줄||[]).map(function(z){ var 회=숫(z.회); return {반:z.반||'(반 없음)',회:회,액:회*Math.max(0,숫(z.단가)-숫(z.할인)),할:회*숫(z.할인)}; }),
+          합=줄.reduce(function(a,z){ return a+z.액; },0), 낸=Math.max(0,C.낸돈(r)-환불한(r));
+      청합+=숫(r.청구); 낸합+=낸; 학[r.학생]=1; if(!합) 안나낸+=낸;
+      줄.forEach(function(z){ var o=반[z.반]=반[z.반]||{학:{},회:0,액:0,할:0,낸:0}; o.학[r.학생]=1; o.회+=z.회; o.액+=z.액; o.할+=z.할; if(합) o.낸+=낸*z.액/합; 줄합+=z.액; }); });
+    var 과={}; Object.keys(반).forEach(function(c){ var g=(S.plan[c]&&S.plan[c].과목)||'(과목 없음)'; (과[g]=과[g]||[]).push(c); });
+    var 몸=Object.keys(과).sort(function(a,b){ return a.localeCompare(b,'ko'); }).map(function(g){ var 소={학:{},회:0,액:0,할:0,낸:0};
+      var t=과[g].sort(function(a,b){ return 반이름(a).localeCompare(반이름(b),'ko'); }).map(function(c){ var o=반[c]; Object.keys(o.학).forEach(function(x){ 소.학[x]=1; }); 소.회+=o.회; 소.액+=o.액; 소.할+=o.할; 소.낸+=o.낸;
+        return '<tr><td class="작">'+esc(g)+'</td><td>'+반글(c)+'</td><td class="n">'+Object.keys(o.학).length+'</td><td class="n">'+o.회+'</td><td class="n">'+(o.할?돈(o.할):'-')+'</td><td class="n">'+돈(o.액)+'</td><td class="n">'+돈(Math.round(o.낸))+'</td></tr>'; }).join('');
+      return t+'<tr class="소계"><td colspan="2">'+esc(g)+' 소계</td><td class="n">'+Object.keys(소.학).length+'</td><td class="n">'+소.회+'</td><td class="n">'+(소.할?돈(소.할):'-')+'</td><td class="n">'+돈(소.액)+'</td><td class="n">'+돈(Math.round(소.낸))+'</td></tr>'; }).join('');
+    var 나머=청합-줄합;
+    if(!몸) return '<div class="흐림" style="margin-top:8px">이 달 확정한 청구가 없습니다.</div>';
+    return '<div class="표" style="margin-top:8px"><table><thead><tr><th>과목</th><th>반</th><th class="n">학생</th><th class="n">회</th><th class="n">1회 할인 합</th><th class="n">청구(반 몫)</th><th class="n">받은 돈(나눔)</th></tr></thead><tbody>'+몸+
+      (나머||안나낸?'<tr><td colspan="5" class="작">반에 안 나뉜 것 — 이월·월 할인·반 없는 청구</td><td class="n">'+돈(나머)+'</td><td class="n">'+(안나낸?돈(Math.round(안나낸)):'-')+'</td></tr>':'')+
+      '<tr class="합계"><td colspan="2">합계</td><td class="n">'+Object.keys(학).length+'</td><td></td><td></td><td class="n">'+돈(청합)+'</td><td class="n">'+돈(Math.round(낸합))+'</td></tr></tbody></table></div>'+
+      '<div class="작" style="margin-top:4px">청구 = 이 달 확정한 청구 줄. 받은 돈 = 그 청구에 지금까지 받은 돈(환불 뺌)을 청구서마다 반 몫 비율로 나눈 값(원 단위 반올림이라 소계 합과 1~2원 다를 수 있음).</div>';
+  }
+  function 정산표길(월){
+    var 갈={}, 합=0, n=0;
+    값들(S.pay).forEach(function(r){ if(r.취소 || r.갈==='환불') return;
+      (r.수납내역||[]).forEach(function(q){ if(!q || q.취소 || String(q.날||'').slice(0,7)!==월) return;
+        var g=/^h/.test(q.열쇠||'') ? '현장 납부(결제선생 파기)' : ((q.열쇠 || q.출처==='결제선생' || q.수단==='결제선생') ? '결제선생' : '손 수납(현장)'), w=q.수단||'기타';
+        var o=갈[g]=갈[g]||{}; o[w]=o[w]||{n:0,액:0}; o[w].n++; o[w].액+=숫(q.액); 합+=숫(q.액); n++; }); });
+    var 환=0, 환n=0; 값들(S.pay).forEach(function(r){ if(r.갈==='환불' && !r.취소 && String(r.날||'').slice(0,7)===월){ 환+=숫(r.환불액); 환n++; } });
+    var 차=['결제선생','손 수납(현장)','현장 납부(결제선생 파기)'];
+    var 몸=차.filter(function(g){ return 갈[g]; }).map(function(g){ var o=갈[g], sn=0, s액=0;
+      var t=Object.keys(o).sort(function(a,b){ return o[b].액-o[a].액; }).map(function(w){ sn+=o[w].n; s액+=o[w].액; return '<tr><td class="작">'+esc(g)+'</td><td>'+esc(w)+'</td><td class="n">'+o[w].n+'</td><td class="n">'+돈(o[w].액)+'</td></tr>'; }).join('');
+      return t+'<tr class="소계"><td colspan="2">'+esc(g)+' 소계</td><td class="n">'+sn+'</td><td class="n">'+돈(s액)+'</td></tr>'; }).join('');
+    if(!n && !환n) return '<div class="흐림" style="margin-top:8px">이 달 날짜로 받은 돈이 없습니다.</div>';
+    return '<div class="표" style="margin-top:8px"><table><thead><tr><th>받는 길</th><th>수단</th><th class="n">건</th><th class="n">금액</th></tr></thead><tbody>'+몸+
+      '<tr class="합계"><td colspan="2">받은 돈 합계</td><td class="n">'+n+'</td><td class="n">'+돈(합)+'</td></tr>'+
+      (환n?'<tr><td colspan="2">환불 (이 달 날짜)</td><td class="n">'+환n+'</td><td class="n">−'+돈(환)+'</td></tr><tr class="소계"><td colspan="2">받은 돈 − 환불</td><td></td><td class="n">'+돈(합-환)+'</td></tr>':'')+
+      '</tbody></table></div><div class="작" style="margin-top:4px">이 달 날짜로 넣은 수납(위 요약의 「받은 돈」과 같음). 결제선생 = 결제선생 파일에서 넣은 수납, 손 수납 = ④에서 손으로 넣은 카드·현금·이체, 현장 납부 = 결제선생 청구를 파기하고 현장에서 받은 돈.</div>';
+  }
   function 열린달(){ var m=오늘().slice(0,7), i=0; while(마감됨(m) && i++<24){ var y=+m.slice(0,4), mo=+m.slice(5,7)+1; if(mo>12){ mo=1; y++; } m=y+'-'+C.두(mo); } return m; }
   function 판마감(){
     var 월=S.월, 닫=마감됨(월), d=S.close[월]||null, X=마감셈(월), 끝남=월<오늘().slice(0,7), ok=됨('close'), 확=S.마감확인>Date.now(), 요=(d&&d.요약)||{};
@@ -1896,6 +1942,7 @@ var 정산셈=(function(){
         '<div class="줄" style="margin-top:10px"><button type="button" data-act="csv-bill">청구 CSV</button><button type="button" data-act="csv-pay">수납 CSV</button><button type="button" data-act="tp-csv">강사 정산 CSV</button>'+
         '<span class="작">학생 이름이 들어갑니다 — 원장님 PC 에만 두세요.</span><span style="flex:1"></span>'+
         (닫?'':'<button type="button" class="'+(확?'sure':'주')+'" data-act="cl-go"'+(막?' disabled':'')+'>'+(확?'정말 마감 — '+esc(월)+' 잠금':esc(월)+' 마감')+'</button>')+'</div></div>'+
+      정산표판(월)+
       '<div class="card"><h3>조정 줄 — 마감 뒤 고침</h3><div class="흐림">마감한 달은 고치지 않고, 고칠 금액을 열린 달에 「조정」 줄로 넣습니다. + 는 더 받을 돈(④에서 청구처럼 받음), − 는 돌려줄 돈(다음 달 청구에서 이월로 뺌). 사유는 꼭 적습니다.</div>'+
         (됨('adjust')?'':'<div class="경고" style="margin-top:6px">'+esc(옛서버)+'</div>')+
         '<div class="칸" style="margin-top:8px"><label>학생 찾기<input id="aj-q" placeholder="이름 두 글자 이상" autocomplete="off" value="'+esc(S.aj.q)+'"></label><label>학생<select id="aj-who"><option value="">위에 이름을 적으세요</option></select></label>'+
@@ -1958,6 +2005,8 @@ var 정산셈=(function(){
     else if(a==='tti-due'){ S.탭='due'; S.연체만=b.dataset.v==='연체'; S.찾기=''; S.편집=null; S.수납폼=null; S.환불폼=null; S.새등록=false; S.일괄=null; S.학생폼=null; 그리기(true); }
     else if(a==='pf-add' || a==='pf-set'){ var 칸=F('pf-a'); if(칸){ var v=숫(b.dataset.v), 새=a==='pf-add'?돈읽기(칸.value)+v:v; 칸.value=새>0?돈(새):''; var pw=F('pf-warn'); if(pw) pw.textContent=''; 칸.focus(); } }
     else if(a==='pf-way'){ var sel=F('pf-w'); if(sel){ sel.value=b.dataset.v; 수단표시(); } }
+    else if(a==='st-k'){ S.정산표=b.dataset.v; 그리기(true); }
+    else if(a==='st-print'){ document.body.classList.add('fe-인쇄'); try{ window.print(); } finally { document.body.classList.remove('fe-인쇄'); } }
     else if(a==='stu-dr'){ S.서랍=S.서랍===b.dataset.k?null:b.dataset.k; 그리기(true); }
     else if(a==='dr-close'){ S.서랍=null; 그리기(true); }
     else if(a==='im-open'){ S.일괄=S.일괄?null:{}; 그리기(true); }
