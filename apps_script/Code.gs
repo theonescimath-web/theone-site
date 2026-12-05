@@ -377,7 +377,7 @@ var PH = {
   // 12-03 수강료 정산(fee.html) — 한 줄 = 문서 하나(자료 = JSON 글자). 정산_기록 = 누가 무엇을 고쳤는지
   정산_요금표: ['ID', '자료', '고친때', '누가'], 정산_등록: ['ID', '자료', '고친때', '누가'], 정산_청구: ['ID', '자료', '고친때', '누가'], 정산_달력: ['ID', '자료', '고친때', '누가'],
   정산_회차: ['ID', '자료', '고친때', '누가'], 정산_강사: ['ID', '자료', '고친때', '누가'], 정산_마감: ['ID', '자료', '고친때', '누가'],
-  정산_학생: ['ID', '자료', '고친때', '누가'],   // 12-04 학생별 특별 1회 값·형제 할인(ID = 학생코드 — codeRemap 이 바꿈)
+  정산_학생: ['ID', '자료', '고친때', '누가'],   // 12-04 학생별 특별 1회 값(ID = 학생코드 — codeRemap 이 바꿈) · 12-05 형제 할인 없음(원장님) — 옛 「형제」 칸은 남아 있어도 화면·셈에서 안 씀
   정산_기록: ['때', '누가', '무엇', '곳', '요지']
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
@@ -1305,7 +1305,7 @@ function consultImport() {
  * 시트 = 학부모용 시트 「정산_*」 탭(PH). 한 줄 = 문서 하나: ID · 자료(문서 JSON 글자 한 칸) · 고친때 · 누가.
  * 액션: fee_load · fee_save(t, docs) · fee_bill(run, pays, notify) · fee_pay(id, entry, notify) · fee_refund(id, 액, 날, 근거) — doPost 비밀번호 검사 앞.
  * 12-04 더함(Q303 ①): fee_pay_many(items — 결제선생 맞대기, 원장·실장) · fee_close(월, doc — ⑦ 월 마감) · fee_adjust(doc — 마감 뒤 「조정」 줄) ·
- *   fee_save 에 tpay(⑥ 강사 정산: 'set' = 강사별 몫 방식, 'YYYY-MM' = 그달 정산표)·stu(정산_학생: 특별 1회 값·형제 할인) 더함.
+ *   fee_save 에 tpay(⑥ 강사 정산: 'set' = 강사별 몫 방식, 'YYYY-MM' = 그달 정산표)·stu(정산_학생: 특별 1회 값) 더함. (12-05 형제 할인 뺌)
  *   마감한 달(정산_마감 잠금): 그달 청구 확정·달력·회차·강사 정산 고침과 그달 날짜의 수납·환불·조정은 서버가 거절(error 'closed'). 풀기는 편집기 feeUnclose(월, 사유)만.
  *   fee_load 가 feat 목록을 돌려줌 — 옛 서버(feat 없음)면 화면이 그 기능을 흐리게 둠.
  * 한 요청: 시트 한 번 열기 · 탭 getValues 한 번 · 바뀐 줄만 setValues(이어진 줄은 묶어서) · 붙일 줄은 한 번에 · tryLock 8초.
@@ -2290,3 +2290,10 @@ function remapGo_run() { return codeRemap(); }
 function remapBack_run() { return codeRemap('back'); }
 function maintOn_run() { return maintSet('on'); }
 function maintOff_run() { return maintSet('off'); }
+// 12-05 형제 할인 없음(원장님) — 뺀 뒤 확인용: 정산_학생 탭에 「형제」 값이 든 줄 수·금액만 찍음(이름·학생코드 안 찍음, 아무것도 안 고침)
+function stuSiblingCheck_run() {
+  var n = 0, won = 0, pct = [];
+  fRows_('stu').forEach(function (x) { var s = x.doc && x.doc['형제']; if (s && Number(s['값']) > 0) { n++; if (s['꼴'] === '비율') pct.push(Number(s['값'])); else won += Number(s['값']); } });
+  console.log('정산_학생 형제 할인 든 줄 ' + n + ' · 정액 합 ' + won + '원 · 비율 ' + pct.length + '줄' + (pct.length ? '(' + pct.join(', ') + '%)' : ''));
+  return n;
+}
