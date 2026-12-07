@@ -771,6 +771,8 @@ function parentSetup() {
     var miss = PH[t].filter(function (h) { return head.indexOf(h) < 0; });
     if (miss.length) { sh.getRange(1, head.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold'); console.log(t + ' 탭 머리 더함: ' + miss.join(', ')); }
   });
+  // 12-07: 「주간테스트_가져오기」 탭은 PH 에 없음(가져온 뒤 비우는 임시 탭) → 없으면 머리줄째 만들어 둠
+  testImportTab_();
   console.log('학부모용 시트: ' + pBook_().getUrl());
 }
 
@@ -2505,9 +2507,18 @@ function parentFile_(b) {
  * 학생코드가 비면 이름(띄어쓰기 무시)+학교(너그럽게)로 학생 탭에서 딱 한 명일 때만 맞춤.
  * 「주간테스트」 탭에 (학생코드·시험·회차) 로 덮거나 붙이고, 그 (시험·회차·반) 묶음의 반평균·등수·인원을 다시 셈(자기 아이 등수만 화면에 감).
  * 끝나면 가져오기 탭을 비움(이름이 든 원문). 알림톡 성적 알림은 따로 alimtalkTests(날짜, 시험). */
+var TEST_IMPORT_HEAD = ['이름', '학교', '학생코드', '날짜', '회차', '시험', '반', '점수', '만점', '틀린단원'];
+function testImportTab_() {   // 12-07: 없으면 머리줄째 만듦(있으면 그대로)
+  var ss = pBook_(), sh = ss.getSheetByName('주간테스트_가져오기');
+  if (sh) return sh;
+  sh = ss.insertSheet('주간테스트_가져오기');
+  sh.getRange(1, 1, 1, TEST_IMPORT_HEAD.length).setValues([TEST_IMPORT_HEAD]).setFontWeight('bold');
+  console.log('「주간테스트_가져오기」 탭을 만들었습니다 — 2줄부터 TSV 를 붙여 넣고 testImport() 를 돌리세요');
+  return sh;
+}
 function testImport() {
-  var ss = pBook_(), raw = ss.getSheetByName('주간테스트_가져오기');
-  if (!raw || raw.getLastRow() < 2) { console.log('주간테스트_가져오기 탭이 비어 있습니다'); return 0; }
+  var raw = testImportTab_();
+  if (raw.getLastRow() < 2) { console.log('주간테스트_가져오기 탭이 비어 있습니다'); return 0; }
   var src = pRows_(raw), stu = pRows_(pSheet_('학생')), byName = {};
   stu.forEach(function (r) { if (r['상태'] === '퇴원') return; var k = pName_(r['표시이름']); (byName[k] = byName[k] || []).push(r); });
   var sh = pSheet_('주간테스트'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
