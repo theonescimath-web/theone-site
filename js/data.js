@@ -481,6 +481,7 @@ const BOOKS = [
 {
 "s": "ib",
 "series": "Inside · Beyond 고2 내신",
+"img": "img/books/ib-phy.jpg",
 "t": "물리학 — Inside 기본 · Beyond 심화",
 "d": "2022 개정 교육과정 고2 물리학 내신을 위한 두 권입니다. Inside(기본)로 개념과 학교 시험 꼴을 익히고, Beyond(심화)로 변별 문항까지 올라갑니다.",
 "u": "고2 물리학 — 22개정"
@@ -488,6 +489,7 @@ const BOOKS = [
 {
 "s": "ib",
 "series": "Inside · Beyond 고2 내신",
+"img": "img/books/ib-chm.jpg",
 "t": "화학 — Inside 기본 · Beyond 심화",
 "d": "2022 개정 교육과정 고2 화학 내신을 위한 두 권입니다. Inside(기본)로 개념과 학교 시험 꼴을 익히고, Beyond(심화)로 변별 문항까지 올라갑니다.",
 "u": "고2 화학 — 22개정"
@@ -495,6 +497,7 @@ const BOOKS = [
 {
 "s": "ib",
 "series": "Inside · Beyond 고2 내신",
+"img": "img/books/ib-bio.jpg",
 "t": "생명과학 — Inside 기본 · Beyond 심화",
 "d": "2022 개정 교육과정 고2 생명과학 내신을 위한 두 권입니다. Inside(기본)로 개념과 학교 시험 꼴을 익히고, Beyond(심화)로 변별 문항까지 올라갑니다.",
 "u": "고2 생명과학 — 22개정"
