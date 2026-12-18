@@ -176,7 +176,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
       return ps.length ? `<div class="rv-tags">${ps.map(p => `<span class="rv-pass">${e(rvPassText([String(p[0]).trim(), String(p[1] || "").trim()]))}</span>`).join("")}</div>`
         : `<span class="rv-k">${x.k === "합격 수기" ? "합격 수기" : "수강 후기"}</span>`;   /* 옛 후기(학교 칸 없음)는 전처럼 작은 글자 */
     };
-    const card = x => `<figure class="rv">${tag(x)}<div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`;
+    const card = x => `<figure class="rv">${tag(x)}<div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.hs ? " · " + e(x.hs) : ""}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`;
     if (links || split) {   /* 한 목록 + 아래에 블로그 합격 소식 링크 */
       const lk = typeof PASS_POSTS !== "undefined" && PASS_POSTS.length ? `<ul class="rv-links">${PASS_POSTS.map(p => `<li><a href="https://blog.naver.com/theonemathsciulsan/${p[0]}" target="_blank" rel="noopener">${e(p[1])} ↗</a>${p[2] ? ` <small>${e(p[2])}</small>` : ""}</li>`).join("")}</ul>` : "";
       if (!rv.length && !lk) { if (form && wbox) sec.hidden = false; }
@@ -203,7 +203,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
   f.addEventListener("submit", async ev => {
     ev.preventDefault();
     const fd = new FormData(f), d = { action: "review" };
-    ["name", "grade", "subject", "stars", "text", "website"].forEach(k => d[k] = (fd.get(k) || "").toString().trim());
+    ["name", "grade", "attend", "subject", "stars", "text", "website"].forEach(k => d[k] = (fd.get(k) || "").toString().trim());
     const clean = v => String(v || "").replace(/\s*\/\s*/g, "·").trim();   /* 「/」는 시트에서 나눔표라 바꿈 */
     const ps = prows().map(r => [clean(r.querySelector("[name=school]").value), clean(r.querySelector("[name=major]").value)]).filter(p => p[0] || p[1]);
     if (ps.some(p => !p[0])) { say("학과를 적은 줄에 합격한 학교도 적어 주세요.", 1); return; }
@@ -231,9 +231,10 @@ function reviewFormHTML() {
   return `<div class="rv-w" data-rv-form hidden>
   <button type="button" class="btn line" data-rv-open aria-expanded="false">후기 남기기</button>
   <form class="form rv-f" hidden novalidate>
-    <div class="row2">
+    <div class="row3">
       <label class="fld"><span>이름<i>*</i></span><input name="name" maxlength="20" required placeholder="홍길동 (홈페이지에는 홍○○로)"></label>
       <label class="fld"><span>학년<i>*</i></span><select name="grade" required><option value="">선택</option><option>초등</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option><option>졸업생</option><option>학부모</option></select></label>
+      <label class="fld"><span>다니던 학교 <small class="opt">(선택)</small></span><input name="attend" maxlength="30" placeholder="예: 옥동중 (후기에 함께 실림)"></label>
     </div>
     <div class="row2">
       <label class="fld"><span>과목·반</span><input name="subject" maxlength="40" placeholder="예: 통합과학, 과고 면접반"></label>
@@ -246,7 +247,7 @@ function reviewFormHTML() {
     </div>
     <label class="fld"><span>후기<i>*</i></span><textarea name="text" maxlength="1500" required placeholder="수업에서 좋았던 점, 달라진 점을 적어 주세요."></textarea></label>
     <div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
-    <label class="agree"><input type="checkbox" name="agree" required><span>이 후기를 학원 홈페이지에 싣는 데 동의합니다. 이름은 첫 글자만 남기고 가려(김○○) 싣고, 원장 확인 뒤 올라갑니다. 받은 이름·학년은 <a href="privacy.html" target="_blank">개인정보처리방침</a>대로 다룹니다. (필수)</span></label>
+    <label class="agree"><input type="checkbox" name="agree" required><span>이 후기를 학원 홈페이지에 싣는 데 동의합니다. 이름은 첫 글자만 남기고 가려(김○○) 싣고, 원장 확인 뒤 올라갑니다. 학년·다니던 학교·합격 학교는 적은 대로 함께 실립니다. 받은 이름·학년·학교는 <a href="privacy.html" target="_blank">개인정보처리방침</a>대로 다룹니다. (필수)</span></label>
     <button class="btn pri submit" type="submit">후기 보내기</button>
     <div class="sent" hidden role="status"></div>
   </form>

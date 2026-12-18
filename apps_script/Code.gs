@@ -20,9 +20,10 @@ var HEAD_CONSULT = ['접수 시각', '종류', '캠퍼스', '학생', '학교', 
 var TYPE_LABEL = { consult: '수강 상담', level: '레벨 테스트', seminar: '설명회 예약' };
 var STATUS = ['연락 전', '연락 완료', '등록'];
 var SHEET_REVIEW = '후기';
-var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류', '합격 학교', '학과'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
+var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류', '합격 학교', '학과', '다니던 학교'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
 // 12-18: 「합격 학교」「학과」 맨 끝에 더함(옛 열 차례 그대로, 옛 줄은 빈칸). 여러 곳은 「 / 」로 이어 적고 두 열 차례를 맞춤 — 학과 없는 줄은 빈 자리.
 //   예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → 울산과학고 합격 · 서울대 합격·물리학과 · KAIST 합격. 학과가 하나도 없으면 학과 칸은 빈칸.
+// 12-18: L 「다니던 학교」(선택) 더함 — 공개 카드 아래줄 「김○○ · 중3 · ○○중」.
 var REVIEW_PASS_MAX = 6;
 var REVIEW_KINDS = ['수강 후기', '합격 수기'];
 var REVIEW_STATUS = ['대기', '승인', '숨김'];
@@ -208,7 +209,7 @@ function blog_() {
 function review_(b) {
   if (str_(b.website, 200)) return { ok: true };            // 스팸 함정
   var stars = parseInt(b.stars, 10);
-  var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), subject: str_(b.subject, 40), text: str_(b.text, 1500),
+  var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), attend: str_(b.attend, 30), subject: str_(b.subject, 40), text: str_(b.text, 1500),
             kind: REVIEW_KINDS.indexOf(b.kind) >= 0 ? b.kind : REVIEW_KINDS[0] };
   var ps = reviewPassesIn_(b);                      // [[학교, 학과], …] 최대 6
   d.school = ps.map(function (p) { return p[0]; }).join(' / ');
@@ -221,13 +222,13 @@ function review_(b) {
   var got = lock.tryLock(5000);                 // 12-03: waitLock(20초) → tryLock(5초), 못 잡아도 appendRow
   try {
     sheet_(SHEET_REVIEW, HEAD_REVIEW).appendRow([new Date(), cell_(d.name), cell_(d.grade), cell_(d.subject), stars,
-                                                 cell_(d.text), REVIEW_STATUS[0], id, d.kind, cell_(d.school), cell_(d.major)]);
+                                                 cell_(d.text), REVIEW_STATUS[0], id, d.kind, cell_(d.school), cell_(d.major), cell_(d.attend)]);
   } finally { if (got) lock.releaseLock(); }
   console.time('review mail');
   try {
     MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
       subject: '[홈페이지] 새 ' + d.kind + ' (승인 대기) — ' + d.grade + ' ' + d.subject,
-      body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject +
+      body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + (d.attend ? ' · ' + d.attend : '') + ' · ' + d.subject +
             (ps.length ? '\n합격: ' + ps.map(function (p) { return p[0] + (p[1] ? ' ' + p[1] : ''); }).join(', ') : '') + '\n\n' + d.text +
             '\n\n관리 화면에서 「승인」해야 홈페이지에 보입니다: https://theonemathsci.com/admin.html' });
   } catch (err) { console.error('mail', err); }
@@ -267,7 +268,7 @@ function reviewsPublic_() {
     .map(function (r) {
       var ps = reviewPassesOut_(r['합격 학교'], r['학과']);
       return { k: (r['종류'] === '합격 수기' || ps.length) ? '합격 수기' : '수강 후기', ps: ps,
-               n: maskName_(r['이름']), g: String(r['학년']), sj: String(r['과목']), st: Number(r['별점']) || 5,
+               n: maskName_(r['이름']), g: String(r['학년']), hs: String(r['다니던 학교'] == null ? '' : r['다니던 학교']).trim(), sj: String(r['과목']), st: Number(r['별점']) || 5,
                x: String(r['후기']),
                d: r['접수 시각'] instanceof Date ? Utilities.formatDate(r['접수 시각'], 'Asia/Seoul', 'yyyy.MM') : '' };
     });
@@ -280,7 +281,8 @@ function reviewsList_() {
   var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW).map(function (r) {
     return { id: r['ID'], at: fmt_(r['접수 시각']), name: r['이름'], grade: r['학년'], subject: r['과목'],
              stars: r['별점'], text: r['후기'], status: r['상태'], kind: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기',
-             school: String(r['합격 학교'] == null ? '' : r['합격 학교']), major: String(r['학과'] == null ? '' : r['학과']) };
+             school: String(r['합격 학교'] == null ? '' : r['합격 학교']), major: String(r['학과'] == null ? '' : r['학과']),
+             attend: String(r['다니던 학교'] == null ? '' : r['다니던 학교']) };
   });
   rows.reverse();
   return { ok: true, rows: rows, status: REVIEW_STATUS };

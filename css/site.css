@@ -355,7 +355,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
 .ftabs button[aria-pressed="true"]{border-color:var(--brand);background:#f1f6fd;color:var(--brand)}
 .form{border:1px solid var(--line);border-radius:16px;padding:28px;display:grid;gap:18px;background:var(--bg)}
 .form .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media (max-width:640px){.form .row2{grid-template-columns:1fr}.form{padding:20px}}
+.form .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media (max-width:640px){.form .row2,.form .row3{grid-template-columns:1fr}.form{padding:20px}}
 .fld{display:grid;gap:6px;min-width:0}
 .fld > span{font-size:13.5px;font-weight:700}
 .fld > span i{color:var(--red);font-style:normal;margin-left:2px}
