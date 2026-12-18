@@ -24,7 +24,7 @@ var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후
 // 12-18: 「합격 학교」「학과」 맨 끝에 더함(옛 열 차례 그대로, 옛 줄은 빈칸). 여러 곳은 「 / 」로 이어 적고 두 열 차례를 맞춤 — 학과 없는 줄은 빈 자리.
 //   예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → 울산과학고 합격 · 서울대 합격·물리학과 · KAIST 합격. 학과가 하나도 없으면 학과 칸은 빈칸.
 // 12-18: L 「다니던 학교」(필수 — 옛 줄은 빈칸) 더함 — 공개 카드 아래줄 「김○수 · 중3 · ○○중」.
-var REVIEW_PASS_MAX = 6;
+var REVIEW_PASS_MAX = 10;   // 12-18 원장님: 대학 10곳 · 과고 9곳까지
 var REVIEW_KINDS = ['수강 후기', '합격 수기'];
 var REVIEW_STATUS = ['대기', '승인', '숨김'];
 var BLOG_FEEDS = [
@@ -211,7 +211,7 @@ function review_(b) {
   var stars = parseInt(b.stars, 10);
   var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), attend: str_(b.attend, 30), subject: str_(b.subject, 40), text: str_(b.text, 1500),
             kind: REVIEW_KINDS.indexOf(b.kind) >= 0 ? b.kind : REVIEW_KINDS[0] };
-  var ps = reviewPassesIn_(b);                      // [[학교, 학과], …] 최대 6
+  var ps = reviewPassesIn_(b);                      // [[학교, 학과], …] 최대 10
   d.school = ps.map(function (p) { return p[0]; }).join(' / ');
   d.major = ps.some(function (p) { return p[1]; }) ? ps.map(function (p) { return p[1]; }).join(' / ') : '';
   if (ps.length) d.kind = '합격 수기';               // 학교가 있으면 합격 수기(옛 자료·관리 거르기 호환)

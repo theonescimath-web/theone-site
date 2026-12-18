@@ -157,7 +157,7 @@ async function blogPosts() {
    시트 「합격 학교」「학과」 두 열에 여러 개를 「 / 」로 이어 적고 차례를 맞춤(학과 없는 줄은 빈 자리).
      예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → [울산과학고] [서울대·물리학과] [KAIST]
    links:true 면 목록 아래 블로그 합격 소식 링크(옛 split:true 도 같은 뜻으로 받음) */
-const RV_PASS_MAX = 6;
+const RV_PASS_MAX = 10;   // 12-18 원장님: 대학 10곳 · 과고 9곳까지
 /* 시트 두 칸(「 / 」로 이은 글) → [[학교, 학과], …] — 학교 빈 줄은 뺌 */
 function rvPasses(sc, mj) {
   const a = String(sc ?? "").split("/").map(s => s.trim()), b = String(mj ?? "").split("/").map(s => s.trim());
