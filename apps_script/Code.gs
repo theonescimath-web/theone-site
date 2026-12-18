@@ -20,7 +20,10 @@ var HEAD_CONSULT = ['접수 시각', '종류', '캠퍼스', '학생', '학교', 
 var TYPE_LABEL = { consult: '수강 상담', level: '레벨 테스트', seminar: '설명회 예약' };
 var STATUS = ['연락 전', '연락 완료', '등록'];
 var SHEET_REVIEW = '후기';
-var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
+var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류', '합격 학교', '학과'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
+// 12-18: 「합격 학교」「학과」 맨 끝에 더함(옛 열 차례 그대로, 옛 줄은 빈칸). 여러 곳은 「 / 」로 이어 적고 두 열 차례를 맞춤 — 학과 없는 줄은 빈 자리.
+//   예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → 울산과학고 합격 · 서울대 합격·물리학과 · KAIST 합격. 학과가 하나도 없으면 학과 칸은 빈칸.
+var REVIEW_PASS_MAX = 6;
 var REVIEW_KINDS = ['수강 후기', '합격 수기'];
 var REVIEW_STATUS = ['대기', '승인', '숨김'];
 var BLOG_FEEDS = [
@@ -207,6 +210,10 @@ function review_(b) {
   var stars = parseInt(b.stars, 10);
   var d = { name: str_(b.name, 20), grade: str_(b.grade, 20), subject: str_(b.subject, 40), text: str_(b.text, 1500),
             kind: REVIEW_KINDS.indexOf(b.kind) >= 0 ? b.kind : REVIEW_KINDS[0] };
+  var ps = reviewPassesIn_(b);                      // [[학교, 학과], …] 최대 6
+  d.school = ps.map(function (p) { return p[0]; }).join(' / ');
+  d.major = ps.some(function (p) { return p[1]; }) ? ps.map(function (p) { return p[1]; }).join(' / ') : '';
+  if (ps.length) d.kind = '합격 수기';               // 학교가 있으면 합격 수기(옛 자료·관리 거르기 호환)
   if (!d.name || !d.grade || !d.text || !(stars >= 1 && stars <= 5) || b.agree !== true) return { ok: false, error: 'missing' };
   if (d.text.length < 10) return { ok: false, error: 'short' };
   var id = Utilities.getUuid().slice(0, 8);
@@ -214,17 +221,36 @@ function review_(b) {
   var got = lock.tryLock(5000);                 // 12-03: waitLock(20초) → tryLock(5초), 못 잡아도 appendRow
   try {
     sheet_(SHEET_REVIEW, HEAD_REVIEW).appendRow([new Date(), cell_(d.name), cell_(d.grade), cell_(d.subject), stars,
-                                                 cell_(d.text), REVIEW_STATUS[0], id, d.kind]);
+                                                 cell_(d.text), REVIEW_STATUS[0], id, d.kind, cell_(d.school), cell_(d.major)]);
   } finally { if (got) lock.releaseLock(); }
   console.time('review mail');
   try {
     MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
       subject: '[홈페이지] 새 ' + d.kind + ' (승인 대기) — ' + d.grade + ' ' + d.subject,
-      body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject + '\n\n' + d.text +
+      body: '별점 ' + stars + ' · ' + d.name + ' · ' + d.grade + ' · ' + d.subject +
+            (ps.length ? '\n합격: ' + ps.map(function (p) { return p[0] + (p[1] ? ' ' + p[1] : ''); }).join(', ') : '') + '\n\n' + d.text +
             '\n\n관리 화면에서 「승인」해야 홈페이지에 보입니다: https://theonemathsci.com/admin.html' });
   } catch (err) { console.error('mail', err); }
   console.timeEnd('review mail');
   return { ok: true };
+}
+// 받은 합격 줄 → [[학교, 학과], …]. 새 폼은 passes:[{s,m}], 옛 폼·다른 꼴은 school/major 글(「 / 」로 이음)
+function reviewPassesIn_(b) {
+  var clean = function (v) { return str_(v, 40).replace(/\s*\/\s*/g, '·').trim(); };   // 「/」는 나눔표라 바꿈
+  var ps = [];
+  if (Object.prototype.toString.call(b.passes) === '[object Array]') {
+    b.passes.forEach(function (p) { if (p && typeof p === 'object') ps.push([clean(p.s), clean(p.m)]); });
+  } else if (b.school) {
+    var a = String(b.school).split('/'), m = String(b.major || '').split('/');
+    a.forEach(function (s, i) { ps.push([clean(s), clean(m[i])]); });
+  }
+  return ps.filter(function (p) { return p[0]; }).slice(0, REVIEW_PASS_MAX);
+}
+// 시트 두 칸 → [[학교, 학과], …] (학교 빈 줄은 뺌)
+function reviewPassesOut_(sc, mj) {
+  var a = String(sc == null ? '' : sc).split('/'), m = String(mj == null ? '' : mj).split('/');
+  return a.map(function (s, i) { return [String(s).trim(), String(m[i] == null ? '' : m[i]).trim()]; })
+          .filter(function (p) { return p[0]; }).slice(0, REVIEW_PASS_MAX);
 }
 // 김철수 → 김○○ (첫 글자만 남김)
 function maskName_(n) {
@@ -234,25 +260,27 @@ function maskName_(n) {
 }
 function reviewsPublic_() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('reviews');
+  var hit = cache.get('reviews2');   // 12-18: 합격 줄(ps) 실은 뒤 새 이름 — 옛 캐시 안 씀
   if (hit) return JSON.parse(hit);
   var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW)
     .filter(function (r) { return r['상태'] === '승인'; })
     .map(function (r) {
-      return { k: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기',
+      var ps = reviewPassesOut_(r['합격 학교'], r['학과']);
+      return { k: (r['종류'] === '합격 수기' || ps.length) ? '합격 수기' : '수강 후기', ps: ps,
                n: maskName_(r['이름']), g: String(r['학년']), sj: String(r['과목']), st: Number(r['별점']) || 5,
                x: String(r['후기']),
                d: r['접수 시각'] instanceof Date ? Utilities.formatDate(r['접수 시각'], 'Asia/Seoul', 'yyyy.MM') : '' };
     });
   rows.reverse();   // 새 것 먼저
   var result = { ok: true, reviews: rows.slice(0, 60) };
-  try { cache.put('reviews', JSON.stringify(result), 600); } catch (err) { console.error(err); }
+  try { cache.put('reviews2', JSON.stringify(result), 600); } catch (err) { console.error(err); }
   return result;
 }
 function reviewsList_() {
   var rows = readRows_(sheet_(SHEET_REVIEW, HEAD_REVIEW), HEAD_REVIEW).map(function (r) {
     return { id: r['ID'], at: fmt_(r['접수 시각']), name: r['이름'], grade: r['학년'], subject: r['과목'],
-             stars: r['별점'], text: r['후기'], status: r['상태'], kind: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기' };
+             stars: r['별점'], text: r['후기'], status: r['상태'], kind: r['종류'] === '합격 수기' ? '합격 수기' : '수강 후기',
+             school: String(r['합격 학교'] == null ? '' : r['합격 학교']), major: String(r['학과'] == null ? '' : r['학과']) };
   });
   rows.reverse();
   return { ok: true, rows: rows, status: REVIEW_STATUS };
@@ -268,7 +296,7 @@ function reviewUpdate_(b) {
     if (!r) return { ok: false, error: 'not found' };
     sh.getRange(r, col['상태'] + 1).setValue(b.status);
   } finally { lock.releaseLock(); }
-  CacheService.getScriptCache().remove('reviews');   // 공개 목록 바로 새로
+  CacheService.getScriptCache().removeAll(['reviews', 'reviews2']);   // 공개 목록 바로 새로
   return { ok: true };
 }
 

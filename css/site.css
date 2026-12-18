@@ -389,6 +389,21 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
 .rv-links a{text-decoration:underline}
 [data-rv-list].split{display:block}
 .rv-w .rv-f{width:100%}
+.rv-tags{display:flex;flex-wrap:wrap;gap:6px}
+.rv-pass{font-size:12.5px;font-weight:700;color:#fff;background:var(--brand);border-radius:99px;padding:3px 11px;line-height:1.5}
+.rv-f .opt{font-weight:400;color:var(--mute);font-size:12px}
+.rv-pf{display:grid;gap:8px}
+.rv-pbox{display:grid;gap:8px}
+.rv-prow{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:8px;align-items:center}
+.rv-pno{font-size:13px;color:var(--mute);min-width:0}
+.rv-pno:empty{display:none}
+.rv-prow:has(.rv-pno:empty){grid-template-columns:1fr 1fr auto}
+.rv-pdel{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--sub);font-size:18px;cursor:pointer}
+.rv-pdel[hidden]{display:none}
+.rv-padd{justify-self:start;height:36px;font-size:13.5px}
+.rv-padd[hidden]{display:none}
+.rv-hint{margin:0;font-size:12.5px;color:var(--mute)}
+@media (max-width:560px){.rv-prow,.rv-prow:has(.rv-pno:empty){grid-template-columns:1fr auto;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.rv-prow .rv-pno{display:none}.rv-prow input[name=school]{grid-column:1;grid-row:1}.rv-prow input[name=major]{grid-column:1;grid-row:2}.rv-prow .rv-pdel{grid-column:2;grid-row:1/3;align-self:center}}
 .chips.stars label{color:#f0a500;letter-spacing:1px}
 .post .rss-img{display:none}
 .art-rss{display:grid;gap:14px}
