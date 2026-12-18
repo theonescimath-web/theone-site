@@ -31,9 +31,9 @@
   .at td.nw{white-space:nowrap}
   .at td.q{min-width:200px;max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
   .at select,.at input{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:var(--bg);width:100%;min-width:90px}
-  .at tr.s0 td:first-child{box-shadow:inset 3px 0 0 #e5484d}
-  .at tr.s1 td:first-child{box-shadow:inset 3px 0 0 #f0a500}
-  .at tr.s2 td:first-child{box-shadow:inset 3px 0 0 #2f9e44}
+  .at tr.rs0 td:first-child{box-shadow:inset 3px 0 0 #e5484d}
+  .at tr.rs1 td:first-child{box-shadow:inset 3px 0 0 #f0a500}
+  .at tr.rs2 td:first-child{box-shadow:inset 3px 0 0 #2f9e44}
   .tw{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:75vh}
   .msg{padding:14px;border-radius:10px;background:#fdecec;color:var(--red);font-weight:700}
   .muted{color:var(--mute)}
@@ -65,8 +65,8 @@
     .at td{border:0;padding:5px 10px;display:grid;grid-template-columns:88px 1fr;gap:8px;max-width:none}
     .at td::before{content:attr(data-l);color:var(--mute);font-size:12.5px}
     .at td.nw{white-space:normal}
-    .at tr.s0,.at tr.s1,.at tr.s2{box-shadow:none}
-    .at tr.s0 td:first-child,.at tr.s1 td:first-child,.at tr.s2 td:first-child{box-shadow:none}
+    .at tr.rs0,.at tr.rs1,.at tr.rs2{box-shadow:none}
+    .at tr.rs0 td:first-child,.at tr.rs1 td:first-child,.at tr.rs2 td:first-child{box-shadow:none}
   }
 </style>
 </head>
@@ -184,7 +184,7 @@ function renderConsult(){
   const fs=$("fStatus").value,ft=$("fType").value;
   const rows=DATA.filter(r=>(!fs||r.status===fs)&&(!ft||r.type===ft));
   $("cnt").textContent=`${rows.length}건 / 전체 ${DATA.length}건 · 연락 전 ${DATA.filter(r=>r.status===STATUS[0]).length}건`;
-  $("rows").innerHTML=rows.map(r=>`<tr class="s${Math.max(0,STATUS.indexOf(r.status))}" data-id="${esc(r.id)}">
+  $("rows").innerHTML=rows.map(r=>`<tr class="rs${Math.max(0,STATUS.indexOf(r.status))}" data-id="${esc(r.id)}">
     <td class="nw" data-l="접수 시각">${esc(r.at)}</td>
     <td class="nw" data-l="종류"><span>${esc(r.type)}${r.seminar?`<br><small class="muted">${esc(r.seminar)} · ${esc(r.people)}명</small>`:""}${r.campus&&r.campus!=="울산"?`<br><small class="muted">${esc(r.campus)}</small>`:""}</span></td>
     <td class="nw" data-l="학생"><b>${esc(r.student)}</b></td>
@@ -215,7 +215,7 @@ function renderSeminar(){
   const ppl=a=>a.reduce((s,r)=>s+(parseInt(r.people,10)||1),0);
   $("semSum").innerHTML=keys.map(k=>`<div><small class="muted">${esc(k)}</small><b>${ppl(g.get(k))}명</b><small class="muted">신청 ${g.get(k).length}건</small></div>`).join("")||`<p class="muted">설명회 예약이 없습니다.</p>`;
   $("semLists").innerHTML=keys.map(k=>`<h3 style="font-size:16px;margin:18px 0 8px">${esc(k)} <small class="muted">· ${ppl(g.get(k))}명</small></h3>
-    <div class="tw"><table class="at"><thead><tr><th>학생</th><th>학교</th><th>학년</th><th>연락처</th><th>인원</th><th>상태</th><th>접수 시각</th></tr></thead><tbody>${g.get(k).map(r=>`<tr class="s${Math.max(0,STATUS.indexOf(r.status))}"><td data-l="학생"><b>${esc(r.student)}</b></td><td data-l="학교">${esc(r.school)}</td><td data-l="학년">${esc(r.grade)}</td><td class="nw" data-l="연락처"><a href="tel:${esc(String(r.tel).replace(/[^0-9+]/g,""))}">${esc(r.tel)}</a></td><td data-l="인원">${esc(r.people||1)}명</td><td data-l="상태">${esc(r.status)}</td><td class="nw" data-l="접수 시각">${esc(r.at)}</td></tr>`).join("")}</tbody></table></div>`).join("");
+    <div class="tw"><table class="at"><thead><tr><th>학생</th><th>학교</th><th>학년</th><th>연락처</th><th>인원</th><th>상태</th><th>접수 시각</th></tr></thead><tbody>${g.get(k).map(r=>`<tr class="rs${Math.max(0,STATUS.indexOf(r.status))}"><td data-l="학생"><b>${esc(r.student)}</b></td><td data-l="학교">${esc(r.school)}</td><td data-l="학년">${esc(r.grade)}</td><td class="nw" data-l="연락처"><a href="tel:${esc(String(r.tel).replace(/[^0-9+]/g,""))}">${esc(r.tel)}</a></td><td data-l="인원">${esc(r.people||1)}명</td><td data-l="상태">${esc(r.status)}</td><td class="nw" data-l="접수 시각">${esc(r.at)}</td></tr>`).join("")}</tbody></table></div>`).join("");
 }
 $("reloadS").onclick=loadConsult;
 
@@ -229,7 +229,7 @@ async function loadReviews(){
 function renderReviews(){
   const f=$("fR").value,fk=$("fRK").value,kd=r=>(r.kind==="합격 수기"||rvPasses(r.school,r.major).length)?"합격 수기":"수강 후기",rows=RV.filter(r=>(!f||r.status===f)&&(!fk||kd(r)===fk));
   $("cntR").textContent=`${rows.length}건 / 전체 ${RV.length}건 · 대기 ${RV.filter(r=>r.status===RVS[0]).length}건`;
-  $("rowsR").innerHTML=rows.map(r=>`<tr class="s${r.status==="승인"?2:r.status==="숨김"?1:0}" data-id="${esc(r.id)}">
+  $("rowsR").innerHTML=rows.map(r=>`<tr class="rs${r.status==="승인"?2:r.status==="숨김"?1:0}" data-id="${esc(r.id)}">
     <td class="nw" data-l="접수 시각">${esc(r.at)}</td><td class="nw" data-l="종류">${esc(kd(r))}</td><td class="nw" data-l="이름"><b>${esc(r.name)}</b></td><td data-l="학년">${esc(r.grade)}</td>
     <td data-l="다니던 학교">${esc(r.attend)}</td><td data-l="과목">${esc(r.subject)}</td><td class="nw" data-l="합격 학교">${rvPasses(r.school,r.major).map(p=>esc(p[0])).join("<br>")}</td><td class="nw" data-l="학과">${rvPasses(r.school,r.major).map(p=>p[1]?esc(p[1]):'<span class="muted">—</span>').join("<br>")}</td><td class="nw" data-l="별점">${"★".repeat(Math.max(0,Math.min(5,parseInt(r.stars,10)||0)))}</td>
     <td class="q" data-l="후기">${esc(r.text)}</td>
