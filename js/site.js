@@ -151,7 +151,7 @@ async function blogPosts() {
   catch (e) { return []; }
 }
 
-/* ── 수강 후기: 승인된 것만(이름은 김○○) 보여 주고, 「후기 남기기」 폼은 승인 대기로 보냄 ──
+/* ── 수강 후기: 승인된 것만(이름은 김○수 — 가운데만 가림) 보여 주고, 「후기 남기기」 폼은 승인 대기로 보냄 ──
    box 안에 그림. 후기가 하나도 없고 쓰기도 못 하면 section 째 숨김
    12-18: 합격 수기·수강 후기를 한 목록으로. 합격 줄(학교+학과)마다 카드 위에 띠 하나 — 「○○대 합격 · ○○과」 / 학과 없으면 「울산과학고 합격」.
    시트 「합격 학교」「학과」 두 열에 여러 개를 「 / 」로 이어 적고 차례를 맞춤(학과 없는 줄은 빈 자리).
@@ -212,7 +212,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
     d.major = ps.some(p => p[1]) ? ps.map(p => p[1]).join(" / ") : "";
     d.kind = ps.length ? "합격 수기" : "수강 후기";
     d.agree = f.agree.checked;
-    if (!d.name || !d.grade || !d.stars || !d.text || !d.agree) { say("이름·학년·별점·후기와 동의를 채워 주세요.", 1); return; }
+    if (!d.name || !d.grade || !d.attend || !d.stars || !d.text || !d.agree) { say("이름·학년·다니던 학교·별점·후기와 동의를 채워 주세요.", 1); return; }
     if (d.text.length < 10) { say("후기를 열 글자 이상 적어 주세요.", 1); return; }
     btn.disabled = true;
     try {
@@ -232,9 +232,9 @@ function reviewFormHTML() {
   <button type="button" class="btn line" data-rv-open aria-expanded="false">후기 남기기</button>
   <form class="form rv-f" hidden novalidate>
     <div class="row3">
-      <label class="fld"><span>이름<i>*</i></span><input name="name" maxlength="20" required placeholder="홍길동 (홈페이지에는 홍○○로)"></label>
+      <label class="fld"><span>이름<i>*</i></span><input name="name" maxlength="20" required placeholder="홍길동 (홈페이지에는 홍○동으로)"></label>
       <label class="fld"><span>학년<i>*</i></span><select name="grade" required><option value="">선택</option><option>초등</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option><option>졸업생</option><option>학부모</option></select></label>
-      <label class="fld"><span>다니던 학교 <small class="opt">(선택)</small></span><input name="attend" maxlength="30" placeholder="예: 옥동중 (후기에 함께 실림)"></label>
+      <label class="fld"><span>다니던 학교<i>*</i></span><input name="attend" maxlength="30" required placeholder="예: 옥동중 (후기에 함께 실림)"></label>
     </div>
     <div class="row2">
       <label class="fld"><span>과목·반</span><input name="subject" maxlength="40" placeholder="예: 통합과학, 과고 면접반"></label>
@@ -247,7 +247,7 @@ function reviewFormHTML() {
     </div>
     <label class="fld"><span>후기<i>*</i></span><textarea name="text" maxlength="1500" required placeholder="수업에서 좋았던 점, 달라진 점을 적어 주세요."></textarea></label>
     <div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
-    <label class="agree"><input type="checkbox" name="agree" required><span>이 후기를 학원 홈페이지에 싣는 데 동의합니다. 이름은 첫 글자만 남기고 가려(김○○) 싣고, 원장 확인 뒤 올라갑니다. 학년·다니던 학교·합격 학교는 적은 대로 함께 실립니다. 받은 이름·학년·학교는 <a href="privacy.html" target="_blank">개인정보처리방침</a>대로 다룹니다. (필수)</span></label>
+    <label class="agree"><input type="checkbox" name="agree" required><span>이 후기를 학원 홈페이지에 싣는 데 동의합니다. 이름은 첫 글자와 끝 글자만 남기고 가운데를 가려(김○수) 싣고, 원장 확인 뒤 올라갑니다. 학년·다니던 학교·합격 학교는 적은 대로 함께 실립니다. 받은 이름·학년·학교는 <a href="privacy.html" target="_blank">개인정보처리방침</a>대로 다룹니다. (필수)</span></label>
     <button class="btn pri submit" type="submit">후기 보내기</button>
     <div class="sent" hidden role="status"></div>
   </form>

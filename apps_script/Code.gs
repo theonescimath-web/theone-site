@@ -23,7 +23,7 @@ var SHEET_REVIEW = '후기';
 var HEAD_REVIEW = ['접수 시각', '이름', '학년', '과목', '별점', '후기', '상태', 'ID', '종류', '합격 학교', '학과', '다니던 학교'];   // 종류: 수강 후기 / 합격 수기 (12-02 더함 — 빈 칸은 수강 후기)
 // 12-18: 「합격 학교」「학과」 맨 끝에 더함(옛 열 차례 그대로, 옛 줄은 빈칸). 여러 곳은 「 / 」로 이어 적고 두 열 차례를 맞춤 — 학과 없는 줄은 빈 자리.
 //   예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → 울산과학고 합격 · 서울대 합격·물리학과 · KAIST 합격. 학과가 하나도 없으면 학과 칸은 빈칸.
-// 12-18: L 「다니던 학교」(선택) 더함 — 공개 카드 아래줄 「김○○ · 중3 · ○○중」.
+// 12-18: L 「다니던 학교」(필수 — 옛 줄은 빈칸) 더함 — 공개 카드 아래줄 「김○수 · 중3 · ○○중」.
 var REVIEW_PASS_MAX = 6;
 var REVIEW_KINDS = ['수강 후기', '합격 수기'];
 var REVIEW_STATUS = ['대기', '승인', '숨김'];
@@ -215,7 +215,7 @@ function review_(b) {
   d.school = ps.map(function (p) { return p[0]; }).join(' / ');
   d.major = ps.some(function (p) { return p[1]; }) ? ps.map(function (p) { return p[1]; }).join(' / ') : '';
   if (ps.length) d.kind = '합격 수기';               // 학교가 있으면 합격 수기(옛 자료·관리 거르기 호환)
-  if (!d.name || !d.grade || !d.text || !(stars >= 1 && stars <= 5) || b.agree !== true) return { ok: false, error: 'missing' };
+  if (!d.name || !d.grade || !d.attend || !d.text || !(stars >= 1 && stars <= 5) || b.agree !== true) return { ok: false, error: 'missing' };
   if (d.text.length < 10) return { ok: false, error: 'short' };
   var id = Utilities.getUuid().slice(0, 8);
   var lock = LockService.getScriptLock();
@@ -253,11 +253,12 @@ function reviewPassesOut_(sc, mj) {
   return a.map(function (s, i) { return [String(s).trim(), String(m[i] == null ? '' : m[i]).trim()]; })
           .filter(function (p) { return p[0]; }).slice(0, REVIEW_PASS_MAX);
 }
-// 김철수 → 김○○ (첫 글자만 남김)
+// 12-18 원장님: 가운데만 가림 — 첫 글자와 끝 글자만 남김. 김철수 → 김○수, 남궁민수 → 남○○수, 이준 → 이○(두 글자는 끝 글자 가림)
 function maskName_(n) {
   n = String(n || '').trim();
-  if (!n) return '';
-  return n.charAt(0) + new Array(Math.max(2, n.length)).join('○');
+  if (n.length <= 1) return n;
+  if (n.length === 2) return n.charAt(0) + '○';
+  return n.charAt(0) + new Array(n.length - 1).join('○') + n.charAt(n.length - 1);
 }
 function reviewsPublic_() {
   var cache = CacheService.getScriptCache();
