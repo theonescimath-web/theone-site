@@ -135,7 +135,7 @@ const escH=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const semPast=m=>new Date(m.date+"T23:59:00+09:00")<new Date();
 /* 설명회 목록 (지난 설명회는 흐리게, 신청서 링크 없음) — 접수 서버 없을 때 */
 document.getElementById("semList").innerHTML=SEMINARS.map(m=>{const past=semPast(m);
-  return `<div class="row${past?" past":""}"><span><b>${m.title}</b><small>${m.who}${past?" · 마감":""}</small></span><span><span class="when">${m.label}</span>${past?"":`<br><a href="${m.form}" target="_blank" rel="noopener" style="font-size:12.5px;text-decoration:underline">신청서 열기</a>`}</span></div>`}).join("");
+  return `<div class="row${past?" past":""}"><span><b>${m.title}</b><small>${m.who}${past?" · 마감":""}</small></span><span><span class="when">${m.label}</span>${past?"":m.kakao?`<br><a href="${SITE.kakao||"tel:0529151321"}" target="_blank" rel="noopener" style="font-size:12.5px;text-decoration:underline">카카오톡으로 신청</a> · <a href="tel:0529151321" style="font-size:12.5px">052-915-1321</a>`:`<br><a href="${m.form}" target="_blank" rel="noopener" style="font-size:12.5px;text-decoration:underline">신청서 열기</a>`}</span></div>`}).join("");
 
 /* 접수 서버가 있으면 신청서 */
 if(apiReady()){
@@ -143,9 +143,11 @@ if(apiReady()){
   const f=document.getElementById("f"),sent=document.getElementById("sent"),btn=document.getElementById("fbtn");
   const ftabs=document.querySelectorAll(".ftabs button");let type="consult";
   /* 앞으로 열릴 설명회만 (오늘 이후, data.js SEMINARS) */
-  const up=SEMINARS.filter(m=>!semPast(m));
-  document.getElementById("semPick").innerHTML=up.length?up.map((m,i)=>`<label><input type="radio" name="seminar" value="${escH(m.label+" "+m.title)}"${i?"":" checked"}><span><b>${escH(m.title)}</b><small>${escH(m.who)}</small></span><span class="when">${escH(m.label)}</span></label>`).join(""):`<p style="margin:0;color:var(--mute)">지금 예약을 받는 설명회가 없습니다. 다음 일정은 공지로 알려 드립니다.</p>`;
-  document.getElementById("semTabSub").textContent=up.length?up.map(m=>m.label.split(" ")[0]).join(" · "):"예정 없음";
+  /* kakao: true(카카오톡 채널·대표 번호로만 신청)는 예약 목록에 넣지 않고 안내 줄로 */
+  const up=SEMINARS.filter(m=>!semPast(m)&&!m.kakao),kk=SEMINARS.filter(m=>!semPast(m)&&m.kakao);
+  const kkNote=kk.map(m=>`<p style="margin:8px 0 0;font-size:13.5px"><b>${escH(m.label)} ${escH(m.title)}</b> — ${escH(m.who)}<br>신청: <a href="${SITE.kakao||"tel:0529151321"}" target="_blank" rel="noopener" style="text-decoration:underline">카카오톡 채널</a> 또는 <a href="tel:0529151321">052-915-1321</a></p>`).join("");
+  document.getElementById("semPick").innerHTML=(up.length?up.map((m,i)=>`<label><input type="radio" name="seminar" value="${escH(m.label+" "+m.title)}"${i?"":" checked"}><span><b>${escH(m.title)}</b><small>${escH(m.who)}</small></span><span class="when">${escH(m.label)}</span></label>`).join(""):`<p style="margin:0;color:var(--mute)">${kk.length?"이 신청서로 예약을 받는 설명회는 없습니다. 아래 일정은 카카오톡 채널이나 전화로 신청해 주세요.":"지금 예약을 받는 설명회가 없습니다. 다음 일정은 공지로 알려 드립니다."}</p>`)+kkNote;
+  document.getElementById("semTabSub").textContent=up.length?up.map(m=>m.label.split(" ")[0]).join(" · "):kk.length?kk.map(m=>m.label.split(" ")[0]+" "+(m.kind||"설명회")).join(" · "):"예정 없음";
   function setType(t){type=t;ftabs.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));
     document.querySelectorAll("[data-only]").forEach(el=>el.hidden=!el.dataset.only.split(" ").includes(t));
     btn.disabled=(t==="seminar"&&!up.length);sent.hidden=true}

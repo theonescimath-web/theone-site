@@ -206,8 +206,13 @@
   const up=SEMINARS.filter(m=>new Date(m.date+"T23:59:00+09:00")>=new Date()).slice(0,3),s3=document.querySelector(".slide.s3");
   if(!up.length){s3.remove();return}
   const mon=[...new Set(up.map(m=>+m.date.slice(5,7)))].map(x=>x+"월").join("·");
-  document.getElementById("semH").innerHTML=`${mon}<br><span class="hl">울산 설명회</span>`;
-  document.getElementById("semP").textContent=up.map(m=>m.title.replace(/^\d{4}학년도 /,"")).join(" · ")+". 미리 신청해 주세요.";
+  /* kind: "간담회" 처럼 이름이 다르면 그 이름 · kakao: true 만 남으면 신청은 카카오톡 채널·대표 번호로 (data.js SEMINARS) */
+  const kinds=[...new Set(up.map(m=>m.kind||"설명회"))],kname=kinds.length===1?kinds[0]:"설명회",onlyK=up.every(m=>m.kakao);
+  document.getElementById("semH").innerHTML=`${mon}<br><span class="hl">울산 ${kname}</span>`;
+  document.querySelector(".slide.s3 .kick").textContent=kname;
+  document.querySelector("#semCal .h").textContent=`${kname} · 울산 캠퍼스`;
+  document.getElementById("semP").textContent=up.map(m=>m.title.replace(/^\d{4}학년도 /,"")).join(" · ")+(onlyK?". 카카오톡 채널 또는 052-915-1321로 신청해 주세요.":". 미리 신청해 주세요.");
+  if(onlyK&&SITE.kakao){const g=document.querySelector(".slide.s3 .go");g.href=SITE.kakao;g.target="_blank";g.rel="noopener";g.textContent="카카오톡으로 신청 →"}
   const dw=["일","월","화","수","목","금","토"];
   document.getElementById("semCal").insertAdjacentHTML("beforeend",up.map(m=>{const d=new Date(m.date+"T00:00:00+09:00"),tm=(m.label.match(/\d{1,2}:\d{2}/)||[""])[0];
     return `<div class="r"><div class="d">${d.getMonth()+1}.${d.getDate()}<small>${dw[d.getDay()]} ${tm}</small></div><div class="w">${e(m.title.replace(/^\d{4}학년도 /,""))}<span>${e(m.who.split(" · ")[0])}</span></div></div>`}).join(""));
@@ -234,7 +239,7 @@ const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
       <h3>${g.sub}</h3><div class="d">${g.note.split(" · ")[0]}</div>`;
     box.appendChild(a)});
   const b=document.createElement("a");b.className="lc";b.href="courses.html#busan";b.dataset.c="bs";b.dataset.g="m12 m3";
-  b.innerHTML='<div class="th t-m"><span class="sj">2027 SCIENCE HS</span><span class="nm">과학고<br>대비반</span><span class="bd">부산</span></div><div class="meta"><span class="tag bs">부산</span><span class="tag">중2·중3</span></div><h3>부산과고 · 부산일과고 대비</h3><div class="d">부산 본원 블로그 시간표</div>';
+  b.innerHTML='<div class="th t-m"><span class="sj">SCIENCE HS</span><span class="nm">과학고<br>대비반</span><span class="bd">부산</span></div><div class="meta"><span class="tag bs">부산</span><span class="tag">중2·중3</span></div><h3>부산과고 · 부산일과고 대비</h3><div class="d">부산 본원 블로그 시간표</div>';
   box.appendChild(b);
 })();
 /* 자체 교재 책장 */
