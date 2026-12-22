@@ -57,6 +57,14 @@
   .tc .pick label.rec{font-weight:700}
   .tc .pick label[hidden]{display:none}
   .tc .warn{color:var(--red);font-size:13px}
+  .tc .osub{display:grid;gap:8px;margin-top:6px}
+  .tc .osub .g{border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+  .tc .osub .g b{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin-bottom:2px}
+  .tc .osub .g b button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:2px 8px;font:inherit;font-size:12px;font-weight:500;color:var(--sub);cursor:pointer}
+  .tc .osub .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
+  .tc .osub label{display:flex;gap:6px;align-items:center;font-size:13.5px;padding:3px 0}
+  .tc .osub label{word-break:keep-all}
+  .tc .osub label small{color:var(--mute);font-size:11.5px;white-space:nowrap}
   @media (max-width:760px){
     .tw{border:0;max-height:none;overflow:visible}
     table.at,.at tbody,.at tr,.at td{display:block;width:100%}
@@ -127,7 +135,7 @@
         <select id="fT" aria-label="선생님 상태 거르기"><option value="">상태 전체</option><option>대기</option><option>승인</option><option>끊음</option></select>
         <span class="cnt" id="cntT"></span>
       </div>
-      <p class="muted" style="margin:0 0 10px;font-size:13px">선생님이 <a href="teacher.html">teacher.html</a>에서 카카오 로그인 후 신청하면 「대기」로 들어옵니다. 역할: 선생님 = 담당반만 · 7일 지난 날은 읽기만 / 실장 = 모든 반 / 원장 = 모든 반. 담당반의 <b>굵은 글씨</b>는 추천 — 반 이름 괄호 「(○○T)」의 선생님 이름이 같으면, 없으면 홈페이지 시간표(data.js) 강사 칸으로 봄(틀릴 수 있음 — 확인해 주세요). 「끊기」는 다음 요청부터 바로 막힙니다.</p>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">선생님이 <a href="teacher.html">teacher.html</a>에서 카카오 로그인 후 신청하면 「대기」로 들어옵니다. 역할: 선생님 = 담당반만 · 7일 지난 날은 읽기만 / 실장 = 모든 반 / 원장 = 모든 반. <b>출력 과목</b>(12-15): 선생님·조교가 출석부의 「자료 출력」에서 뽑을 수 있는 과목 — 비우면 아무것도 못 뽑습니다(실장·원장은 모든 과목). 수학 자료는 원장·실장 확인 뒤 선생님에게 갑니다. 담당반의 <b>굵은 글씨</b>는 추천 — 반 이름 괄호 「(○○T)」의 선생님 이름이 같으면, 없으면 홈페이지 시간표(data.js) 강사 칸으로 봄(틀릴 수 있음 — 확인해 주세요). 「끊기」는 다음 요청부터 바로 막힙니다.</p>
       <div id="rowsT" class="tcards"></div>
     </section>
   </div>
@@ -247,7 +255,7 @@ $("rowsR").addEventListener("change",async e=>{
 
 /* ── 선생님 계정 (대기 → 승인·역할·담당반 / 끊기) ── */
 const tkey=s=>String(s||"").replace(/[\s\-·()（）]/g,"").toLowerCase();
-let TR=[],TCL=[],TROLES=["선생님","조교","실장","원장"];
+let TR=[],TCL=[],TROLES=["선생님","조교","실장","원장"],TOS=[];   // TOS = 출력 과목 목록(서버 OUT_SUBJ)
 /* 12-03 원장님 「클리닉은 조교선생님들 전용」: 조교 = 「클리닉」 반만 · 선생님(강사) = 클리닉 뺀 반 · 실장·원장 = 모든 반(고르기 안 씀) */
 const isClinic=b=>tkey(b).includes("클리닉");
 const roleOk=(role,b)=>role==="조교"?isClinic(b):role==="선생님"?!isClinic(b):true;
@@ -275,7 +283,7 @@ function tRec(ban,name){
 }
 async function loadTeachers(){
   $("cntT").textContent="불러오는 중…";
-  try{const r=await call({action:"tadmin_list"});TR=r.rows||[];TCL=r.classes||[];if(r.roles)TROLES=r.roles;renderTeachers()}
+  try{const r=await call({action:"tadmin_list"});TR=r.rows||[];TCL=r.classes||[];if(r.roles)TROLES=r.roles;TOS=r.osubjAll||[];renderTeachers()}
   catch(err){if(err.message!=="auth")$("cntT").textContent=err.message==="not_ready"?"학부모용 시트(PARENT_SHEET_ID·PARENT_SALT)가 아직 연결되지 않았습니다.":"불러오지 못했습니다 — 새로고침을 눌러 주세요."}
 }
 function renderTeachers(){
@@ -294,10 +302,22 @@ function renderTeachers(){
       <details${fresh?" open":""}><summary>담당반 고르기 (선생님 = 클리닉 뺀 반 · 조교 = 클리닉 반만 · 실장·원장은 안 씀)</summary>
         <input type="search" data-k="filter" placeholder="반 이름으로 거르기" style="margin-top:6px;width:100%;max-width:280px">
         <div class="pick">${opts||'<span class="muted">학생 탭에 반이 없습니다.</span>'}</div></details>
+      ${osubHTML(r,r.role)}
       <div class="f">${r.status==="승인"?`<button class="btn pri" type="button" data-act="승인">저장</button><button class="btn line" type="button" data-act="끊음">끊기</button>`
         :r.status==="끊음"?`<button class="btn line" type="button" data-act="승인">다시 승인</button>`
         :`<button class="btn pri" type="button" data-act="승인">승인</button><button class="btn line" type="button" data-act="끊음">거절(끊기)</button>`}</div>
     </div>`}).join("")||`<p class="muted">선생님 계정 신청이 없습니다.</p>`;
+}
+/* 12-15 출력 과목 고르기 — 과학·수학 묶음, 「모두」 단추. 실장·원장은 모든 과목(고르기 안 씀) */
+const osLine=r=>(r.osubj||[]).map(k=>(TOS.find(x=>x.k===k)||{n:k}).n);
+function osubHTML(r,role){
+  const boss=role==="실장"||role==="원장",mine=new Set(r.osubj||[]);
+  const head=`출력 과목: ${boss?"<i>모든 과목</i>":(mine.size?esc(osLine(r).join(", ")):'<i class="warn" style="font-style:normal">없음 — 자료 출력 못 함</i>')}`;
+  if(!TOS.length)return `<div class="bans">${head}</div>`;
+  const groups=[...new Set(TOS.map(x=>x.g))];
+  const box=groups.map(g=>`<div class="g"><b>${esc(g)} <button type="button" data-os="${esc(g)}">모두</button></b><div class="gl">${TOS.filter(x=>x.g===g).map(x=>
+    `<label><input type="checkbox" data-osk value="${esc(x.k)}"${mine.has(x.k)?" checked":""}${boss?" disabled":""}>${esc(x.n)} <small>${esc(x.c)}</small></label>`).join("")}</div></div>`).join("");
+  return `<div class="bans">${head}</div><details${r.status==="승인"&&!boss&&!mine.size?" open":""}><summary>출력 과목 고르기 (선생님·조교 — 실장·원장은 안 씀)</summary><div class="osub">${box}</div></details>`;
 }
 function pickHTML(r,role,mine,fresh,gone){
   if(role==="실장"||role==="원장")return '<span class="muted">실장·원장은 모든 반을 봅니다.</span>';
@@ -315,19 +335,24 @@ $("rowsT").addEventListener("change",e=>{
   const mine=new Set([...card.querySelectorAll(".pick input:checked")].map(i=>tkey(i.value)));
   const known=new Set(TCL.map(c=>tkey(c.ban))),gone=r.bans.filter(b=>!known.has(tkey(b)));
   card.querySelector(".pick").innerHTML=pickHTML(r,e.target.value,mine,false,gone);
+  const boss=e.target.value==="실장"||e.target.value==="원장";card.querySelectorAll("input[data-osk]").forEach(i=>i.disabled=boss);
 });
 $("rowsT").addEventListener("input",e=>{
   if(e.target.dataset.k!=="filter")return;
   const q=tkey(e.target.value);e.target.closest(".tc").querySelectorAll(".pick label").forEach(l=>{l.hidden=!!q&&!tkey(l.textContent).includes(q)});
 });
 $("rowsT").addEventListener("click",async e=>{
+  const g=e.target.closest("button[data-os]");
+  if(g){const box=g.closest(".g"),all=[...box.querySelectorAll("input[data-osk]:not(:disabled)")],on=!all.every(i=>i.checked);all.forEach(i=>i.checked=on);return}
   const b=e.target.closest("button[data-act]");if(!b)return;
   const card=b.closest(".tc"),id=card.dataset.id,role=card.querySelector("[data-k=role]").value,status=b.dataset.act;
   const bans=[...card.querySelectorAll(".pick input:checked")].map(i=>i.value);
+  const osubj=TOS.length?[...card.querySelectorAll("input[data-osk]:checked")].map(i=>i.value):undefined;   // 목록을 못 받았으면 안 보냄(서버가 그대로 둠)
   if(status==="승인"&&(role==="선생님"||role==="조교")&&!bans.length&&!confirm("담당반이 없으면 이 선생님 화면에 반이 하나도 안 보입니다. 그대로 저장할까요?"))return;
   card.querySelectorAll("button").forEach(x=>x.disabled=true);
-  try{const r=await call({action:"tadmin_update",id,status,role,bans});const row=TR.find(x=>x.id===id);
-    if(row){row.status=status;row.role=role;row.bans=r.bans||bans}renderTeachers();toast(status==="끊음"?"끊었습니다":"저장했습니다")}
+  try{const r=await call({action:"tadmin_update",id,status,role,bans,osubj});const row=TR.find(x=>x.id===id);
+    if(row){row.status=status;row.role=role;row.bans=r.bans||bans;if(r.osubj)row.osubj=r.osubj}renderTeachers();
+    toast(r.warn==="no_osubj_col"?"저장했습니다 — 단, 시트에 「출력과목」 칸이 없어 출력 과목은 못 넣었습니다(편집기에서 parentSetup)":status==="끊음"?"끊었습니다":"저장했습니다")}
   catch(err){if(err.message!=="auth"){toast("저장하지 못했습니다");card.querySelectorAll("button").forEach(x=>x.disabled=false)}}
 });
 

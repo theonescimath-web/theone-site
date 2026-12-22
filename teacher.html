@@ -82,6 +82,58 @@
   .qline.sending{background:#f3f4f6;color:#6b7280}
   .tp .cls button .q{font-size:12px;font-weight:700}
   .tp .cls button .q.sending{color:#6b7280}.tp .cls button .q.fail{color:#b42318}
+  /* 12-15 자료 출력 */
+  .tp h2 small{font-size:13px;font-weight:500;color:var(--sub,#6b7280);margin-left:6px}
+  .opc{border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 12px;background:#ecfdf3;color:#067647}
+  .opc.off,.opc.long{background:#fffaeb;color:#93370d}.opc.busy{background:#eef5fb;color:#1f5f8b}
+  .tp .ost{font-size:13px;font-weight:700;color:var(--sub,#6b7280);margin:16px 0 6px}
+  .tp .ost:first-child{margin-top:0}
+  .tp .osj{display:flex;flex-wrap:wrap;gap:6px}
+  .tp .osj button{border:1px solid var(--line,#d1d5db);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
+  .tp .osj button[aria-pressed="true"]{background:var(--brand,#1f5f8b);border-color:var(--brand,#1f5f8b);color:#fff;font-weight:700}
+  .tp .osj button small{font-size:11.5px;opacity:.8;margin-left:4px}
+  .tp .ocrs{font-size:14px;color:var(--sub,#6b7280);margin:8px 0 0}
+  .tp .osec{border:1px solid var(--line,#e5e7eb);border-radius:10px;margin-bottom:6px;background:#fff}
+  .tp .osec.on{border-color:var(--brand,#1f5f8b);background:#f6fafd}
+  .tp .osec .osh{display:flex;align-items:center;gap:8px;padding:8px 10px}
+  .tp .osec .osh label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;font-size:14.5px}
+  .tp .osec .osh label b{font-weight:700;overflow:hidden;text-overflow:ellipsis;word-break:keep-all}
+  .tp .osec .cn{font-size:12.5px;color:var(--sub,#6b7280);white-space:nowrap}
+  .tp .osec .ox{border:1px solid var(--line,#d1d5db);background:#fff;border-radius:8px;padding:4px 8px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--sub,#6b7280);flex:none}
+  .tp .osec .otp{padding:0 10px 8px 34px;display:grid;gap:2px}
+  .tp .osec .otp[hidden]{display:none}
+  .tp .osec .otp label{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:3px 0;cursor:pointer}
+  .tp .osec .otp label span{flex:1;min-width:0}
+  .tp .osec .otp label span.cn{flex:none}
+  .tp .osec input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--brand,#1f5f8b)}
+  .tp .okind{display:grid;gap:6px}
+  .tp .okind label{display:flex;align-items:center;gap:8px;font-size:14.5px;flex-wrap:wrap}
+  .tp .okind select,.tp .onum input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line,#d1d5db);border-radius:8px;background:#fff}
+  .tp .onum{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .tp .onum label{display:flex;align-items:center;gap:6px;font-size:14.5px}
+  .tp .onum input{width:76px}
+  .tp .omax{font-size:13.5px;color:var(--sub,#6b7280);margin:8px 0 0}
+  .tp .omax b{color:var(--ink,#111827)}
+  .tp .omax.over{color:#b42318}.tp .omax.over b{color:#b42318}
+  .tp details.oadv{margin-top:12px;font-size:14px}
+  .tp details.oadv summary{cursor:pointer;color:var(--sub,#6b7280)}
+  .tp .osum{background:#f9fafb;border-radius:10px;padding:10px 12px;font-size:14px;margin:14px 0 10px;line-height:1.6}
+  .tp .orow{border-top:1px solid var(--line,#eef0f3);padding:10px 0;display:grid;gap:4px}
+  .tp .orow:first-child{border-top:0}
+  .tp .orow .t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .tp .orow .t b{font-size:14.5px}
+  .tp .orow .w{font-size:12.5px;color:var(--sub,#6b7280)}
+  .tp .orow .m{font-size:13.5px;color:var(--sub,#6b7280)}
+  .tp .orow .m.err{color:#b42318}
+  .tp .orow .a{display:flex;gap:6px;flex-wrap:wrap}
+  .tp .orow .a button{border:1px solid var(--line,#d1d5db);background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+  .tp .orow .a button.dl{border-color:var(--brand,#1f5f8b);color:var(--brand,#1f5f8b);font-weight:700}
+  .tp .orow .a button.ok{background:#067647;border-color:#067647;color:#fff;font-weight:700}
+  .chip{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:#f3f4f6;color:#374151;white-space:nowrap}
+  .chip.s-접수{background:#eef5fb;color:#1f5f8b}.chip.s-만드는{background:#fffaeb;color:#b54708}.chip.s-다{background:#ecfdf3;color:#067647}
+  .chip.s-못,.chip.s-되돌림{background:#fef3f2;color:#b42318}.chip.s-원장확인대기{background:#f4f3ff;color:#5925dc}
+  .tp .ochk{background:#f4f3ff;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+  .tp .ochk h3{color:#5925dc;margin:0 0 4px}
 </style>
 </head>
 <body data-page="" class="tpage">
@@ -129,10 +181,12 @@
       <a class="lnk" id="t-counsel" href="counsel.html" hidden>수강 상담</a>
       <a class="lnk" id="t-notice" href="notice.html" hidden>학부모 공지</a>
       <button type="button" class="lnk" id="t-admin" hidden>관리 바로가기</button>
+      <button type="button" class="lnk" id="t-outbtn" hidden>자료 출력</button>
       <button type="button" class="lnk" id="t-out">로그아웃</button>
     </div>
     <section class="box" id="t-admin-panel" hidden></section>   <!-- 12-04 관리 바로가기(원장·실장) — js/adminlinks.js, 시트·스크립트 주소는 서버 admin_links 가 세션 확인 뒤 -->
     <p class="qline" id="t-q" hidden></p>
+    <div id="t-att">
     <section class="box">
       <div class="row" style="margin-bottom:10px">
         <label class="f" style="margin:0">날짜<input type="date" id="t-date"></label>
@@ -149,6 +203,23 @@
       <p class="ro" id="t-ro" hidden></p>
       <div id="t-list"></div>
     </section>
+    </div>
+    <!-- 12-15 자료 출력: 내 출력 과목의 단원 → 단원평가·모의고사 주문 → WIN PC 가 만든 PDF 받기. 출처 이름은 서버가 보내지 않음 -->
+    <div id="t-outv" hidden>
+      <p class="opc" id="o-pc" hidden></p>
+      <section class="box" id="o-pick">
+        <h2>자료 출력 <small>단원평가 · 모의고사 (PDF)</small></h2>
+        <p class="sub">검증을 마친 문항만 셉니다(족보·모의고사 · 수학은 학교 기출). 정답·해설은 끝에 붙습니다.</p>
+        <div id="o-body" class="empty">불러오는 중…</div>
+      </section>
+      <section class="box" id="o-mine">
+        <div class="row" style="margin-bottom:6px"><h2 style="margin:0" id="o-mine-h">내 주문</h2><span class="sp"></span>
+          <label id="o-allw" hidden style="font-size:13.5px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="o-all">모든 선생님</label>
+          <button type="button" class="lnk" id="o-reload">새로고침</button></div>
+        <div id="o-checks"></div>
+        <div id="o-list" class="empty">불러오는 중…</div>
+      </section>
+    </div>
   </section>
 </main>
 
@@ -195,7 +266,8 @@
     return kcfg;
   }
   const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
-  function show(which) { ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban; }
+  let OUTON = false;                                        // 12-15 자료 출력 보기면 저장 줄 숨김
+  function show(which) { ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban || OUTON; }
 
   $("t-kakao").onclick = async () => {
     const c = await loadCfg();
@@ -290,7 +362,7 @@
   const Q = {};                                             // 반키|날짜 → { ban, date, next, running, state, err, failed }
   const QERR = { net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨", maint: "점검 중 — 조금 뒤 「다시 보내기」" };
   function bad(r) {
-    if (r && r.error === "session") { dropToken(); show("login"); say("t-msg", ERR.session); return true; }
+    if (r && r.error === "session") { dropToken(); outReset(); show("login"); say("t-msg", ERR.session); return true; }
     return false;
   }
   const age = d => Math.round((Date.parse(S.boot.today + "T00:00:00Z") - Date.parse(d + "T00:00:00Z")) / 86400000);
@@ -323,6 +395,9 @@
     $("t-counsel").hidden = !(r.me.role === "원장" || r.me.role === "실장");
     $("t-notice").hidden = !(r.me.role === "원장" || r.me.role === "실장");
     $("t-admin").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 12-04 관리 바로가기 — 서버(admin_links)도 역할 확인
+    $("t-outbtn").hidden = !r.me.out;                       // 12-15 자료 출력 — 출력 과목이 붙은 사람만(서버가 다시 확인)
+    if (!r.me.out && OUTON) outMode(false);
+    else if (OUTON) { O.cat = null; O.list = null; outLoad(); outList(); }   // 다시 로그인(다른 계정일 수 있음) → 자료 출력 새로
     if ($("t-admin").hidden) ADM.reset();   // 12-04 학부모 공지·면접 피드백(notice.html) — 서버도 역할 확인   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
     const d = $("t-date"); d.max = r.today;
     if (r.viewDays) d.min = new Date(Date.parse(r.today + "T00:00:00Z") - r.viewDays * 86400000).toISOString().slice(0, 10); else d.removeAttribute("min");
@@ -572,10 +647,230 @@
     if (unsent() && !confirm("아직 보내지 못한 저장이 있습니다. 이 기기에 남겨 두고 다음 로그인 때 이어 보냅니다. 로그아웃할까요?")) return;
     if (!leaveOk()) return;
     const t = token(); dropToken(); S.gen = (S.gen || 0) + 1; S.ban = ""; S.dirty = false; S.view = null; S.marks = {};
-    $("t-sheet").hidden = true; $("t-admin").hidden = true; ADM.reset(); show("login"); say("t-msg", "로그아웃했습니다.");
+    $("t-sheet").hidden = true; $("t-admin").hidden = true; ADM.reset(); outReset();
+    show("login"); say("t-msg", "로그아웃했습니다.");
     if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
   };
   window.addEventListener("beforeunload", e => { if (!leaving && (S.dirty || unsent())) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* ── 12-15 자료 출력 ──────────────────────────────────────────
+   * 원장님 12-05 「자료는 각 파트별 선생님이 본인 수업 영역 자료만」 · 12-15 「선생님용 자료 출력 시스템 반영해서 시작하자」
+   * 흐름: out_catalog(내 과목의 단원 + 검증된 문항 수) → 고르기 → out_order → out_list(상태·받기, 열어 두면 30초마다) → out_file(PDF).
+   * 셈: 최대 = 소단원마다 내림(수 ÷ 회차)의 합(수학은 합의 내림) — 서버 outMax_ 와 같음. 서버가 권한·수·한도를 다시 검사.
+   * 화면엔 출처 이름·파일 고르기 없음. 학생 이름 없음. */
+  const OERR = { forbidden: "이 과목은 뽑을 수 없습니다(원장님이 정한 출력 과목만).", range: "회차·문항 수를 다시 확인해 주세요.",
+                 empty: "문항 수를 1개 이상 넣어 주세요.", topics: "단원을 하나 이상 골라 주세요.", stale: "고른 단원 일부가 바뀌었습니다. 새로고침해 주세요.",
+                 too_many: "고른 범위에서 뽑을 수 있는 수를 넘었습니다.", limit: "기다리는 주문이 3건입니다. 하나가 끝난 뒤 다시 주문해 주세요.",
+                 started: "이미 만들기 시작해 취소할 수 없습니다.", not_ready: "아직 받을 수 없습니다.", gone: "보관 기간(30일)이 지나 파일이 없습니다.",
+                 big: "파일이 20MB 넘어 홈페이지로 받을 수 없습니다 — 원장님께 말씀해 주세요.", missing: "되돌리는 까닭을 적어 주세요.",
+                 state: "상태가 바뀌었습니다. 새로고침해 주세요.", "not found": "주문을 찾지 못했습니다. 새로고침해 주세요.",
+                 busy: "잠시 뒤 다시 시도해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요." };
+  const oesc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const O = { cat: null, subj: "", picked: new Set(), kind: "unit", rounds: 3, mc: 20, sr: 5, layout: "auto", list: null, all: true, timer: 0, busy: false };   // all: 원장·실장은 처음부터 모든 주문(서버가 선생님이면 무시)
+  const osum = a => (a || []).reduce((s, x) => s + (Number(x) || 0), 0);
+  const oSubj = () => O.cat && (O.cat.subjects || []).find(x => x.k === O.subj);
+  const oR = () => O.kind === "unit" ? 1 : O.rounds;
+  function outReset() { outMode(false); O.cat = null; O.list = null; O.subj = ""; O.picked = new Set(); $("t-outbtn").hidden = true; $("o-list").textContent = ""; $("o-checks").textContent = ""; }   // 로그아웃·세션 끝: 앞 사람 자료를 남기지 않음
+  function outMode(on) {
+    OUTON = on; $("t-att").hidden = on; $("t-outv").hidden = !on;
+    $("t-outbtn").textContent = on ? "출석부" : "자료 출력";
+    $("t-bar").hidden = on || !S.ban;
+    clearTimeout(O.timer);
+    if (on) { if (!O.cat) outLoad(); else outDraw(); outList(); }
+  }
+  $("t-outbtn").onclick = () => { if (!OUTON && !leaveOk()) return; outMode(!OUTON); window.scrollTo(0, 0); };
+  async function outCall(data) {
+    const t = token(); if (!t) { bad({ error: "session" }); throw new Error("session"); }
+    const r = await apiPost(Object.assign({ token: t }, data), 40000);
+    if (!r || !r.ok) { if (r && r.error === "session") bad(r); const e = new Error((r && r.error) || "bad"); e.r = r; throw e; }
+    return r;
+  }
+  async function outLoad() {
+    $("o-body").className = "empty"; $("o-body").textContent = "불러오는 중…";
+    try { O.cat = await outCall({ action: "out_catalog" }); }
+    catch (e) { $("o-body").textContent = (OERR[e.message] || "불러오지 못했습니다.") + " 「새로고침」을 눌러 주세요."; return; }
+    const L = O.cat.subjects || [];
+    if (!L.some(x => x.k === O.subj)) { O.subj = L.length ? L[0].k : ""; O.picked = new Set(); }
+    outDraw();
+  }
+  /* 고르는 화면 ① 과목 ② 학년/과정 ③ 단원(소단원 체크 = 소주제 전부) ④ 무엇을 ⑤ 문항 수 · 고급(쪽 배치) */
+  function outDraw() {
+    const box = $("o-body"), C = O.cat;
+    if (!C) return;
+    box.className = "";
+    if (C.need) { box.className = "empty"; box.textContent = "아직 담당 과목이 없습니다. 원장님께 「출력 과목」 지정을 요청해 주세요."; return; }
+    const L = C.subjects || [];
+    if (!L.length) { box.className = "empty"; box.textContent = "뽑을 수 있는 문항 색인이 아직 준비되지 않았습니다. 잠시 뒤 다시 열어 주세요."; return; }
+    const x = oSubj();
+    let h = `<h3 class="ost">① 과목</h3><div class="osj" role="group" aria-label="과목">` +
+      L.map(y => `<button type="button" data-subj="${oesc(y.k)}" aria-pressed="${y.k === O.subj}">${oesc(y.n)}${y.check ? "<small>확인 거침</small>" : ""}</button>`).join("") + `</div>`;
+    h += `<p class="ocrs">② 학년·과정: <b>${oesc(x.c)}</b> · ${oesc(x.n)}${x.check ? " — 수학 자료는 원장님·실장님 확인 뒤 받을 수 있어요" : ""}</p>`;
+    h += `<h3 class="ost">③ 단원 <span style="font-weight:500">(소단원을 누르면 소주제 전부 · 「소주제」로 일부만)</span></h3>`;
+    h += x.secs.map(sec => {
+      const n = sec.t.filter(t => O.picked.has(t.c)).length, all = n === sec.t.length, m = osum(sec.t.map(t => osum(t.m))), s = osum(sec.t.map(t => osum(t.s)));
+      return `<div class="osec${n ? " on" : ""}" data-sec="${oesc(sec.c)}"><div class="osh"><label><input type="checkbox" data-secbox${all ? " checked" : ""}>` +
+        `<b>${oesc(sec.s)}</b></label><span class="cn">객 ${m}${s ? " · 서 " + s : ""}${n && !all ? ` · ${n}/${sec.t.length}` : ""}</span>` +
+        `<button type="button" class="ox" aria-expanded="false">소주제 ${sec.t.length}</button></div><div class="otp" hidden>` +
+        sec.t.map(t => `<label><input type="checkbox" data-t="${oesc(t.c)}"${O.picked.has(t.c) ? " checked" : ""}><span>${oesc(t.t)}</span><span class="cn">객 ${osum(t.m)}${osum(t.s) ? " · 서 " + osum(t.s) : ""}</span></label>`).join("") +
+        `</div></div>`;
+    }).join("");
+    h += `<h3 class="ost">④ 무엇을</h3><div class="okind">
+      <label><input type="radio" name="okind" value="unit"${O.kind === "unit" ? " checked" : ""}>단원평가 한 장</label>
+      <label><input type="radio" name="okind" value="mock"${O.kind === "mock" ? " checked" : ""}>모의고사 <select id="o-rounds" aria-label="회차">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option${n === O.rounds ? " selected" : ""}>${n}</option>`).join("")}</select>회</label></div>`;
+    h += `<h3 class="ost">⑤ 문항 수 <span style="font-weight:500">(한 회에)</span></h3><div class="onum">
+      <label>객관식 <input type="number" id="o-mc" min="0" max="${C.lim.mc}" inputmode="numeric" value="${O.mc}"></label>
+      <label>서술형 <input type="number" id="o-sr" min="0" max="${C.lim.sr}" inputmode="numeric" value="${O.sr}"></label></div><p class="omax" id="o-max"></p>`;
+    h += `<details class="oadv"><summary>고급 — 쪽 배치</summary><div class="okind" style="margin-top:6px">` +
+      [["auto", "자동"], ["col1", "쪽당 2문항"], ["page1", "쪽당 1문항"]].map(([v, t]) => `<label><input type="radio" name="olay" value="${v}"${O.layout === v ? " checked" : ""}>${t}</label>`).join("") + `</div></details>`;
+    h += `<div class="osum" id="o-sum"></div><div class="row"><span class="sp"></span><button type="button" class="pri" id="o-go">주문하기</button></div><p class="msg" id="o-msg" role="status"></p>`;
+    box.innerHTML = h;
+    outCalc();
+  }
+  function outPicked() {
+    const x = oSubj(); if (!x) return [];
+    return x.secs.map(sec => ({ c: sec.c, s: sec.s, t: sec.t.filter(t => O.picked.has(t.c)) })).filter(s => s.t.length);
+  }
+  function outMax(secs, R) {
+    const x = oSubj(); let mc = 0, sr = 0, am = 0, as = 0;
+    if (!O.cat || !x) return { mc: 0, sr: 0 };
+    secs.forEach(sec => { const m = osum(sec.t.map(t => osum(t.m))), s = osum(sec.t.map(t => osum(t.s))); mc += Math.floor(m / R); sr += Math.floor(s / R); am += m; as += s; });
+    if (x && x.g === "수학") { mc = Math.floor(am / R); sr = Math.floor(as / R); }
+    return { mc: Math.min(mc, O.cat.lim.mc), sr: Math.min(sr, O.cat.lim.sr) };
+  }
+  /* 최대를 바로 보이고, 넘으면 단추 잠금 + 「n개까지 돼요」 */
+  function outCalc() {
+    const go = $("o-go"); if (!go) return;
+    const secs = outPicked(), R = oR(), mx = outMax(secs, R), x = oSubj();
+    const mcI = $("o-mc"), srI = $("o-sr");
+    O.mc = Math.max(0, parseInt(mcI.value, 10) || 0); O.sr = Math.max(0, parseInt(srI.value, 10) || 0);
+    srI.disabled = !!secs.length && mx.sr === 0; if (srI.disabled) { srI.value = 0; O.sr = 0; }
+    const over = secs.length && (O.mc > mx.mc || O.sr > mx.sr), mp = $("o-max");
+    mp.className = "omax" + (over ? " over" : "");
+    mp.innerHTML = !secs.length ? "단원을 고르면 뽑을 수 있는 최대가 보입니다." :
+      `이 범위 최대: 객관식 <b>${mx.mc}</b> · 서술형 <b>${mx.sr}</b> (${R}회 기준${R > 1 ? " — 회차끼리 안 겹치게" : ""})` +
+      (over ? ` — ${O.mc > mx.mc ? "객관식은 " + mx.mc + "개" : "서술형은 " + mx.sr + "개"}까지 돼요` : "");
+    const n = secs.reduce((a, s) => a + s.t.length, 0);
+    $("o-sum").innerHTML = secs.length ? `<b>${oesc(x.n)}</b> · ${secs.length}개 소단원(소주제 ${n}개) · ${O.kind === "unit" ? "단원평가 한 장" : "모의고사 " + R + "회"} · 객관식 ${O.mc} + 서술형 ${O.sr}` +
+      `${R > 1 ? " × " + R + "회" : ""} → PDF${x.check ? " (원장님 확인 뒤 받기)" : ""}` : "고른 단원이 없습니다.";
+    go.disabled = O.busy || !secs.length || over || O.mc + O.sr < 1;
+  }
+  $("o-body").addEventListener("click", e => {
+    const sj = e.target.closest("button[data-subj]");
+    if (sj) { if (sj.dataset.subj !== O.subj) { O.subj = sj.dataset.subj; O.picked = new Set(); outDraw(); } return; }
+    const ox = e.target.closest(".ox");
+    if (ox) { const tp = ox.closest(".osec").querySelector(".otp"), open = tp.hidden; tp.hidden = !open; ox.setAttribute("aria-expanded", String(open)); return; }
+    if (e.target.id === "o-go") outOrder();
+  });
+  $("o-body").addEventListener("change", e => {
+    const t = e.target, sec = t.closest(".osec");
+    if (t.hasAttribute("data-secbox")) {
+      sec.querySelectorAll("input[data-t]").forEach(i => { i.checked = t.checked; O.picked[t.checked ? "add" : "delete"](i.dataset.t); });
+    } else if (t.dataset.t) { O.picked[t.checked ? "add" : "delete"](t.dataset.t); }
+    else if (t.name === "okind") O.kind = t.value;
+    else if (t.id === "o-rounds") { O.rounds = parseInt(t.value, 10) || 3; O.kind = "mock"; const r = $("o-body").querySelector('input[name=okind][value=mock]'); if (r) r.checked = true; }
+    else if (t.name === "olay") O.layout = t.value;
+    if (sec) {                                                  // 소단원 줄 표시(체크·몇 개 골랐는지)
+      const all = [...sec.querySelectorAll("input[data-t]")], n = all.filter(i => i.checked).length;
+      sec.classList.toggle("on", n > 0); const sb = sec.querySelector("[data-secbox]"); sb.checked = n === all.length; sb.indeterminate = n > 0 && n < all.length;
+      const cn = sec.querySelector(".osh .cn"); cn.textContent = cn.textContent.replace(/ · \d+\/\d+$/, "") + (n && n < all.length ? ` · ${n}/${all.length}` : "");
+    }
+    outCalc();
+  });
+  $("o-body").addEventListener("input", e => { if (e.target.id === "o-mc" || e.target.id === "o-sr") outCalc(); });
+  async function outOrder() {
+    const secs = outPicked(); if (!secs.length || O.busy) return;
+    O.busy = true; outCalc(); say("o-msg", "보내는 중…");
+    try {
+      const r = await outCall({ action: "out_order", o: { subj: O.subj, kind: O.kind, rounds: oR(), mc: O.mc, sr: O.sr, layout: O.layout, t: secs.flatMap(s => s.t.map(t => t.c)) } });
+      say("o-msg", "주문했습니다 — 대기 " + r.pos + "번째. 아래 「내 주문」에서 상태를 볼 수 있어요.");
+      outList();
+    } catch (e) {
+      const r = e.r || {};
+      say("o-msg", e.message === "too_many" && r.max ? `${OERR.too_many} (객관식 ${r.max.mc} · 서술형 ${r.max.sr}까지)` : (r.message || OERR[e.message] || "주문하지 못했습니다. 다시 눌러 주세요."));
+      if (e.message === "stale") { const keep = O.picked; await outLoad(); O.picked = new Set([...keep].filter(c => (oSubj() || { secs: [] }).secs.some(s => s.t.some(t => t.c === c)))); outDraw(); say("o-msg", OERR.stale.replace("새로고침해 주세요", "새 목록으로 바꿨으니 다시 확인해 주세요")); }
+    } finally { O.busy = false; outCalc(); }
+  }
+  /* ── 내 주문 ── */
+  const OST = { "접수": "접수", "만드는 중": "만드는", "다 됨": "다", "못 만듦": "못", "되돌림": "되돌림", "원장확인대기": "원장확인대기", "취소": "취소" };
+  const oMin = s => s < 90 ? "1분 안" : "약 " + Math.round(s / 60) + "분";
+  const oSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(b / 1024)) + "KB";
+  async function outList() {
+    clearTimeout(O.timer);
+    try { O.list = await outCall({ action: "out_list", all: O.all }); }
+    catch (e) { if (!O.list) { $("o-list").className = "empty"; $("o-list").textContent = OERR[e.message] || "불러오지 못했습니다."; } return; }
+    outListDraw();
+    if (OUTON && (O.list.rows || []).some(r => r.st === "접수" || r.st === "만드는 중")) O.timer = setTimeout(outList, 30000);   // 열어 두면 30초마다
+  }
+  function outRowHTML(r, boss) {
+    const st = `<span class="chip s-${oesc(OST[r.st] || "")}">${oesc(r.st === "원장확인대기" ? "확인 대기" : r.st)}</span>`;
+    let m = "";
+    if (r.st === "접수") m = `대기 ${r.pos || "?"}번째 · ${oMin(r.eta || 60)} 뒤 예상${O.list.pc.st === "off" ? " (PC 켜지면)" : ""}`;
+    else if (r.st === "만드는 중") m = r.long ? "15분 넘게 만드는 중 — 원장님께 알렸어요" : "만드는 중 — 보통 1~3분";
+    else if (r.st === "원장확인대기") m = boss ? "확인할 자료 — 받아 보고 넘김·되돌림" : "원장님·실장님 확인 중 — 확인되면 여기서 받습니다";
+    else if (r.st === "다 됨") m = r.gone ? "보관 기간(30일)이 지나 파일이 없습니다" : `다 됨 ${oesc(r.done)}${r.sec ? " · " + r.sec + "초" : ""}${r.n && /\/\d/.test(r.n) ? " · 문항 " + oesc(r.n.split("/")[1]) + "개" : ""}`;
+    else if (r.why) m = oesc(r.why);
+    const btn = [];
+    (r.files || []).forEach(f => btn.push(`<button type="button" class="dl" data-file="${oesc(r.id)}" data-i="${f.i}"${f.big ? " disabled" : ""}>${f.t === "pdf" ? "PDF" : f.t === "md" ? "정리표" : "한글"} 받기 <small>${oSize(f.sz)}</small></button>`));
+    if (r.st === "원장확인대기" && boss) btn.push(`<button type="button" class="ok" data-pass="${oesc(r.id)}">넘김</button><button type="button" data-back="${oesc(r.id)}">되돌림</button>`);
+    if (r.st === "접수" && (r.mine || (boss && S.boot && S.boot.me.role === "원장"))) btn.push(`<button type="button" data-cancel="${oesc(r.id)}">취소</button>`);
+    if (r.st === "만드는 중" && r.long && boss) btn.push(`<button type="button" data-cancel="${oesc(r.id)}" data-close="1">멈춘 주문 닫기</button>`);
+    if (r.req && r.mine && r.st !== "접수" && r.st !== "만드는 중") btn.push(`<button type="button" data-again="${oesc(r.id)}">${r.st === "되돌림" ? "다시 주문" : "다시"}</button>`);
+    return `<div class="orow" data-id="${oesc(r.id)}"><div class="t">${st}<b>${oesc(r.subj)} · ${oesc(r.kind)}</b><span class="w">${oesc(r.at)}${r.who ? " · " + oesc(r.who) : ""}</span></div>` +
+      `<div class="w">${oesc(r.line)}</div>${m ? `<div class="m${r.st === "못 만듦" || r.st === "되돌림" ? " err" : ""}">${m}</div>` : ""}${btn.length ? `<div class="a">${btn.join("")}</div>` : ""}</div>`;
+  }
+  function outListDraw() {
+    const L = O.list; if (!L) return;
+    const pc = $("o-pc"); pc.hidden = !L.pc; if (L.pc) { pc.className = "opc " + L.pc.st; pc.textContent = L.pc.msg + (L.queue ? ` 기다리는 주문 ${L.queue}건.` : ""); }
+    $("o-allw").hidden = !L.boss; $("o-all").checked = !!L.all; $("o-mine-h").textContent = L.all ? "모든 주문" : "내 주문";
+    const rows = L.rows || [], chk = L.boss ? rows.filter(r => r.st === "원장확인대기") : [];
+    $("o-checks").innerHTML = chk.length ? `<div class="ochk"><h3>확인할 자료 ${chk.length}건 (수학)</h3>${chk.map(r => outRowHTML(r, true)).join("")}</div>`
+      : (L.boss && L.checks ? `<div class="ochk"><h3>확인할 자료 ${L.checks}건</h3><p class="w">「모든 선생님」을 켜면 보입니다.</p></div>` : "");
+    const rest = rows.filter(r => !(L.boss && r.st === "원장확인대기"));
+    $("o-list").className = rest.length ? "" : "empty";
+    $("o-list").innerHTML = rest.length ? rest.map(r => outRowHTML(r, L.boss)).join("") : "아직 주문이 없습니다.";
+  }
+  $("o-reload").onclick = () => { O.cat = null; outLoad(); outList(); };
+  $("o-all").onchange = e => { O.all = e.target.checked; outList(); };
+  async function outFile(id, i, b) {
+    b.disabled = true; const was = b.innerHTML; b.textContent = "받는 중…";
+    try {
+      const r = await outCall({ action: "out_file", id, i: Number(i) });
+      const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      const url = URL.createObjectURL(new Blob([u8], { type: r.mime || "application/pdf" })), a = document.createElement("a");
+      a.href = url; a.download = r.name || "자료.pdf"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast(OERR[e.message] || "받지 못했습니다."); }
+    finally { b.disabled = false; b.innerHTML = was; }
+  }
+  /* 「다시」: 같은 고름으로 위 화면을 채움(소주제는 글로 맞춤 — 색인 코드가 바뀌어도). 없어진 소주제는 빼고 알림 */
+  function outAgain(row) {
+    const q = row.req, run = () => {
+      const x = (O.cat.subjects || []).find(y => y.k === q.subj);
+      if (!x) { toast("이 과목은 지금 뽑을 수 없습니다."); return; }
+      const want = new Set(q.t), got = new Set();
+      x.secs.forEach(sec => sec.t.forEach(t => { if (want.has(sec.s + " > " + t.t)) got.add(t.c); }));
+      O.subj = x.k; O.picked = got; O.kind = q.kind; O.rounds = q.kind === "mock" ? q.rounds : O.rounds; O.mc = q.mc; O.sr = q.sr; O.layout = q.layout || "auto";
+      outDraw(); $("o-pick").scrollIntoView({ block: "start" });
+      if (got.size < want.size) say("o-msg", `지난 주문의 소주제 ${want.size - got.size}개는 지금 색인에 없어 뺐습니다.`);
+    };
+    if (O.cat) run(); else outLoad().then(() => { if (O.cat) run(); });
+  }
+  $("t-outv").addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b || !$("o-mine").contains(b)) return;
+    const row = id => ((O.list && O.list.rows) || []).find(r => r.id === id);
+    if (b.dataset.file) return outFile(b.dataset.file, b.dataset.i, b);
+    if (b.dataset.again) { const r = row(b.dataset.again); if (r && r.req) outAgain(r); return; }
+    let data = null;
+    if (b.dataset.cancel) { if (!confirm(b.dataset.close ? "멈춘 주문을 「못 만듦」으로 닫을까요? (선생님은 「다시」로 새로 주문)" : "이 주문을 취소할까요?")) return; data = { action: "out_cancel", id: b.dataset.cancel }; }
+    else if (b.dataset.pass) { if (!confirm("확인했습니다 — 선생님에게 넘길까요?")) return; data = { action: "out_review", id: b.dataset.pass, ok: true }; }
+    else if (b.dataset.back) {
+      const why = (prompt("되돌리는 까닭(선생님에게 보입니다)") || "").trim(); if (!why) return;
+      const items = (prompt("걸린 문항 번호·코드(선택 — 다음 출력에서 빠짐)") || "").trim();
+      data = { action: "out_review", id: b.dataset.back, ok: false, why, items };
+    } else return;
+    b.disabled = true;
+    try { await outCall(data); toast("저장했습니다"); outList(); }
+    catch (e) { toast(OERR[e.message] || "하지 못했습니다."); b.disabled = false; }
+  });
 
   /* 시작 */
   S.date = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 오늘(서울) — 날짜 칸이 「연도. 월. 일.」로 비어 보이지 않게

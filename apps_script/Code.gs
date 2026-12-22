@@ -44,6 +44,7 @@ function doPost(e) {
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
     if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
     if (action.indexOf('fee_') === 0) return out_(fee_(action, body));
+    if (action.indexOf('out_') === 0) return out_(outRoute_(action, body));    // 12-15 선생님 자료 출력 (출석부 세션 tt_ · PC 는 OUT_PC_KEY) — 아래 「선생님 자료 출력」
     if (action === 'admin_links') return out_(adminLinks_(body));   // 12-04 관리 바로가기 (출석부 세션 · 원장·실장만) — 시트·스크립트 주소는 여기서만
     if (action.indexOf('notice_') === 0 || action.indexOf('fb_') === 0) return out_(staff_(action, body));   // 12-04 공지·면접 피드백 쓰기 (출석부 세션 · 원장·실장만)         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
@@ -402,7 +403,7 @@ var PH = {
   공지: ['공지ID', '날짜', '지점', '반', '제목', '본문', '보임', '끝날짜'],
   면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID', '피드백ID'],   // 12-04 피드백ID 더함 — notice.html 에서 고치기·지우기
   기록: ['시각', '종류'],
-  선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반'],  // 12-03 선생님 출석부 계정
+  선생님: ['카카오해시', '이름', '과목', '역할', '상태', '신청시각', '승인시각', '담당반', '출력과목'],  // 12-03 선생님 출석부 계정 · 12-15 출력과목(자료 출력 권한, 쉼표 — OUT_SUBJ 키)
   발송: ['시각', '학생코드', '종류', '날짜', '결과', '메시지ID'],   // 12-03 알림톡 발송 기록(번호·이름·내용 없음)
   상담: ['ID', '이름', '학교', '학년', '구분', '연락처', '상태', '과목', '테스트', '다음', '기록', '만든때', '고친때', '누가'],   // 12-03 수강 상담 기록(과목·기록 = JSON 글자)
   // 12-03 수강료 정산(fee.html) — 한 줄 = 문서 하나(자료 = JSON 글자). 정산_기록 = 누가 무엇을 고쳤는지
@@ -411,7 +412,10 @@ var PH = {
   정산_학생: ['ID', '자료', '고친때', '누가'],   // 12-04 학생별 특별 1회 값(ID = 학생코드 — codeRemap 이 바꿈) · 12-05 형제 할인 없음(원장님) — 옛 「형제」 칸은 남아 있어도 화면·셈에서 안 씀
   정산_결제선생: ['ID', '자료', '고친때', '누가'],   // 12-05 결제선생 내려받은 파일 줄(발송수납내역 gb_ · 결제내역 gp_) — 첫 화면 요약 카드·입금 맞대기. 번호는 해시·끝 4자리만
   정산_별칭: ['ID', '자료', '고친때', '누가'],   // 12-05 입금자 별칭: 결제자 이름·번호해시 → 학생코드들 (번호 원문 없음)
-  정산_기록: ['때', '누가', '무엇', '곳', '요지']
+  정산_기록: ['때', '누가', '무엇', '곳', '요지'],
+  // 12-15 선생님 자료 출력 — 주문 한 줄 = 주문 하나(요청 = 감시기 요청 json 글자) · 색인 = PC(mk_out_catalog.py)가 out_catalog_put 으로 덮음(수만, 출처 이름 없음)
+  출력주문: ['주문ID', '접수시각', '선생님', '이름', '역할', '과목', '종류', '요청글', '요청', '학생코드들', '상태', '시작', '끝', '걸린초', '결과파일', '문항수', '까닭', '색인시각', '확인'],
+  출력색인: ['과목키', '과목', '과정', '소단원코드', '소단원', '소주제코드', '소주제', '객하', '객중', '객상', '서하', '서중', '서상', '갱신시각']
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
 var P_FAIL_MAX = 5, P_FAIL_LOCK_SEC = 1800, P_DAY_MAX = 20, P_GLOBAL_HOUR_MAX = 300, P_REG_MAX = 4;
@@ -870,7 +874,8 @@ function tMeOf_(kh) {
   var role = T_ROLES.indexOf(String(hit.r['역할'])) >= 0 ? String(hit.r['역할']) : '선생님';
   var bans = tBans_(hit.r['담당반']).filter(function (bn) { return tRoleOk_(role, bn); });
   return { k: kh, name: String(hit.r['이름'] || ''), subj: String(hit.r['과목'] || ''), role: role,
-           all: role === '실장' || role === '원장', bans: bans, keys: bans.map(tBanKey_) };
+           all: role === '실장' || role === '원장', bans: bans, keys: bans.map(tBanKey_),
+           osubj: tBans_(hit.r['출력과목']) };   // 12-15 자료 출력 과목(요청마다 시트에서 다시 읽음 — 과목 빼기가 바로 먹음)
 }
 function tMe_(token) {
   token = str_(token, 80);
@@ -978,7 +983,7 @@ function tBoot_(me) {
   var list = Object.keys(all).map(function (k) { var x = byK[k]; if (x) { x.n = x.s.length; return x; } return { ban: all[k].ban, n: all[k].n }; });
   list.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
   console.timeEnd('boot build today');
-  return { ok: true, me: { name: me.name, role: me.role, subj: me.subj }, today: today, from: from,
+  return { ok: true, me: { name: me.name, role: me.role, subj: me.subj, out: outSubjOf_(me).length > 0 }, today: today, from: from,
            editDays: me.all ? 0 : T_EDIT_DAYS, viewDays: me.all ? 0 : T_VIEW_DAYS, marks: T_MARKS,
            people: part.people, sg: part.sg, classes: list, part: 1 };
 }
@@ -1169,12 +1174,13 @@ function tAdminList_() {
   var rows = pRowsT_('선생님').filter(function (r) { return /^[0-9a-f]{64}$/.test(String(r['카카오해시'] || '')); }).map(function (r) {
     return { id: String(r['카카오해시']).slice(0, 16), name: String(r['이름'] || ''), subj: String(r['과목'] || ''),
              role: String(r['역할'] || '선생님'), status: String(r['상태'] || '대기'), at: fmt_(r['신청시각']), okAt: fmt_(r['승인시각']),
-             bans: tBans_(r['담당반']) };
+             bans: tBans_(r['담당반']), osubj: tBans_(r['출력과목']) };
   });
   rows.reverse();
   var m = tClasses_(), classes = Object.keys(m).map(function (k) { return { ban: m[k].ban, n: m[k].n, clinic: tIsClinic_(k) }; });
   classes.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
-  return { ok: true, rows: rows, classes: classes, roles: T_ROLES, status: T_STATUS };
+  return { ok: true, rows: rows, classes: classes, roles: T_ROLES, status: T_STATUS,
+           osubjAll: OUT_SUBJ.map(function (x) { return { k: x.k, n: x.n, c: x.c, g: x.g }; }) };   // 12-15 「출력 과목 고르기」 목록
 }
 function tAdminUpdate_(b) {
   var id = str_(b.id, 16);
@@ -1198,10 +1204,15 @@ function tAdminUpdate_(b) {
     if (b.status === '승인' && row[col['상태']] !== '승인' && col['승인시각'] !== undefined) row[col['승인시각']] = new Date();
     row[col['상태']] = b.status; row[col['역할']] = b.role;
     if (col['담당반'] !== undefined) row[col['담당반']] = bans.join(', ');
+    var osubj = null;   // 12-15 출력 과목: 보낸 때만 바꿈(OUT_SUBJ 키만). 칸이 없으면(parentSetup 전) 다른 칸은 저장하고 warn
+    if (Array.isArray(b.osubj)) {
+      osubj = []; b.osubj.slice(0, 40).forEach(function (x) { x = str_(x, 30); if (OUT_BY[x] && osubj.indexOf(x) < 0) osubj.push(x); });
+      if (col['출력과목'] !== undefined) row[col['출력과목']] = osubj.join(', ');
+    }
     // 읽어 온 글자를 다시 쓸 때 수식으로 읽히지 않게(이름·과목이 = 로 시작했으면 ' 를 다시 붙임)
     sh.getRange(at + 2, 1, 1, head.length).setValues([row.map(function (x) { return typeof x === 'string' ? cell_(x) : x; })]);
   } finally { lock.releaseLock(); }
-  return { ok: true, bans: bans };
+  return { ok: true, bans: bans, osubj: osubj, warn: (osubj && col['출력과목'] === undefined) ? 'no_osubj_col' : '' };
 }
 
 /* ══ 수강 상담 기록 (counsel.html) — 12-03 원장님 「상담기록도 홈페이지에서」 ═══════════════════
@@ -2613,7 +2624,8 @@ function attendCompact() {
  *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
 var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
   fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1,
-  notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1 };
+  notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1,
+  out_order: 1, out_cancel: 1, out_review: 1, out_pull: 1, out_done: 1, out_catalog_put: 1 };   // 12-15 자료 출력(out_beat·읽기는 그대로)
 var MAINT_MSG = '잠시 점검 중입니다. 조금 뒤 다시 해 주세요.';
 function maintOn_() { return String(prop_('MAINT') || '').trim().toLowerCase() === 'on'; }
 function maintSet(v) {
@@ -2779,6 +2791,495 @@ function aLinks_() {
                                 : { g: 'ext', t: '카카오 개발자 — 더원 앱', u: '', miss: 'KAKAO_APP_ID' });
   L.push({ g: 'ext', t: 'GitHub 저장소 (홈페이지 파일)', u: ADMIN_GITHUB });
   return L;
+}
+
+/* ══ 선생님 자료 출력 (teacher.html 「자료 출력」) — 12-15 원장님 「선생님용 자료 출력 시스템 반영해서 시작하자」 ═══════════
+ * 설계: 로컬 검수/_작업세션/홈페이지_정리_설계_1205_출력.md 4장 · …_원장님답_1618.md · 지침/작업지침/선생님_자료출력.md
+ * 틀: 홈페이지 = 주문서, WIN PC = 공장. 이 서버는 주문을 쌓고(학부모용 시트 「출력주문」) PC 가 끌어가 만든 PDF 를 받아 둠.
+ *   선생님(출석부 세션 tt_): out_catalog · out_order · out_list · out_cancel · out_file · out_review(원장·실장)
+ *   PC(스크립트 속성 OUT_PC_KEY): out_pull · out_beat · out_done · out_catalog_put
+ * 권한(서버가 진실, 요청마다 「선생님」 탭을 다시 읽음): 원장·실장 = 모든 과목 · 선생님·조교 = 「출력과목」 칸 과목만(비면 아무것도 못 뽑음).
+ * 출처(원장님 Q308·Q312): 선생님 주문은 과학 = 족보+모의고사(pool 'JM') 고정 · 수학 = 일반고 학교 내신 기출. 화면엔 출처 고르기·출처 이름 없음.
+ *   주문 json 에 who:'선생님' — PC 다리도 이 표시를 보고 같은 묶음만 허용(화면을 우회한 주문도 막힘).
+ * 셈(관문 통과 수): 「출력색인」 탭 = PC 가 mkexam candidates() 로 센 수(의심·격리·풀 제외·old 뺌). 최대 = Σ(소단원마다 내림(수 ÷ 회차)) — mkexam capM.
+ *   수학은 단원을 돌아가며 뽑으므로 내림(합 ÷ 회차). 수학은 난이도 칸 없음 · 원장·실장 확인을 거친 뒤 선생님에게 감(창구 결정 12-05).
+ * 파일: PC 가 out_done 에 PDF 를 base64 로 실어 보냄 → 속성 OUT_FOLDER_ID 폴더에 저장 → out_file 이 주문 주인에게만 건넴(파일 ID 화면에 안 감). 20MB 아래 · 30일.
+ *   선생님 = PDF 만 · 원장·실장 = 한글(hwpx)·정리표도.
+ * 한도: 한 명 대기(접수+만드는 중) 3건 · 회차 10 · 객관식 40 · 서술형 30.
+ * PC 꺼짐: 마지막 out_beat 3분 넘고 만드는 중 없음 → 「켜지면 차례대로」. 편집기 트리거 outSweep_run(10분마다)이 30분 넘게 꺼짐·15분 넘게 만드는 중·
+ *   24시간 넘은 확인 대기를 원장님 메일로 한 번씩 알리고, 30일 지난 파일을 휴지통으로.
+ * 로그: console.time 이름표만(이름·학생 없음). 기록 탭엔 종류·시각만. */
+var OUT_SUBJ = [
+  { k: '통합과학1', n: '통합과학1', c: '고1 공통', g: '과학' }, { k: '통합과학2', n: '통합과학2', c: '고1 공통', g: '과학' },
+  { k: '물리학', n: '물리학', c: '고2 일반선택', g: '과학' }, { k: '화학', n: '화학', c: '고2 일반선택', g: '과학' },
+  { k: '생명과학', n: '생명과학', c: '고2 일반선택', g: '과학' }, { k: '지구과학', n: '지구과학', c: '고2 일반선택', g: '과학' },
+  { k: '역학과에너지', n: '역학과 에너지', c: '진로선택', g: '과학' }, { k: '전자기와양자', n: '전자기와 양자', c: '진로선택', g: '과학' },
+  { k: '물질에너지', n: '물질과 에너지', c: '진로선택', g: '과학' }, { k: '화학반응', n: '화학 반응의 세계', c: '진로선택', g: '과학' },
+  { k: '세포대사', n: '세포와 물질대사', c: '진로선택', g: '과학' }, { k: '유전', n: '생물의 유전', c: '진로선택', g: '과학' },
+  { k: '지구시스템과학', n: '지구시스템과학', c: '진로선택', g: '과학' }, { k: '행성우주과학', n: '행성우주과학', c: '진로선택', g: '과학' },
+  // 수학(Q309·Q312): 난이도 칸 없음(lv 0) · 원장·실장 확인 거침(check 1). 기하는 문항이 없어 뺌(색인에 0 이면 어차피 안 보임)
+  { k: '공통수학1', n: '공통수학1', c: '고1', g: '수학', lv: 0, check: 1 }, { k: '공통수학2', n: '공통수학2', c: '고1', g: '수학', lv: 0, check: 1 },
+  { k: '대수', n: '대수', c: '고2', g: '수학', lv: 0, check: 1 }, { k: '미적분Ⅰ', n: '미적분Ⅰ', c: '고2', g: '수학', lv: 0, check: 1 },
+  { k: '확률과 통계', n: '확률과 통계', c: '고2', g: '수학', lv: 0, check: 1 }, { k: '미적분Ⅱ', n: '미적분Ⅱ', c: '고2~3', g: '수학', lv: 0, check: 1 }
+];
+var OUT_BY = {}; OUT_SUBJ.forEach(function (x, i) { x.i = i; if (x.lv === undefined) x.lv = 1; OUT_BY[x.k] = x; });
+var OUT_POOL_SCI = 'JM';                                   // 족보 + 모의고사(학평·수능) — 원장님 Q308 ②
+var OUT_LIM = { wait: 3, rounds: 10, mc: 40, sr: 30, topics: 400 };
+var OUT_FILE_MAX = 20 * 1024 * 1024, OUT_UP_MAX = 34 * 1024 * 1024, OUT_KEEP_DAYS = 30;
+var OUT_BEAT_OFF_MS = 3 * 60000, OUT_OFF_MAIL_MS = 30 * 60000, OUT_LONG_MS = 15 * 60000, OUT_CHECK_MAIL_MS = 24 * 3600000;
+var OUT_LIVE = { '접수': 1, '만드는 중': 1 };             // 한 명 대기 한도에 세는 상태
+var OUT_ST = ['접수', '만드는 중', '원장확인대기', '다 됨', '못 만듦', '되돌림', '취소'];
+var OUT_LAYOUT = { auto: 1, col1: 1, page1: 1 };
+var OUT_CAT_TTL = 600;                                     // 색인 캐시 10분(out_catalog_put 이 바로 비움)
+
+function outRoute_(action, b) {
+  b = b || {};
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('out ' + action);
+  try {
+    // PC 쪽(열쇠) — 세션 없음
+    if (action === 'out_pull' || action === 'out_beat' || action === 'out_done' || action === 'out_catalog_put') {
+      if (!outKeyOk_(b.key)) { if (outOnce_('badkey_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHH'))) pLog_('o_pc_badkey'); return { ok: false, error: 'auth' }; }   // 기록은 한 시간 한 줄만
+      if (action === 'out_beat') return outBeat_(b);
+      if (action === 'out_pull') return outPull_(b);
+      if (action === 'out_done') return outDone_(b);
+      return outCatPut_(b);
+    }
+    var me = tMe_(b.token);
+    if (!me) return { ok: false, error: 'session' };
+    if (action === 'out_catalog') return outCatalog_(me);
+    if (action === 'out_order') return outOrder_(b, me);
+    if (action === 'out_list') return outList_(b, me);
+    if (action === 'out_cancel') return outCancel_(b, me);
+    if (action === 'out_file') return outFile_(b, me);
+    if (action === 'out_review') return outReview_(b, me);
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('out ' + action); P_REQ.on = false; }
+}
+// 열쇠 비교(길이 24 이상 · 글자마다 같은 시간)
+function outKeyOk_(k) {
+  var real = String(prop_('OUT_PC_KEY') || '');
+  if (real.length < 24 || typeof k !== 'string' || k.length !== real.length) return false;
+  var d = 0; for (var i = 0; i < real.length; i++) d |= real.charCodeAt(i) ^ k.charCodeAt(i);
+  return d === 0;
+}
+// 이 사람이 뽑을 수 있는 과목(OUT_SUBJ 차례). 원장·실장 = 전부 · 선생님·조교 = 출력과목 칸(12-15 창구: 조교도 원장님이 과목을 붙이면 됨)
+function outSubjOf_(me) {
+  if (!me) return [];
+  if (me.all) return OUT_SUBJ.slice();
+  var mine = me.osubj || [];
+  return OUT_SUBJ.filter(function (x) { return mine.indexOf(x.k) >= 0; });
+}
+function outBoss_(me) { return !!me && (me.role === '원장' || me.role === '실장'); }
+function outNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
+function outInt_(v, lo, hi) { var n = Number(v); return (isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi) ? n : null; }
+
+/* ── 색인 ── 시트 「출력색인」 → { at, subj: { 과목키: [{ c: 소단원코드, s: 소단원, t: [{ c, t, m: [하,중,상], s: [하,중,상] }] }] } }
+ * 캐시: 과목마다 'oc_<차례>' + 'oc_at' (CacheService 한 칸 100KB 안 — 과목 하나 수십 KB). */
+function outCatRead_() {
+  var cache = CacheService.getScriptCache(), keys = ['oc_at'].concat(OUT_SUBJ.map(function (x) { return 'oc_' + x.k; }));
+  var got = cache.getAll(keys), head = null;
+  try { head = got['oc_at'] ? JSON.parse(got['oc_at']) : null; } catch (err) { head = null; }
+  if (head && Array.isArray(head.ks)) {                                    // 캐시 열쇠 = 과목 이름 · 들어 있어야 할 과목이 하나라도 밀려났으면 시트에서 다시
+    var subj = {}, miss = false;
+    head.ks.forEach(function (k) { var v = got['oc_' + k]; if (!v) { miss = true; return; } try { subj[k] = JSON.parse(v); } catch (err) { miss = true; } });
+    if (!miss) return { at: head.at || '', subj: subj };
+  }
+  console.time('read 출력색인');
+  var rows = pRows_(pSheet_('출력색인'));
+  console.timeEnd('read 출력색인');
+  var subj = {}, at = '', secAt = {};
+  var num = function (v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; };
+  rows.forEach(function (r) {
+    var k = String(r['과목키'] || '').trim(); if (!OUT_BY[k]) return;
+    var sc = String(r['소단원코드'] || '').trim(), tc = String(r['소주제코드'] || '').trim();
+    if (!sc || !tc) return;
+    var m = [num(r['객하']), num(r['객중']), num(r['객상'])], s = [num(r['서하']), num(r['서중']), num(r['서상'])];
+    if (m[0] + m[1] + m[2] + s[0] + s[1] + s[2] === 0) return;            // 0 인 소주제는 안 보임(창구 결정 4)
+    var L = subj[k] = subj[k] || [], key = k + '|' + sc, sec = secAt[key];
+    if (!sec) { sec = secAt[key] = { c: sc, s: String(r['소단원'] || '').trim(), t: [] }; L.push(sec); }
+    if (sec.t.some(function (t) { return t.c === tc; })) return;           // 같은 코드 두 번이면 앞 것
+    sec.t.push({ c: tc, t: String(r['소주제'] || '').trim(), m: m, s: s });
+    if (!at) at = r['갱신시각'] instanceof Date ? fmt_(r['갱신시각']) : String(r['갱신시각'] || '').trim();
+  });
+  var put = { oc_at: JSON.stringify({ at: at || '', ks: Object.keys(subj) }) };
+  Object.keys(subj).forEach(function (k) { put['oc_' + k] = JSON.stringify(subj[k]); });
+  try { cache.putAll(put, OUT_CAT_TTL); } catch (err) { console.error('cat cache'); }
+  return { at: at || '', subj: subj };
+}
+function outCatDrop_() { try { CacheService.getScriptCache().removeAll(['oc_at'].concat(OUT_SUBJ.map(function (x) { return 'oc_' + x.k; }))); } catch (err) {} }
+function outSum_(a) { return (a[0] || 0) + (a[1] || 0) + (a[2] || 0); }
+// 고른 소주제들 → 회차 R 기준 최대 { mc, sr } (과학 = 소단원마다 내림 합 · 수학 = 합의 내림)
+function outMax_(subj, secs, R) {
+  var mc = 0, sr = 0, am = 0, as = 0;
+  secs.forEach(function (sec) {
+    var m = 0, s = 0; sec.t.forEach(function (t) { m += outSum_(t.m); s += outSum_(t.s); });
+    mc += Math.floor(m / R); sr += Math.floor(s / R); am += m; as += s;
+  });
+  if (OUT_BY[subj] && OUT_BY[subj].g === '수학') { mc = Math.floor(am / R); sr = Math.floor(as / R); }
+  return { mc: mc, sr: sr };
+}
+
+/* ── PC 상태 ── out_beat 가 캐시에 { at(ms), doing } · 판정은 화면 말로 */
+function outPc_(rows) {
+  var v = null; try { v = JSON.parse(CacheService.getScriptCache().get('out_beat') || 'null'); } catch (err) { v = null; }
+  var now = Date.now(), last = v && v.at ? Number(v.at) : 0;
+  var making = (rows || []).filter(function (r) { return r['상태'] === '만드는 중'; });
+  var longest = 0; making.forEach(function (r) { var t = r['시작'] instanceof Date ? r['시작'].getTime() : 0; if (t) longest = Math.max(longest, now - t); });
+  if (making.length && longest > OUT_LONG_MS) return { st: 'long', last: last, msg: '오래 걸리고 있어요 — 원장님께 알렸어요.' };
+  if (making.length) return { st: 'busy', last: last, msg: '만드는 중이에요.' };
+  if (!last || now - last > OUT_BEAT_OFF_MS) return { st: 'off', last: last, msg: '출력 PC 가 꺼져 있어요. 주문은 받아 두었고, 켜지면 차례대로 만듭니다.' };
+  return { st: 'on', last: last, msg: '출력 PC 가 켜져 있어요.' };
+}
+// 주문 하나 걸리는 시간 어림(초): 회차당 20초 + 40초(설계 1-3: 모의고사 평균 82초 · 10회 183초)
+function outEta1_(req) { var R = 1; try { var q = JSON.parse(req || '{}'); R = Number((q.db || q.math || {}).rounds) || 1; } catch (err) {} return 40 + 20 * R; }
+
+/* ── 고르는 화면 자료 ── */
+function outCatalog_(me) {
+  var mine = outSubjOf_(me);
+  if (!mine.length) return { ok: true, need: true, me: { role: me.role, all: me.all }, subjects: [], lim: OUT_LIM };
+  var cat = outCatRead_(), subjects = [];
+  mine.forEach(function (x) {
+    var secs = cat.subj[x.k]; if (!secs || !secs.length) return;          // 0 인 과목은 안 보임(기하 등)
+    subjects.push({ k: x.k, n: x.n, c: x.c, g: x.g, lv: !!x.lv, check: !!x.check, secs: secs });
+  });
+  return { ok: true, need: false, me: { role: me.role, all: me.all }, subjects: subjects, at: cat.at, lim: OUT_LIM,
+           files: outBoss_(me) ? 'all' : 'pdf' };
+}
+
+/* ── 주문 ── o = { subj, kind: 'unit'|'mock', rounds, mc, sr, t: [소주제코드…], layout } */
+function outOrder_(b, me) {
+  var o = b.o || {}, subj = str_(o.subj, 30), x = OUT_BY[subj];
+  if (!x) return { ok: false, error: 'bad' };
+  if (!outSubjOf_(me).some(function (y) { return y.k === subj; })) { pLog_('o_forbid'); return { ok: false, error: 'forbidden' }; }   // 화면을 우회한 주문 — 거절 + 기록
+  var kind = o.kind === 'mock' ? 'mock' : 'unit';
+  var R = kind === 'unit' ? 1 : outInt_(o.rounds, 2, OUT_LIM.rounds);
+  var mc = outInt_(o.mc, 0, OUT_LIM.mc), sr = outInt_(o.sr, 0, OUT_LIM.sr);
+  if (R === null || mc === null || sr === null) return { ok: false, error: 'range' };
+  if (mc + sr < 1) return { ok: false, error: 'empty' };
+  var layout = OUT_LAYOUT[o.layout] ? o.layout : 'auto';
+  var want = {}; (Array.isArray(o.t) ? o.t.slice(0, OUT_LIM.topics) : []).forEach(function (c) { c = str_(c, 40); if (c) want[c] = 1; });
+  var cat = outCatRead_(), secsAll = cat.subj[subj] || [], secs = [];
+  secsAll.forEach(function (sec) {
+    var t = sec.t.filter(function (y) { return want[y.c]; });
+    if (t.length) secs.push({ c: sec.c, s: sec.s, t: t, all: t.length === sec.t.length });
+  });
+  var picked = secs.reduce(function (n, s) { return n + s.t.length; }, 0);
+  if (picked !== Object.keys(want).length) return { ok: false, error: 'stale', message: '고른 단원 일부가 지금 색인에 없습니다. 화면을 새로 열어 주세요.' };
+  if (!picked) return { ok: false, error: 'topics' };
+  var mx = outMax_(subj, secs, R);
+  if (mc > mx.mc || sr > mx.sr) return { ok: false, error: 'too_many', max: mx };
+  // 한 명 대기 한도
+  var rows = pRowsT_('출력주문'), who = me.k.slice(0, 16);
+  if (rows.filter(function (r) { return r['선생님'] === who && OUT_LIVE[r['상태']]; }).length >= OUT_LIM.wait) return { ok: false, error: 'limit', max: OUT_LIM.wait };
+  var id = sId_('o'), label = kind === 'unit' ? '단원평가' : '모의고사 ' + R + '회';
+  var names = secs.map(function (s) { return x.g === '수학' ? s.t.map(function (t) { return t.t.replace(/^\d+\s*/, ''); }).join('·') : s.s.replace(/^\d+-\d+\s*/, '') + (s.all ? '' : '(일부)'); });
+  var line = '[' + label + '][' + x.n + '] ' + names.slice(0, 2).join(' · ') + (names.length > 2 ? ' 외 ' + (names.length - 2) : '') +
+             ' · 객관식' + mc + '+서술형' + sr + (R > 1 ? ' · ' + R + '회' : '') + ' — 홈페이지 주문(' + me.name + ')';
+  var req = { ver: 1, src: false, layout: layout, line: line, who: '선생님', web: { id: id, role: me.role, subj: subj, kind: kind } };
+  if (x.g === '수학') {
+    req.tab = 'math';
+    req.math = { units: [].concat.apply([], secs.map(function (s) { return s.t.map(function (t) { return x.k + ' > ' + s.s + ' > ' + t.t; }); })),
+                 mode: 'exam', rounds: R, mc: mc, sr: sr, keys: null };
+  } else {
+    req.tab = 'db';
+    req.db = { subj: x.k, name: x.n, mode: 'exam', pool: OUT_POOL_SCI, keys: null, legacy: false, rounds: R, mc: mc, sr: sr,
+               secs: secs.map(function (s) { return { code: s.c, sec: s.s, topics: s.t.map(function (t) { return t.t; }) }; }) };
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
+  try {
+    var sh = pSheet_('출력주문'), head = pHead_(sh);
+    var live = pRows_(sh).filter(function (r) { return r['선생님'] === who && OUT_LIVE[r['상태']]; }).length;   // 잠금 안에서 다시 셈(동시 주문)
+    if (live >= OUT_LIM.wait) return { ok: false, error: 'limit', max: OUT_LIM.wait };
+    var v = { 주문ID: id, 접수시각: new Date(), 선생님: "'" + who, 이름: cell_(me.name), 역할: me.role, 과목: "'" + x.k, 종류: label, 요청글: cell_(line),
+              요청: "'" + JSON.stringify(req), 학생코드들: '', 상태: '접수', 문항수: "'" + (mc + sr) * R + '/', 색인시각: "'" + (cat.at || '') };
+    sh.getRange(sh.getLastRow() + 1, 1, 1, head.length).setValues([head.map(function (h) { return v[h] !== undefined ? v[h] : ''; })]);
+  } finally { lock.releaseLock(); }
+  pLog_('o_order');
+  var ahead = rows.filter(function (r) { return r['상태'] === '접수'; }).length;
+  return { ok: true, id: id, pos: ahead + 1, line: line };
+}
+
+/* ── 내 주문(원장·실장은 all 이면 전체) ── */
+function outFiles_(r) { try { var a = JSON.parse(String(r['결과파일'] || '[]')); return Array.isArray(a) ? a : []; } catch (err) { return []; } }
+// 선생님이 받을 수 있는 파일: PDF · 이름에 「선생님」이 든 정리표(md) — 원장 판 정리표(출처 칸 있음)는 다리가 잘못 올려도 선생님에게 안 감
+function outTeacherOk_(f) { return f.t === 'pdf' || (f.t === 'md' && /선생님/.test(String(f.n || ''))); }
+function outCanSee_(me, r) { return outBoss_(me) || r['선생님'] === me.k.slice(0, 16); }
+function outTime_(v) { return v instanceof Date ? v.getTime() : 0; }
+function outList_(b, me) {
+  var rows = pRowsT_('출력주문').filter(function (r) { return String(r['주문ID'] || '').trim(); });
+  var pc = outPc_(rows), boss = outBoss_(me), all = boss && b.all === true, who = me.k.slice(0, 16), now = Date.now();
+  var queue = rows.filter(function (r) { return r['상태'] === '접수'; });
+  var making = rows.filter(function (r) { return r['상태'] === '만드는 중'; });
+  var base = making.reduce(function (s, r) { return s + Math.max(20, outEta1_(r['요청']) - (now - outTime_(r['시작'])) / 1000); }, 0);
+  var etaAt = {}, acc = base;
+  queue.forEach(function (r, i) { etaAt[r['주문ID']] = { pos: i + 1, eta: Math.round(acc + outEta1_(r['요청'])) }; acc += outEta1_(r['요청']); });
+  var mine = rows.filter(function (r) { return all || r['선생님'] === who; });
+  var list = mine.slice(-(all ? 150 : 40)).reverse().map(function (r) {
+    var st = String(r['상태'] || ''), files = outFiles_(r), age = now - outTime_(r['끝']);
+    var showFiles = st === '다 됨' || (boss && st === '원장확인대기');
+    var why = String(r['까닭'] || ''), chk = null; try { chk = JSON.parse(String(r['확인'] || 'null')); } catch (err) { chk = null; }
+    var o = { id: String(r['주문ID']), at: fmt_(r['접수시각']), subj: (OUT_BY[r['과목']] || {}).n || String(r['과목'] || ''), k: String(r['과목'] || ''),
+              kind: String(r['종류'] || ''), line: String(r['요청글'] || '').replace(/ — 홈페이지 주문\(.*\)$/, ''), st: st,
+              mine: r['선생님'] === who, n: String(r['문항수'] || ''), done: fmt_(r['끝']), sec: Number(r['걸린초']) || 0,
+              why: boss ? why : why.split('\n')[0], gone: !!(outTime_(r['끝']) && age > OUT_KEEP_DAYS * 86400000) };
+    if (all) o.who = String(r['이름'] || '') + ' · ' + String(r['역할'] || '');
+    if (etaAt[o.id]) { o.pos = etaAt[o.id].pos; o.eta = etaAt[o.id].eta; }
+    if (st === '만드는 중' && now - outTime_(r['시작']) > OUT_LONG_MS) o.long = true;   // 원장·실장 화면에 「닫기」
+    if (st === '되돌림' && chk) o.why = '원장님이 되돌림: ' + String(chk.why || '');
+    if (showFiles && !o.gone) o.files = files.map(function (f, i) { return { i: i, n: f.n, t: f.t, sz: f.sz, big: f.sz > OUT_FILE_MAX }; })
+      .filter(function (f) { return boss || outTeacherOk_(f); });   // 선생님 = PDF + 선생님 판 정리표(md) · 한글·원장 판 정리표는 원장·실장만
+    if (o.mine || boss) o.req = outReqBack_(r['요청']);                  // 「다시」(같은 고름으로 채움)
+    return o;
+  });
+  var checks = boss ? rows.filter(function (r) { return r['상태'] === '원장확인대기'; }).length : 0;
+  outWatch_(rows, pc);
+  return { ok: true, pc: { st: pc.st, msg: pc.msg }, rows: list, queue: queue.length, checks: checks, all: all, boss: boss };
+}
+// 요청 json → 화면 고름 { subj, kind, rounds, mc, sr, t: [소주제 글…] } (코드는 색인이 바뀌어도 글로 다시 맞춤)
+function outReqBack_(raw) {
+  try {
+    var q = JSON.parse(String(raw || '')), w = q.web || {}, d = q.db || q.math || {};
+    var t = q.db ? [].concat.apply([], (d.secs || []).map(function (s) { return (s.topics || []).map(function (x) { return s.sec + ' > ' + x; }); }))
+                 : (d.units || []).map(function (u) { return u.split(' > ').slice(1).join(' > '); });
+    return { subj: w.subj || d.subj || '', kind: w.kind || (Number(d.rounds) > 1 ? 'mock' : 'unit'), rounds: Number(d.rounds) || 1, mc: Number(d.mc) || 0, sr: Number(d.sr) || 0, t: t, layout: q.layout || 'auto' };
+  } catch (err) { return null; }
+}
+function outFind_(id) {
+  id = str_(id, 40); if (!/^o[0-9a-z]{4,30}$/.test(id)) return null;
+  var rows = pRowsT_('출력주문');
+  for (var i = 0; i < rows.length; i++) if (String(rows[i]['주문ID']).trim() === id) return { i: i, r: rows[i] };
+  return null;
+}
+// 한 줄의 몇 칸만 고쳐 씀(머리 이름으로) — 잠금 안에서 그 줄을 다시 읽어 상태가 그대로인지 확인(want)
+function outPatch_(id, want, vals) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(T_LOCK_MS)) return 'busy';
+  try {
+    var sh = pSheet_('출력주문'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    if (n < 2 || col['주문ID'] === undefined) return 'gone';
+    var ids = sh.getRange(2, col['주문ID'] + 1, n - 1, 1).getValues(), at = 0;
+    for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === id) { at = i + 2; break; }
+    if (!at) return 'gone';
+    var row = sh.getRange(at, 1, 1, head.length).getValues()[0];
+    if (want && want.indexOf(String(row[col['상태']])) < 0) return 'state';
+    Object.keys(vals).forEach(function (h) { if (col[h] !== undefined) row[col[h]] = vals[h]; });
+    // 그대로 둔 글자 칸은 ' 를 다시 붙여 씀(「6/6」·「2026-12-15 10:00」·16진 해시가 날짜·숫자로 바뀌지 않게 — sUpsert_ 와 같음)
+    sh.getRange(at, 1, 1, head.length).setValues([row.map(function (x, j) { return (typeof x === 'string' && x && vals[head[j]] === undefined) ? "'" + x : x; })]);
+    return '';
+  } finally { lock.releaseLock(); }
+}
+function outCancel_(b, me) {
+  var hit = outFind_(b.id); if (!hit || !outCanSee_(me, hit.r)) return { ok: false, error: 'not found' };
+  // 15분 넘게 「만드는 중」에 멈춘 주문(PC 가 죽음 등)은 원장·실장이 「못 만듦」으로 닫음 — 한도가 풀리고 선생님은 「다시」로 새로 주문
+  if (hit.r['상태'] === '만드는 중' && outBoss_(me) && Date.now() - outTime_(hit.r['시작']) > OUT_LONG_MS) {
+    var e0 = outPatch_(hit.r['주문ID'], ['만드는 중'], { 상태: '못 만듦', 끝: new Date(), 까닭: "'" + '오래 멈춰 원장님이 닫았어요 — 「다시」로 새로 주문해 주세요\n닫은 사람: ' + me.name });
+    if (e0) return { ok: false, error: e0 };
+    pLog_('o_close'); return { ok: true, closed: true };
+  }
+  if (hit.r['선생님'] !== me.k.slice(0, 16) && me.role !== '원장') return { ok: false, error: 'forbidden' };   // 남의 주문 취소는 원장만
+  var e = outPatch_(hit.r['주문ID'], ['접수'], { 상태: '취소', 끝: new Date(), 까닭: '취소함(' + me.name + ')' });
+  if (e === 'state') return { ok: false, error: 'started' };                 // 만드는 중은 못 멈춤
+  if (e) return { ok: false, error: e };
+  pLog_('o_cancel');
+  return { ok: true };
+}
+// 파일 받기: 그 주문을 볼 수 있는 사람만 · 선생님 = 「다 됨」 PDF · 원장·실장 = 확인 대기 포함 모든 파일
+function outFile_(b, me) {
+  var hit = outFind_(b.id); if (!hit || !outCanSee_(me, hit.r)) return { ok: false, error: 'not found' };
+  var st = hit.r['상태'], boss = outBoss_(me);
+  if (!(st === '다 됨' || (boss && st === '원장확인대기'))) return { ok: false, error: 'not_ready' };
+  var files = outFiles_(hit.r), i = parseInt(b.i, 10), f = files[i];
+  if (!f || !f.id) return { ok: false, error: 'gone' };
+  if (!boss && !outTeacherOk_(f)) return { ok: false, error: 'forbidden' };
+  if (Date.now() - outTime_(hit.r['끝']) > OUT_KEEP_DAYS * 86400000) return { ok: false, error: 'gone' };
+  if (f.sz > OUT_FILE_MAX) return { ok: false, error: 'big' };
+  try {
+    console.time('drive read');
+    var blob = DriveApp.getFileById(f.id).getBlob();
+    console.timeEnd('drive read');
+    var bytes = blob.getBytes();
+    if (bytes.length > OUT_FILE_MAX) return { ok: false, error: 'big' };
+    pLog_('o_file');
+    return { ok: true, name: String(f.n || '자료.pdf'), mime: f.t === 'pdf' ? 'application/pdf' : f.t === 'md' ? 'text/markdown' : 'application/octet-stream', b64: Utilities.base64Encode(bytes) };
+  } catch (err) { console.error('drive read'); return { ok: false, error: 'gone' }; }
+}
+// 원장·실장 확인(수학): 넘김 → 다 됨 · 되돌림 → 되돌림(까닭 + 걸린 문항 코드 — PC 다리가 확인되돌림.tsv 로)
+function outReview_(b, me) {
+  if (!outBoss_(me)) return { ok: false, error: 'forbidden' };
+  var hit = outFind_(b.id); if (!hit) return { ok: false, error: 'not found' };
+  var ok = b.ok === true, why = str_(b.why, 300), items = str_(b.items, 500);
+  if (!ok && !why) return { ok: false, error: 'missing' };
+  var chk = { by: me.name, at: outNow_(), ok: ok, why: why, items: items };
+  var e = outPatch_(hit.r['주문ID'], ['원장확인대기'], { 상태: ok ? '다 됨' : '되돌림', 확인: "'" + JSON.stringify(chk) });
+  if (e) return { ok: false, error: e };
+  pLog_(ok ? 'o_pass' : 'o_back');
+  return { ok: true, st: ok ? '다 됨' : '되돌림' };
+}
+
+/* ── PC(다리) ── */
+function outBeat_(b) {
+  var v = { at: Date.now(), doing: str_(b.doing, 40) };
+  CacheService.getScriptCache().put('out_beat', JSON.stringify(v), 21600);
+  return { ok: true };
+}
+// 「접수」 가장 오래된 것 하나 → 「만드는 중」 + 요청 json. 없으면 order: null
+function outPull_(b) {
+  outBeat_({ doing: '' });
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
+  try {
+    var sh = pSheet_('출력주문'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    if (n < 2) return { ok: true, order: null };
+    var vals = sh.getRange(2, 1, n - 1, head.length).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][col['상태']]) !== '접수') continue;
+      var id = String(vals[i][col['주문ID']]).trim(), req = null;
+      try { req = JSON.parse(String(vals[i][col['요청']] || '')); } catch (err) { req = null; }
+      if (!req || !req.web || req.web.id !== id || req.who !== '선생님') {   // 망가진 줄은 못 만듦으로
+        sh.getRange(i + 2, col['상태'] + 1).setValue('못 만듦'); if (col['까닭'] !== undefined) sh.getRange(i + 2, col['까닭'] + 1).setValue('주문 글이 망가짐 — 다시 주문해 주세요');
+        continue;
+      }
+      sh.getRange(i + 2, col['상태'] + 1).setValue('만드는 중');
+      if (col['시작'] !== undefined) sh.getRange(i + 2, col['시작'] + 1).setValue(new Date());
+      CacheService.getScriptCache().put('out_beat', JSON.stringify({ at: Date.now(), doing: id }), 21600);
+      pLog_('o_pull');
+      return { ok: true, order: { id: id, req: req } };
+    }
+    return { ok: true, order: null };
+  } finally { lock.releaseLock(); }
+}
+/* 끝 알림: { id, ok, why(선생님 말 한 줄), whyAll(원장·실장용 자세히), took(초), got(실제 문항 수), files: [{ name, b64 }] }
+ * 파일 꼴은 이름 끝으로: .pdf · .hwpx · .md. md 는 「선생님 판 정리표」(정답·소주제·난이도·우리 코드만 — 출처·검증·비고 칸 뺀 것)만 올릴 것(원장님 Q5 ①).
+ * 하나 34MB(풀어서) 넘으면 거절. 20MB 넘는 PDF 는 저장은 하되 받기는 막고 원장님 메일. */
+function outDone_(b) {
+  var hit = outFind_(b.id); if (!hit) return { ok: false, error: 'not found' };
+  if (hit.r['상태'] !== '만드는 중') return { ok: false, error: 'state' };   // 다리: 「state」 = 이미 끝남(다시 보내지 말 것)
+  var x = OUT_BY[hit.r['과목']] || {}, ok = b.ok === true, saved = [];
+  var files = Array.isArray(b.files) ? b.files.slice(0, 30) : [];
+  if (ok && files.length) {
+    var folderId = prop_('OUT_FOLDER_ID');
+    if (!folderId) return { ok: false, error: 'no_folder' };
+    var folder = null;
+    try { folder = DriveApp.getFolderById(folderId); } catch (err) { return { ok: false, error: 'no_folder' }; }
+    var ready = [];                                                        // 먼저 모두 검사 → 하나라도 틀리면 아무것도 안 올림(주인 없는 파일 안 남게)
+    for (var j = 0; j < files.length; j++) {
+      var f = files[j] || {}, name = str_(f.name, 200).replace(/[\\\/:*?"<>|]/g, '·'), t = /\.pdf$/i.test(name) ? 'pdf' : /\.hwpx$/i.test(name) ? 'hwpx' : /\.md$/i.test(name) ? 'md' : '';
+      if (!name || !t) return { ok: false, error: 'file_type', file: name };
+      var bytes = null; try { bytes = Utilities.base64Decode(String(f.b64 || '')); } catch (err) { bytes = null; }
+      if (!bytes || bytes.length < 5 || bytes.length > OUT_UP_MAX) return { ok: false, error: 'file_size', file: name };
+      if (t === 'pdf' && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== '%PDF') return { ok: false, error: 'pdf', file: name };
+      ready.push({ name: name, t: t, bytes: bytes });
+    }
+    ready.forEach(function (f) {
+      var mime = f.t === 'pdf' ? 'application/pdf' : f.t === 'md' ? 'text/markdown' : 'application/octet-stream';
+      console.time('drive upload');
+      var df = folder.createFile(Utilities.newBlob(f.bytes, mime, hit.r['주문ID'] + '_' + f.name));
+      console.timeEnd('drive upload');
+      saved.push({ n: f.name, id: df.getId(), t: f.t, sz: f.bytes.length });
+    });
+  }
+  if (ok && !saved.some(function (f) { return f.t === 'pdf'; })) { ok = false; b.why = b.why || 'PDF 가 만들어지지 않았어요 — 원장님께 알렸어요'; }
+  var big = saved.some(function (f) { return f.t === 'pdf' && f.sz > OUT_FILE_MAX; });
+  var st = !ok ? '못 만듦' : (x.check ? '원장확인대기' : '다 됨');
+  var why = str_(b.why, 200).split('\n')[0], whyAll = str_(b.whyAll, 1500);
+  if (!ok && !why) why = '못 만들었어요 — 원장님께 알렸어요';            // 선생님에게 보이는 첫 줄은 늘 why(whyAll 은 원장·실장만)
+  if (big) why = (why ? why + ' · ' : '') + '파일이 20MB 넘어 홈페이지로 못 받아요 — 원장님께 알렸어요';
+  var asked = String(hit.r['문항수'] || '').split('/')[0];
+  var vals = { 상태: st, 끝: new Date(), 걸린초: Math.max(0, Math.round(Number(b.took) || 0)), 결과파일: "'" + JSON.stringify(saved),
+               문항수: "'" + asked + '/' + (outInt_(b.got, 0, 100000) === null ? '' : b.got), 까닭: why || whyAll ? "'" + [why, whyAll].filter(String).join('\n') : '' };
+  var e = outPatch_(hit.r['주문ID'], ['만드는 중'], vals);
+  if (e) {                                                                 // 그 사이 원장님이 닫았거나 두 번 보냄 → 올린 파일은 휴지통
+    saved.forEach(function (f) { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (err) {} });
+    return { ok: false, error: e };
+  }
+  CacheService.getScriptCache().put('out_beat', JSON.stringify({ at: Date.now(), doing: '' }), 21600);
+  if (big || !ok) outMail_('[자료 출력] ' + (big ? '큰 파일' : '못 만듦') + ' — ' + hit.r['종류'] + ' ' + (x.n || ''),
+    '주문 ' + hit.r['주문ID'] + ' (' + String(hit.r['이름'] || '') + ' 선생님)\n' + String(hit.r['요청글'] || '') + '\n\n' + [why, whyAll].filter(String).join('\n') +
+    (big ? '\n\n20MB 넘는 PDF 는 홈페이지로 못 받습니다. 결과는 PC 50_제작물 에 있습니다 — 선생님께 전해 주세요.' : ''));
+  pLog_(ok ? 'o_done' : 'o_fail');
+  return { ok: true, st: st, files: saved.length };
+}
+/* 색인 덮기: { at, head(14칸 그대로), rows: [[…14칸]], part, parts } — part 1 이 비우고 씀, 나머지는 이어 붙임, 마지막에 캐시 비움 */
+function outCatPut_(b) {
+  var H = PH['출력색인'], head = Array.isArray(b.head) ? b.head.map(String) : [];
+  if (head.join('\t') !== H.join('\t')) return { ok: false, error: 'head' };
+  var part = outInt_(b.part, 1, 200), parts = outInt_(b.parts, 1, 200), at = str_(b.at, 20);
+  if (part === null || parts === null || part > parts || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at)) return { ok: false, error: 'bad' };
+  var rows = Array.isArray(b.rows) ? b.rows : [];
+  if (rows.length > 2000) return { ok: false, error: 'too_many' };
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i]; if (!Array.isArray(r) || r.length !== H.length) return { ok: false, error: 'row', at: i };
+    if (!OUT_BY[String(r[0])]) return { ok: false, error: 'subj', at: i };
+    var line = [];
+    for (var j = 0; j < H.length; j++) {
+      if (j >= 7 && j <= 12) { var n = outInt_(r[j], 0, 1000000); if (n === null) return { ok: false, error: 'num', at: i }; line.push(n); }
+      else line.push(cTxt_(str_(r[j], 200)));                               // 글자 칸은 ' 붙여(「04」가 4 로 바뀌지 않게)
+    }
+    out.push(line);
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  try {
+    var sh = pSheet_('출력색인'), have = pHead_(sh);
+    if (have.join('\t') !== H.join('\t')) sh.getRange(1, 1, 1, H.length).setValues([H]).setFontWeight('bold');
+    if (part === 1 && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(H.length, sh.getLastColumn())).clearContent();
+    if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, H.length).setValues(out);
+  } finally { lock.releaseLock(); }
+  if (part === parts) { outCatDrop_(); pLog_('o_catalog'); }
+  return { ok: true, part: part, rows: out.length };
+}
+
+/* ── 알림·정리 ── */
+function outMail_(subject, body) {
+  try { MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL, subject: subject, body: body + '\n\n시각: ' + fmt_(new Date()) }); } catch (err) { console.error('out mail'); }
+}
+// 한 번만 알림(같은 열쇠는 6시간 캐시 + 속성에 마지막 열쇠)
+function outOnce_(key) {
+  var c = CacheService.getScriptCache(); if (c.get('om_' + key)) return false;
+  c.put('om_' + key, '1', 21600); return true;
+}
+function outWatch_(rows, pc) {
+  var now = Date.now();
+  var waiting = rows.filter(function (r) { return r['상태'] === '접수'; }).length;
+  if (pc.st === 'off' && waiting && (!pc.last || now - pc.last > OUT_OFF_MAIL_MS) && outOnce_('off_' + (pc.last || 0)))
+    outMail_('[자료 출력] 출력 PC 가 30분 넘게 꺼져 있어요', '홈페이지 선생님 주문 ' + waiting + '건이 기다리고 있습니다. WIN PC(출력 감시기)를 켜 주세요.');
+  rows.forEach(function (r) {
+    var id = String(r['주문ID'] || ''), st = r['상태'];
+    if (st === '만드는 중' && now - outTime_(r['시작']) > OUT_LONG_MS && outOnce_('long_' + id))
+      outMail_('[자료 출력] 15분 넘게 만드는 중', '주문 ' + id + ' (' + String(r['이름'] || '') + ' 선생님)\n' + String(r['요청글'] || '') + '\nPC 감시기를 확인해 주세요.');
+    if (st === '원장확인대기' && now - outTime_(r['끝']) > OUT_CHECK_MAIL_MS && outOnce_('chk_' + id))
+      outMail_('[자료 출력] 확인할 수학 자료가 하루 넘게 기다려요', '주문 ' + id + ' (' + String(r['이름'] || '') + ' 선생님)\n' + String(r['요청글'] || '') +
+        '\n출석부(teacher.html) → 자료 출력 → 「확인할 자료」에서 넘김·되돌림을 눌러 주세요.');
+  });
+}
+/* 편집기 트리거(시간 기반 10분마다): 알림 + 30일 지난 파일 휴지통 */
+function outSweep_run() {
+  if (!prop_('PARENT_SHEET_ID')) return 0;
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  try {
+    var rows = pRowsT_('출력주문').filter(function (r) { return String(r['주문ID'] || '').trim(); });
+    outWatch_(rows, outPc_(rows));
+    var now = Date.now(), gone = 0;
+    rows.forEach(function (r) {
+      var end = outTime_(r['끝']); if (!end || now - end <= OUT_KEEP_DAYS * 86400000) return;
+      var fs = outFiles_(r); if (!fs.some(function (f) { return f.id; })) return;
+      fs.forEach(function (f) { if (!f.id) return; try { DriveApp.getFileById(f.id).setTrashed(true); gone++; } catch (err) {} f.id = ''; f.gone = 1; });
+      outPatch_(String(r['주문ID']), null, { 결과파일: "'" + JSON.stringify(fs) });
+    });
+    console.log('자료 출력 정리: 휴지통 ' + gone + '개');
+    return gone;
+  } finally { pFlush_(); P_REQ.on = false; }
+}
+/* 편집기에서 한 번: PC 열쇠 만들기(속성 OUT_PC_KEY 에 넣고 로그엔 앞 4자만 — 값은 속성 화면에서 복사해 PC 로컬 파일에) */
+function outKeyMake_run() {
+  if (prop_('OUT_PC_KEY')) { console.log('OUT_PC_KEY 이미 있음 — 바꾸려면 속성에서 지운 뒤 다시'); return false; }
+  PropertiesService.getScriptProperties().setProperty('OUT_PC_KEY', pRandom_());
+  console.log('OUT_PC_KEY 만듦(64자) — 프로젝트 설정 → 스크립트 속성에서 값을 복사해 WIN PC 열쇠 파일에 넣어 주세요');
+  return true;
 }
 
 // ── 편집기 실행 단추용 (인자 없는 한 줄, 12-04 배포 v18 과 같음) ──
