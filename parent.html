@@ -61,7 +61,10 @@
   .pp #p-acts h2,.pp #p-taste h2{font-size:19px}
   .pp .note-li small{color:var(--sub,#6b7280)}
   .pp .note-li p{margin:4px 0 0;white-space:pre-wrap;font-size:14px}
+  .pp .labbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f0f6ff;border:1px solid #c5d9f5;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14.5px}.pp .labbar b{flex:1}
+  .pp .labbar button{background:#1553b0;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:700 14.5px/1 inherit;font-family:inherit;cursor:pointer}
 </style>
+<link rel="stylesheet" href="css/lab.css">
 </head>
 <body data-page="">
 <div id="site-header"></div>
@@ -75,6 +78,7 @@
   <!-- 1. 로그인 -->
   <section class="box" id="p-login">
     <h2>로그인</h2>
+    <p class="why" id="p-golab" hidden>탐구 실험 신청은 로그인한 뒤에 하실 수 있습니다.</p>
     <p class="sub">학원에 등록된 보호자 휴대폰 번호와 카카오 계정의 번호가 같으면 바로 열립니다. 번호가 다르면 자녀 정보를 적어 주세요. 학원에서 확인한 뒤 열어 드립니다.</p>
     <button type="button" class="kk" id="p-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
     <p class="msg" id="p-msg" role="status"></p>
@@ -117,9 +121,41 @@
     <p class="msg" id="p-link-msg" role="status"></p>
   </section>
 
+  <!-- 탐구 실험 신청(12-23) — js/lab.js -->
+  <div class="la" id="p-lab" hidden>
+    <div class="test" id="l-test" hidden>시험 화면입니다. 여기서 넣은 신청은 실제로 접수되지 않습니다.</div>
+    <div class="wait" id="l-wait"><b id="l-wt">불러오고 있습니다</b><div class="cd" id="l-cd" hidden></div><p id="l-ws"></p></div>
+    <div class="out" id="l-out" tabindex="-1" hidden></div>
+    <div class="toast" id="l-toast" role="status" hidden></div>
+    <form id="l-form" novalidate hidden>
+      <ul class="info" id="l-info"></ul>
+      <h2>1. 자녀</h2>
+      <div class="kd" id="l-kd"></div>
+      <h2>2. 주제 고르기 <small id="l-max" style="font-size:14px;color:var(--sub);font-weight:500"></small></h2>
+      <div id="l-tp"></div>
+      <h2>3. 신청</h2>
+      <div class="f">
+        <div class="ag">
+          <ul>
+            <li>쓰는 곳: 신청 접수, 수업과 결제 안내</li>
+            <li>쓰는 항목: 학원에 등록된 자녀 이름 · 학교 · 학년과 보호자 휴대폰, 고른 주제</li>
+            <li>보관 기간: 신청한 날부터 1년. 그 뒤 지웁니다.</li>
+            <li>동의하지 않으실 수 있으며, 그때는 접수할 수 없습니다. <a href="privacy.html" target="_blank" rel="noopener" style="text-decoration:underline">개인정보처리방침</a></li>
+          </ul>
+          <label><input type="checkbox" name="agree"><span>보호자로서 개인정보 수집과 이용에 동의합니다. (필수)</span></label>
+        </div>
+        <div class="pick" id="l-pick"></div>
+        <p class="msg" id="l-msg" role="alert"></p>
+        <button class="go" id="l-go">신청하기</button>
+      </div>
+    </form>
+    <div class="ln"><button type="button" class="btn line" id="l-back">학부모 화면으로</button><button type="button" class="btn line" id="l-out2">로그아웃</button></div>
+  </div>
+
   <!-- 3. 로그인 뒤 -->
   <section id="p-main" hidden>
     <div class="chbar" id="p-ch" hidden></div>
+    <div class="labbar"><b>겨울방학 중등 과학 심화 탐구 실험</b><button type="button" id="p-tolab">신청하기</button></div>
     <div class="top">
       <span class="who" id="p-who"></span>
       <select id="p-pick" aria-label="자녀 고르기" hidden></select>
@@ -143,6 +179,7 @@
 <script src="js/site.js"></script>
 <script src="js/member.js"></script>
 <script src="js/acts.js"></script>
+<script src="js/lab.js"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -163,6 +200,7 @@
                 busy: "잠시 뒤 다시 시도해 주세요.", agree: "개인정보 수집·이용에 동의하셔야 신청할 수 있습니다.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", locked: "오늘은 더 신청하실 수 없습니다. 학원으로 연락 주세요.",
                 expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요.",
                 gone: "볼 수 있는 자료가 없습니다. 학원으로 연락 주세요.", bad: "다시 로그인해 주세요." };
+  const TEST = () => !!ss.get("lab_tk");                          // 신청 시험 주소로 온 탭
   let ticket = null, picks = [], pick = 0;
 
   function show(which) {
@@ -171,8 +209,21 @@
     $("p-main").hidden = which !== "main";
     $("p-wait").hidden = which !== "wait";
     $("p-ask").hidden = which !== "ask";
+    $("p-lab").hidden = which !== "lab"; if (which !== "lab") LAB.close();
+    $("p-golab").hidden = ss.get("p_go") !== "lab"; document.body.classList.toggle("golab", ss.get("p_go") === "lab");
     $("p-taste").hidden = which !== "login" || !$("p-taste").innerHTML;
   }
+
+  /* 탐구 실험 신청: 블로그 · lab-apply.html 에서 parent.html?go=lab 로 옴(p_go 는 이 탭에만) */
+  const labH = { login(t) { ss.del("p_token"); show("login"); say("p-msg", t); $("p-login").scrollIntoView({ block: "center" }); },
+                 back() { ss.del("p_go"); if (ss.get("p_token")) load(); else show("login"); }, out() { $("p-out").onclick(); } };
+  async function openLab(auth) {
+    ss.set("p_go", "lab"); show("lab"); $("p-lab").scrollIntoView({ block: "start" });
+    const ok = await LAB.open(auth, labH);
+    if (!ok) return false;
+    $("l-back").hidden = !ss.get("p_token"); return true;
+  }
+  $("p-tolab").onclick = async () => { if (!await openLab({ token: ss.get("p_token") })) labH.login(ERR.session); };
 
   /* 카카오 로그인 단추 → 인가 주소로. state 는 sessionStorage 에 두고 돌아올 때 맞댐(CSRF 막기) */
   $("p-kakao").onclick = async () => {
@@ -196,9 +247,12 @@
     say("p-msg", "확인하는 중… (처음엔 10초쯤 걸릴 수 있어요)");
     try {
       const r = await apiPost({ action: "parent_login", code: q.get("code") || "" }, 40000);
+      LAB.relogin();                                              // 앞 계정의 신청표를 이어 쓰지 않음
       if (r.ok) return signedIn(r);
       if (r.error === "need_register") { ss.del("p_token"); acts = null; actsFor = "";   // 같은 탭에서 앞에 보던 다른 계정 화면은 닫음
-        keepCh(r); ticket = r.ticket; say("p-msg", ""); $("p-again").hidden = false; if (r.wait) show("wait"); else if (r.ask) show("ask"); else openRegister("first"); return; }
+        keepCh(r); ticket = r.ticket; say("p-msg", ""); $("p-again").hidden = false;
+        if (ss.get("p_go") === "lab" && (r.ask || TEST()) && await openLab({ ticket })) return;   // 카카오 번호가 「대기」 학생의 보호자 번호 → 탐구 실험 신청만 열림
+        if (r.wait) show("wait"); else if (r.ask) show("ask"); else openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
     } catch (e) { say("p-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }   // 카카오 code 는 한 번만 쓸 수 있어 로그인부터 다시
   }
@@ -275,7 +329,7 @@
     keepCh(r);
     ss.set("p_token", r.token);                                    // 토큰만 둠(코드·카카오 값은 저장 안 함)
     picks = r.picks || []; pick = 0;
-    return load();
+    return ss.get("p_go") === "lab" ? openLab({ token: r.token }).then(ok => ok || load()) : load();
   }
 
   async function load() {
@@ -364,15 +418,17 @@
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
   $("p-out2").onclick = () => { ticket = null; $("p-out").onclick(); };
   $("p-out").onclick = async () => {
-    const token = ss.get("p_token"); ss.del("p_token"); ss.del("p_ch"); acts = null; actsFor = ""; tab = "g"; actv.data(null); $("p-acts").replaceChildren(); $("p-tabs").replaceChildren(); show("login"); say("p-msg", "로그아웃했습니다.");
+    const token = ss.get("p_token"); ss.del("p_token"); ss.del("p_ch"); LAB.forget(); acts = null; actsFor = ""; tab = "g"; actv.data(null); $("p-acts").replaceChildren(); $("p-tabs").replaceChildren(); show("login"); say("p-msg", "로그아웃했습니다.");
     if (token) { try { await apiPost({ action: "parent_logout", token }); } catch (e) {} }
   };
 
   /* 시작 */
   const q = new URLSearchParams(location.search);
+  if (q.get("go") === "lab") { ss.set("p_go", "lab"); history.replaceState(null, "", location.pathname); }
   $("p-kakao").disabled = true;                                   // 설정(parent_config) 받을 때까지
   loadCfg().then(c => { if (kakaoReady(c)) $("p-kakao").disabled = false; else say("p-msg", ERR.not_ready); });
   if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
+  else if (ss.get("p_go") === "lab" && (ss.get("p_token") || LAB.has())) openLab({ token: ss.get("p_token") }).then(ok => { if (!ok) labH.login(ERR.session); });
   else if (ss.get("p_token")) load();
   else show("login");
   taste();
