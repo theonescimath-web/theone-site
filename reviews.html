@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수강 후기 | 더원 수학·과학학원</title>
+<meta name="description" content="재원생과 졸업생, 학부모님이 남긴 더원 수학·과학학원 수강 후기입니다. 후기는 학원 확인 뒤 이름 가운데를 가려 싣습니다.">
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@300;500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+  <link rel="canonical" href="https://theonemathsci.com/reviews.html">
+  <meta property="og:url" content="https://theonemathsci.com/reviews.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="수강 후기 | 더원 수학·과학학원">
+  <meta property="og:description" content="재원생과 졸업생, 학부모님이 남긴 더원 수학·과학학원 수강 후기입니다. 후기는 학원 확인 뒤 이름 가운데를 가려 싣습니다.">
+  <meta property="og:image" content="https://theonemathsci.com/img/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://theonemathsci.com/img/og-image.png">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-HEVTT7RDSW"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-HEVTT7RDSW');</script>
+</head>
+<body data-page="reviews">
+<div id="site-header"></div>
+
+<section class="ph"><div class="wrap">
+  <div class="crumb"><a href="index.html">홈</a> › 수강 후기</div>
+  <h1>수강 후기</h1>
+  <p>수업을 들은 학생과 학부모님이 남긴 글입니다. 이름은 가운데를 가려 싣습니다.</p>
+  <div class="ph-go"><a class="btn pri" href="#write">후기 남기기</a><a class="btn line" href="#list">후기 읽기</a></div>
+</div></section>
+
+<main id="rvPage">
+<section class="sec" id="write" style="padding-block:36px 40px">
+  <div class="wrap">
+    <div class="sh"><h2>후기 <em>남기기</em></h2></div>
+    <div id="rvForm"></div>
+    <p id="rvOff" hidden>지금은 후기를 받을 수 없습니다. 잠시 뒤 다시 열어 주세요.</p>
+  </div>
+</section>
+
+<section class="sec gray" id="list">
+  <div class="wrap">
+    <div class="sh"><h2>수강 <em>후기</em></h2></div>
+    <div data-rv-filter hidden></div>
+    <div class="split" data-rv-list aria-live="polite"><p class="rv-sub">후기를 불러오고 있습니다.</p></div>
+  </div>
+</section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/site.js"></script>
+<script>
+document.getElementById("rvForm").innerHTML=reviewFormHTML();
+if(apiReady())mountReviews(document.getElementById("rvPage"),{page:true});
+else{document.getElementById("rvOff").hidden=false;document.getElementById("list").hidden=true}
+document.querySelector('.ph-go a[href="#write"]').onclick=()=>setTimeout(()=>{const f=document.querySelector(".rv-f");if(f&&!f.hidden)f.name.focus({preventScroll:true})},60);
+</script>
+</body>
+</html>

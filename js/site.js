@@ -44,6 +44,7 @@ const NAV = [
   { href: "courses.html", label: "강좌 안내", key: "courses" },
   { href: "schools.html", label: "학교별 내신", key: "schools" },
   { href: "results.html", label: "합격·성과", key: "results" },
+  { href: "reviews.html", label: "수강 후기", key: "reviews" },
   { href: "tuition.html", label: "시간표·교습비", key: "tuition" },
   { href: "calendar.html", label: "입시 일정", key: "calendar" },
   { href: "news.html", label: "공지·입시정보", key: "board" }
@@ -162,13 +163,16 @@ async function blogPosts() {
      예) 합격 학교 「울산과학고 / 서울대 / KAIST」 · 학과 「 / 물리학과 / 」 → [울산과학고] [서울대·물리학과] [KAIST]
    links:true 면 목록 아래 블로그 합격 소식 링크(옛 split:true 도 같은 뜻으로 받음) */
 const RV_PASS_MAX = 10;   // 12-18 원장님: 대학 10곳 · 과고 9곳까지
+/* 12-23 후기 쪽(reviews.html) 걸러 보기 — 과목 칸은 자유 글이라 낱말로 가름(「수물화생지」 같은 줄임말 포함) */
+const RV_SUBJ = [["수학", /수학|수물|대수|미적|기하/], ["물리", /물리|수물|물화/], ["화학", /화학|물화|화생/], ["생명", /생명|생물|화생|생지/], ["지구", /지구|생지/], ["통합과학", /통합\s*과학|통과/], ["면접", /면접/]];
+const RV_GRADE = ["초등", "중1", "중2", "중3", "고1", "고2", "고3", "졸업생", "학부모"];
 /* 시트 두 칸(「 / 」로 이은 글) → [[학교, 학과], …] — 학교 빈 줄은 뺌 */
 function rvPasses(sc, mj) {
   const a = String(sc ?? "").split("/").map(s => s.trim()), b = String(mj ?? "").split("/").map(s => s.trim());
   return a.map((s, i) => [s, b[i] || ""]).filter(p => p[0]).slice(0, RV_PASS_MAX);
 }
 function rvPassText(p) { return p[0] + " 합격" + (p[1] ? " · " + p[1] : ""); }
-function mountReviews(sec, { max = 60, form = true, links = false, split = false } = {}) {
+function mountReviews(sec, { max = 60, form = true, links = false, split = false, page = false } = {}) {
   if (!sec || !apiReady()) return;
   const e = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const list = sec.querySelector("[data-rv-list]"), wbox = sec.querySelector("[data-rv-form]");
@@ -181,6 +185,20 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
         : `<span class="rv-k">${x.k === "합격 수기" ? "합격 수기" : "수강 후기"}</span>`;   /* 옛 후기(학교 칸 없음)는 전처럼 작은 글자 */
     };
     const card = x => `<figure class="rv">${tag(x)}<div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.hs ? " · " + e(x.hs) : ""}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`;
+    if (page) {   /* 후기 쪽: 과목 · 학년으로 걸러 보기 */
+      const fb = sec.querySelector("[data-rv-filter]");
+      if (!rv.length) { list.innerHTML = `<p class="rv-sub">${r && r.ok ? "아직 올라온 후기가 없습니다. 첫 후기를 남겨 주세요." : "후기를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요."}</p>`; return; }
+      const S = RV_SUBJ.filter(s => rv.some(x => s[1].test(x.sj || ""))), G = RV_GRADE.filter(g => rv.some(x => x.g === g));
+      let s = "", g = "";
+      const row = (k, h, o, v) => o.length < 2 ? "" : `<div class="rv-fl"><b>${h}</b><div class="tabs" role="group" aria-label="${h}">${["", ...o].map(n => `<button type="button" data-k="${k}" data-v="${n}" aria-pressed="${n === v}">${n || "전체"}</button>`).join("")}</div></div>`;
+      const draw = () => {
+        const L = rv.filter(x => (!g || x.g === g) && (!s || RV_SUBJ.find(q => q[0] === s)[1].test(x.sj || "")));
+        fb.innerHTML = row("s", "과목", S.map(q => q[0]), s) + row("g", "학년", G, g);
+        list.innerHTML = `<p class="rv-sub">${L.length}개</p>` + (L.length ? `<div class="rv-grid">${L.slice(0, max).map(card).join("")}</div>` : `<p class="rv-sub">고르신 조건의 후기가 아직 없습니다.</p>`);
+      };
+      fb.onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const { k, v } = b.dataset; if (k === "s") s = v; else g = v; draw(); fb.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus(); };
+      fb.hidden = false; draw(); return;
+    }
     if (links || split) {   /* 한 목록 + 아래에 블로그 합격 소식 링크 */
       const lk = typeof PASS_POSTS !== "undefined" && PASS_POSTS.length ? `<ul class="rv-links">${PASS_POSTS.map(p => `<li><a href="https://blog.naver.com/theonemathsciulsan/${p[0]}" target="_blank" rel="noopener">${e(p[1])} ↗</a>${p[2] ? ` <small>${e(p[2])}</small>` : ""}</li>`).join("")}</ul>` : "";
       if (!rv.length && !lk) { if (form && wbox) sec.hidden = false; }
@@ -192,7 +210,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
       list.innerHTML = rv.slice(0, max).map(card).join("");
       list.hidden = false; sec.hidden = false;
     } else if (form && wbox) { sec.hidden = false; }
-  }).catch(() => { if (form && wbox) sec.hidden = false; });
+  }).catch(() => { if (page) list.innerHTML = `<p class="rv-sub">후기를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>`; if (form && wbox) sec.hidden = false; });
   if (!form || !wbox) return;
   wbox.hidden = false;
   const f = wbox.querySelector("form"), btn = f.querySelector("[type=submit]"), msg = f.querySelector(".sent"), open = wbox.querySelector("[data-rv-open]");
@@ -202,6 +220,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
   padd.onclick = () => { if (prows().length >= RV_PASS_MAX) return; pbox.insertAdjacentHTML("beforeend", rvPassRowHTML()); pfix(); prows().at(-1).querySelector("[name=school]").focus(); };
   pbox.addEventListener("click", ev => { const d = ev.target.closest("[data-rv-del]"); if (!d) return; d.closest(".rv-prow").remove(); pfix(); });
   pfix();
+  if (page) { f.hidden = false; open.hidden = true; }   /* 후기 쪽에서는 쓰는 칸을 처음부터 폄 */
   open.onclick = () => { f.hidden = !f.hidden; open.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) f.name.focus(); };
   const say = (m, bad) => { msg.hidden = false; msg.style.cssText = bad ? "border-color:var(--red);background:#fdecec;color:var(--red)" : ""; msg.textContent = m; };
   f.addEventListener("submit", async ev => {

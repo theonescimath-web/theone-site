@@ -30,7 +30,10 @@ header{border-bottom:1px solid var(--line);background:rgba(255,255,255,.96);back
 .btn.line{border-color:#d7d9e0}
 .btn.line:hover{border-color:var(--navy)}
 .hd-right .pa{border-color:var(--brand);color:var(--brand)}
-@media (min-width:1101px){.hd{gap:22px}.gnb{gap:18px;font-size:15.5px}.hd-right{gap:8px}.hd-right .btn{padding:0 14px}}
+@media (min-width:1101px){.hd{gap:18px}.gnb{gap:14px;font-size:15px}.hd-right{gap:8px}.hd-right .btn{padding:0 12px}.logo .wm-ko{letter-spacing:.02em;font-size:12.5px;padding-left:8px}.logo{gap:8px}}
+.ph-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.ph-go .btn.line{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+.rv-fl{display:flex;gap:12px;align-items:baseline;margin-bottom:10px}.rv-fl b{flex:none;font-size:13.5px;color:var(--sub)}
+#write,#list{scroll-margin-top:76px}
 @media (min-width:601px) and (max-width:1240px){.logo .wm-ko{display:none}}
 @media (max-width:1100px){.hd-right{gap:8px}}
 @media (max-width:420px){.hd{gap:8px}.hd-right{gap:6px}.logo img{height:24px}.hd-right .btn{height:38px;padding:0 10px;font-size:13px}.hd-right .burger{padding:4px}}

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>합격·성과 | 더원 수학·과학학원</title>
 <meta name="description" content="더원 수학·과학학원 울산 — 울산과학고 1차·최종 합격, 학교별 내신 1등급, 대입 결과. 숫자마다 집계 기준을 함께 적었습니다.">
+<script>if(/^#(reviews|rvForm)$/.test(location.hash))location.replace("reviews.html");</script>
 <link rel="icon" href="img/mark128.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@300;500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
@@ -167,11 +168,10 @@
   </div>
 </section>
 
-<section class="sec" id="reviews" hidden>
+<section class="sec" id="posts">
   <div class="wrap">
-    <div class="sh"><h2>수강 <em>후기</em></h2></div>
-    <div class="split" data-rv-list hidden></div>
-    <div id="rvForm"></div>
+    <div class="sh"><h2>블로그 <em>합격 소식</em></h2><a class="more" href="reviews.html">수강 후기 보기 · 남기기 ›</a></div>
+    <ul class="rv-links" id="passPosts"></ul>
   </div>
 </section>
 
@@ -200,10 +200,9 @@ const MID2=[["울산과고 21기 물리","1등급 7명 전원 · 교내 10등 �
 document.getElementById("mid2").innerHTML=MID2.map(r=>`<li><span>${esc(r[0])}</span><span>${esc(r[1])}</span></li>`).join("");
 const U26=[["서울대",3],["KAIST",12],["POSTECH",6],["UNIST",10],["GIST",4],["DGIST",1],["KENTECH",5],["연세대",2],["고려대",5],["성균관대",12],["한양대",4],["서강대",2]];
 const mx=Math.max(...U26.map(r=>r[1]));
+document.getElementById("passPosts").innerHTML=PASS_POSTS.map(p=>`<li><a href="https://blog.naver.com/theonemathsciulsan/${p[0]}" target="_blank" rel="noopener">${esc(p[1])} ↗</a>${p[2]?` <small>${esc(p[2])}</small>`:""}</li>`).join("");
 document.getElementById("u26").innerHTML=U26.map(r=>`<div class="bar${r[1]===mx?" mx":""}"><span>${r[0]}</span><span class="tr"><i style="width:${(r[1]/mx*100).toFixed(1)}%"></i></span><b>${r[1]}명</b></div>`).join("");
 }
-document.getElementById("rvForm").innerHTML=reviewFormHTML();
-mountReviews(document.getElementById("reviews"),{links:true});
 </script>
 </body>
 </html>
