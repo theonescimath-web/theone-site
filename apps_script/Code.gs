@@ -10,6 +10,7 @@
  *   학부모 화면(parent.html)용 KAKAO_REST_KEY · KAKAO_CLIENT_SECRET · KAKAO_REDIRECT_URI · PARENT_SHEET_ID · PARENT_SALT — 맨 아래 「학부모 화면」 참고
  *   선생님 출석부(teacher.html)용 KAKAO_TEACHER_REDIRECT_URI (나머지는 학부모 것과 같이 씀) — 맨 아래 「선생님 전자 출석부」 참고
  *   카카오 알림톡(솔라피) SOLAPI_KEY · SOLAPI_SECRET · SOLAPI_PFID · SOLAPI_FROM · ALIMTALK_TPL_* · ALIMTALK_ON · ALIMTALK_TEST_TO — 맨 아래 「카카오 알림톡」 참고
+ *   입시 자료실(join·activities·library·member-admin.html)용 KAKAO_MEMBER_REDIRECT_URI · MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID · OPS_DB_SHEET_ID · PROMO_OPTOUT — 맨 아래 「입시 자료실」 참고
  * 설치 방법: 같은 폴더 설치.md
  */
 
@@ -47,6 +48,8 @@ function doPost(e) {
     if (action.indexOf('out_') === 0) return out_(outRoute_(action, body));    // 12-15 선생님 자료 출력 (출석부 세션 tt_ · PC 는 OUT_PC_KEY) — 아래 「선생님 자료 출력」
     if (action === 'admin_links') return out_(adminLinks_(body));   // 12-04 관리 바로가기 (출석부 세션 · 원장·실장만) — 시트·스크립트 주소는 여기서만
     if (action.indexOf('notice_') === 0 || action.indexOf('fb_') === 0) return out_(staff_(action, body));   // 12-04 공지·면접 피드백 쓰기 (출석부 세션 · 원장·실장만)         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
+    if (action.indexOf('member_') === 0) return out_(member_(action, body));   // 12-22 입시 자료실 — 회원(카카오·세션 토큰)
+    if (action.indexOf('madmin_') === 0) return out_(madmin_(action, body));   // 12-22 입시 자료실 관리 (출석부 세션 · 원장·실장만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
@@ -70,6 +73,8 @@ function doGet(e) {
     if (action === 'reviews') return out_(reviewsPublic_());
     if (action === 'parent_config') return out_(parentConfig_());
     if (action === 'teacher_config') return out_(teacherConfig_());
+    if (action === 'member_config') return out_(memberConfig_());   // 12-22 입시 자료실 카카오 설정(REST 키·리다이렉트만)
+    if (action === 'member_taste') return out_(memberTaste_());     // 12-22 입시 자료실 맛보기(책 10권 · 이달의 활동 1개)
     return out_({ ok: true, service: 'theone-site' });
   } catch (err) {
     console.error(err);
@@ -2625,6 +2630,7 @@ function attendCompact() {
 var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
   fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1,
   notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1,
+  member_login: 1, member_apply: 1, madmin_update: 1, madmin_act_save: 1, madmin_prog_add: 1, madmin_db_sync: 1, madmin_promo_off: 1, madmin_promo_send: 1,   // 12-22 입시 자료실
   out_order: 1, out_cancel: 1, out_review: 1, out_pull: 1, out_done: 1, out_catalog_put: 1 };   // 12-15 자료 출력(out_beat·읽기는 그대로)
 var MAINT_MSG = '잠시 점검 중입니다. 조금 뒤 다시 해 주세요.';
 function maintOn_() { return String(prop_('MAINT') || '').trim().toLowerCase() === 'on'; }
@@ -3295,3 +3301,657 @@ function stuSiblingCheck_run() {
   console.log('정산_학생 형제 할인 든 줄 ' + n + ' · 정액 합 ' + won + '원 · 비율 ' + pct.length + '줄' + (pct.length ? '(' + pct.join(', ') + '%)' : ''));
   return n;
 }
+
+
+/* ══ 입시 자료실 (activities.html · library.html · join.html · member-admin.html) — 12-22 합침(WIN 작업③) ══════════════
+ * 지침: 로컬 지침/작업지침/회원자료실.md · 서버 약속: 검수/회원자료실_1214/결과/고친점.md 「서버(앱스 스크립트)에 만들 것」 + 12-15 절들.
+ * 흐름: join.html 카카오 로그인(리다이렉트 KAKAO_MEMBER_REDIRECT_URI) → member_login(code)
+ *   → 「회원신청」 줄이 있으면 세션(mt_ 2시간), 없으면 가입표(mx_ 15분, 카카오 회원 해시만)
+ *   → member_apply: 화면이 카카오 확인 팝업을 한 번 더 열어 받은 code 를 같이 보냄(WIN 1030) — 서버가 그 자리에서
+ *      ① 같은 카카오 계정인지 ② 카카오 계정 전화번호 = 적은 번호인지(다르면 tel_mismatch, 5번 틀리면 30분 locked) 대조하고 번호·해시는 바로 버림.
+ *      맞으면 「학생」 탭(퇴원 아님)과 이름·학교·학년(+보호자 번호 해시)으로 대조해 재원생·재원생확인을 적음. 결과는 늘 같은 꼴(재원생 여부 안 알림).
+ *   → 원장·실장이 member-admin.html(출석부 세션 t_token)에서 허가. 허가 때 서버가 채널(ADDED)·재원생을 다시 봄.
+ *   → member_data: 줄 때마다 ① 채널 ADDED(로그인 때 값) ② 재원생(학생 탭, 퇴원 아님) ③ 허가 셋 다 보고 전체 자료를 줌.
+ *   → member_data part:'acts'(12-23 원장님 「가입까지 열도록」): 활동 모음은 가입 신청만 끝나면 바로 전부(책 · 이수 인원 · 순위는 빼고 limited:true). 거둠·탈퇴·허가 뒤 퇴원은 안 줌.
+ * 시트(「학부모용」 파일 = PARENT_SHEET_ID, 탭 꼴은 PH): 회원신청 · 활동 · 자료실_프로그램 · 자료실_전국 · 자료실_책 · 자료실_설정.
+ *   휴대폰 원문은 「회원신청」 보호자휴대폰 칸에만(관리 화면에만 보임). 카카오 전화번호는 어디에도 남기지 않음(시트·캐시·로그 없음).
+ *   기록 탭엔 종류·시각만(m_login_ok …).
+ * 자료(활동·프로그램·전국 행사·책 864권)는 공개 html·js 에 없음 — 편집기에서 memberSeed_run 으로 처음 한 번 넣음(드라이브 JSON 파일).
+ * 스크립트 속성(값은 코드에 없음): KAKAO_REST_KEY · KAKAO_CLIENT_SECRET(학부모와 같음) · KAKAO_MEMBER_REDIRECT_URI(https://theonemathsci.com/join.html) ·
+ *   PARENT_SHEET_ID · PARENT_SALT(학부모와 같음) · MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID(처음 자료 넣기 때만) ·
+ *   OPS_DB_SHEET_ID · PROMO_OPTOUT(학원 운영 DB·홍보 — 아래 code_member_db 조각).
+ * 보관(12-22 원장님 「탈퇴해도 개인정보는 … 저장해두면 좋겠어」 · 「탈퇴해도 3년 보관(구글 드라이브에는 지속적으로 삭제하지 않고 남겨둠)」):
+ *   탈퇴(동의 거둠) = 열람을 막고 그 줄을 「회원보관」 탭으로 옮김(지우지 않음) · 관리 화면 「보관」 단추도 옮기기만 · 지우는 길·지우기 트리거 없음.
+ *   (홍보 소식 동의를 거둔 번호의 「홍보 수신 동의」 줄만 학원 운영 DB 에서 빠짐 — 수신 거부 명단에 번호·때. 회원 줄은 그대로.) */
+PH['회원신청'] = ['id', '신청시각', '학생이름', '학교', '학년', '보호자휴대폰', '카카오해시', '학생코드', '채널', '채널본때', '재원생', '재원생확인',
+                 '상태', '허가한때', '허가한사람', '거둔때', '거둔까닭', '퇴원본때', '소식동의', '소식동의한때', '소식거둔때', '소식알린때', '고친때'];
+PH['회원보관'] = PH['회원신청'].concat(['옮긴때', '옮긴까닭']);                             // 12-22 탈퇴·보관 줄 — 지우지 않고 여기로 옮김
+PH['활동'] = ['ID', '이름', '공개', '자료', '고친때', '누가'];                                   // 자료 = 활동 하나(JSON). 공개 칸 「아니오」면 숨김(손으로 바꿔도 됨)
+PH['자료실_프로그램'] = ['ID', '활동id', '제목', '상태', '안내창주소', '자료', '고친때', '누가'];   // ID = P + 통합예약 번호. 활동id·제목·상태·안내창주소 칸이 자료(JSON)보다 앞섬 — 손으로 고쳐도 됨. 제목 빈 줄은 안 보임
+PH['자료실_전국'] = ['ID', '자료'];
+PH['자료실_책'] = ['ID', '자료'];
+PH['자료실_설정'] = ['키', '값', '고친때'];                                                   // v · checked · minRead · rank · taste_books · taste_month
+CR_PLAIN.push('회원신청');   // 학생코드를 바꿀 때(codeRemap) 자료실 신청 줄도 같이 — 아니면 허가된 회원이 「퇴원」처럼 보임
+var M_ST = ['기다림', '허가', '거둠'];
+var M_DO = ['허가', '거둠', '보관', '동의거둠', '소식끄기', '소식알림'];
+var M_CACHE_SEC = 600, M_CHUNK = 25000;
+var M_PROG_RE = /^https:\/\/use\.go\.kr\/booking\/user\/reservation\/(Edu|Tour)\/BD_selectReservationMng\.do\?q_rsvtRegSn=(\d{1,8})$/;
+var M_ACT_TXT = ['이름', '갈래', '대상', '주관', '신청기간', '내용', '지난해이맘때', '신청방법', '생기부', '찾는말', '상태', '링크글'];
+var M_ACT_URL = ['링크', '검색주소'];
+
+function memberReady_() { return !!(prop_('KAKAO_REST_KEY') && prop_('KAKAO_MEMBER_REDIRECT_URI') && prop_('PARENT_SHEET_ID') && prop_('PARENT_SALT')); }
+function memberConfig_() {
+  return memberReady_() ? { ok: true, ready: true, clientId: prop_('KAKAO_REST_KEY'), redirect: prop_('KAKAO_MEMBER_REDIRECT_URI') } : { ok: true, ready: false };
+}
+function member_(action, b) {
+  if (!memberReady_()) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('member ' + action);
+  try {
+    b = b || {};
+    if (action === 'member_login') return mLogin_(b);
+    if (action === 'member_apply') return mApply_(b);
+    if (action === 'member_status') return mStatusReq_(b);
+    if (action === 'member_data') return mData_(b);
+    if (action === 'member_logout') { var t = str_(b.token, 80); if (/^[0-9a-f]{64}$/.test(t)) CacheService.getScriptCache().remove('mt_' + t); return { ok: true }; }
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('member ' + action); P_REQ.on = false; }
+}
+
+/* ── 회원 쪽 ── */
+function mLogin_(b) {
+  var code = str_(b.code, 512);
+  if (!code || !/^[\w-]+$/.test(code)) return { ok: false, error: 'bad' };
+  if (pGlobalBusy_()) return { ok: false, error: 'busy' };
+  var ku = null;
+  try { ku = kakaoUserId_(code, prop_('KAKAO_MEMBER_REDIRECT_URI'), true); } catch (err) { console.error('kakao'); }
+  if (!ku) { pLog_('m_login_fail'); return { ok: false, error: 'kakao' }; }
+  ku.tel = '';                                                   // 12-15 WIN 1030: 로그인 때 카카오 번호는 쓰지 않고 버림(대조는 신청 때 팝업 code 로)
+  var kh = pHash_('k:' + ku.id), ch = ku.ch || {}, us = String(ch.us || ''), hit = mFindK_(kh);
+  if (hit) {
+    mPut_(hit, { 채널: us, 채널본때: new Date() });
+    pLog_('m_login_ok');
+    var so = mSession_(kh, hit.r.id, us);
+    so.status = mStatus_(hit.r, us); so.ch = ch; so.chIds = pChannelIds_();
+    return so;
+  }
+  var ticket = pRandom_();
+  CacheService.getScriptCache().put('mx_' + ticket, kh, P_TICKET_SEC);
+  return { ok: false, error: 'need_apply', ticket: ticket, ch: ch, chIds: pChannelIds_() };
+}
+
+function mApply_(b) {
+  var cache = CacheService.getScriptCache(), ticket = str_(b.ticket, 80), kh = null;
+  if (/^[0-9a-f]{64}$/.test(ticket)) kh = cache.get('mx_' + ticket);
+  if (!kh && b.token) { var s0 = mSessionGet_(b.token); if (s0) kh = s0.k; }
+  if (!kh) return { ok: false, error: 'expired' };
+  var name = str_(b.name, 20), school = str_(b.school, 30), grade = pGrade_(str_(b.grade, 10)), tel = pTel_(str_(b.tel, 30)), code = str_(b.code, 512);
+  if (!name || !school || P_GRADES.indexOf(grade) < 0 || !/^01\d{8,9}$/.test(tel) || b.agree !== true) return { ok: false, error: 'bad' };
+  if (!code || !/^[\w-]+$/.test(code)) return { ok: false, error: 'kakao' };
+  // 횟수 막기(parentRegister_ 방식): 틀림 5번 → 30분 잠금 · 하루 20번 · 전체 한 시간 300번
+  if (cache.get('ml_lock_' + kh)) return { ok: false, error: 'locked' };
+  var day = Number(cache.get('ml_day_' + kh) || 0);
+  if (day >= P_DAY_MAX) return { ok: false, error: 'locked' };
+  if (pGlobalBusy_()) return { ok: false, error: 'busy' };
+  cache.put('ml_day_' + kh, String(day + 1), 86400);
+  pGlobalCount_();
+  var ku = null;
+  try { ku = kakaoUserId_(code, prop_('KAKAO_MEMBER_REDIRECT_URI'), true); } catch (err) { console.error('kakao'); }
+  if (!ku) { pLog_('m_apply_kakao'); return { ok: false, error: 'kakao' }; }
+  if (pHash_('k:' + ku.id) !== kh) { ku.tel = ''; pLog_('m_apply_other'); return { ok: false, error: 'expired' }; }   // 가입표와 다른 카카오 계정
+  if (!ku.tel) { pLog_('m_apply_notel'); return { ok: false, error: 'no_kakao_tel' }; }
+  var same = ku.tel === tel; ku.tel = '';                        // 대조 뒤 카카오 번호 바로 버림(시트·캐시·로그 없음)
+  if (!same) {
+    var fails = Number(cache.get('ml_fail_' + kh) || 0) + 1;
+    if (fails >= P_FAIL_MAX) { cache.put('ml_lock_' + kh, '1', P_FAIL_LOCK_SEC); cache.remove('ml_fail_' + kh); pLog_('m_locked'); }
+    else cache.put('ml_fail_' + kh, String(fails), P_FAIL_LOCK_SEC);
+    pLog_('m_tel_mismatch');
+    return { ok: false, error: fails >= P_FAIL_MAX ? 'locked' : 'tel_mismatch' };
+  }
+  cache.remove('ml_fail_' + kh);
+  var us = String((ku.ch || {}).us || ''), st = mStudent_(pRowsT_('학생'), name, school, grade, tel), now = new Date();
+  var news = b.news === true, row = null;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  try {
+    var hit = mFindK_(kh);
+    var v = { 학생이름: cTxt_(name), 학교: cTxt_(school), 학년: cTxt_(grade), 보호자휴대폰: cTxt_(mTelShow_(tel)), 학생코드: st ? cTxt_(st.code) : '',
+              채널: us, 채널본때: now, 재원생: !!st, 재원생확인: !!(st && st.sure), 소식동의: news, 소식동의한때: news ? now : '', 고친때: now };
+    if (hit && hit.r['상태'] === '기다림') { mPut_(hit, v); row = hit; }          // 기다리는 신청을 다시 냄 → 그 줄을 고침
+    else if (hit && hit.r['상태'] === '허가') row = hit;                         // 이미 열린 분 — 줄은 그대로
+    else row = mAppend_(Object.assign({ id: 'm' + pRandom_().slice(0, 15), 신청시각: now, 카카오해시: kh, 상태: '기다림' }, v));   // 처음 · 거둠 뒤 다시 신청
+  } finally { lock.releaseLock(); }
+  if (ticket) cache.remove('mx_' + ticket);
+  pLog_('m_apply');
+  if (news && row.r['상태'] === '기다림') { try { if (prop_('OPS_DB_SHEET_ID')) dbConsentOn_({ name: name, grade: grade, tel: tel, src: '자료실 가입' }); } catch (err) { console.error('db consent on'); } }
+  tel = '';
+  var so = mSession_(kh, row.r.id, us);
+  so.status = mStatus_(row.r, us); so.ch = ku.ch || {};
+  return so;
+}
+function mStatusReq_(b) {
+  var s = mSessionGet_(b.token); if (!s) return { ok: false, error: 'session' };
+  var hit = mFindId_(s.id); if (!hit) return { ok: false, error: 'session' };
+  return { ok: true, status: mStatus_(hit.r, s.ch), ch: { us: s.ch } };
+}
+function mData_(b) {
+  var s = mSessionGet_(b.token); if (!s) return { ok: false, error: 'session' };
+  var hit = mFindId_(s.id); if (!hit || hit.r['카카오해시'] !== s.k) return { ok: false, error: 'session' };   // 지운 신청이면 다시 로그인
+  var st = mStatus_(hit.r, s.ch), acts = b.part === 'acts';       // 줄 때마다 허가·재원생(학생 탭)·채널(로그인 때 값) 셋 다
+  if (acts && (st === 'ok' || st === 'wait')) {                  // 12-23 활동 모음: 가입만 끝나면 바로. 허가 전에는 이수 인원·순위 없이
+    var pa = mPayload_(st === 'ok' ? 'acts' : 'open');
+    if (!pa) return { ok: false, error: 'not_ready' };
+    pLog_(st === 'ok' ? 'm_acts' : 'm_acts_open');
+    return pa;
+  }
+  if (st !== 'ok') { pLog_('m_data_' + st); return { ok: false, error: st }; }
+  var pl = mPayload_();
+  if (!pl) return { ok: false, error: 'not_ready' };
+  pLog_('m_data');
+  return pl;
+}
+// 'ok' = 허가 + 재원생(학생 탭, 퇴원 아님) + 채널 ADDED · 'off' = 거둠·동의 거둠·허가 뒤 퇴원 · 그 밖 'wait'(재원생 아님도 'wait' — 알리지 않음)
+function mStatus_(r, us) {
+  if (r['상태'] === '거둠' || r['거둔까닭']) return 'off';
+  if (r['상태'] !== '허가') return 'wait';
+  if (!mLive_(r)) return 'off';
+  return us === 'ADDED' ? 'ok' : 'wait';
+}
+function mStuMap_() { var m = {}; pRowsT_('학생').forEach(function (r) { if (r['학생코드']) m[String(r['학생코드'])] = r; }); return m; }
+function mLive_(r) { var c = String(r['학생코드'] || ''); if (!c) return false; var s = mStuMap_()[c]; return !!s && s['상태'] !== '퇴원'; }
+/* 「학생」 탭과 대조: 이름(해시)·학년(기수는 P_COHORT)·학교(pSchool_, 과고 합격 예정 기수는 안 봄), 퇴원 아님.
+ * 보호자 번호 해시까지 맞는 줄이 하나면 sure(재원생확인). 아니면 이름·학교·학년으로 딱 한 줄일 때만 재원생(sure 아님). 둘 이상이면 null */
+function mStudent_(rows, name, school, grade, tel) {
+  var nh = pHash_('n:' + pName_(name)), sc = pSchool_(school), th = /^01\d{8,9}$/.test(tel) ? pHash_('t:' + tel) : '';
+  var c = rows.filter(function (r) {
+    if (r['상태'] === '퇴원' || r['이름해시'] !== nh || pGradeNow_(r['학년']) !== grade) return false;
+    var preIn = /^\d{2}기$/.test(pGrade_(r['학년'])) && /^중/.test(pGradeNow_(r['학년']));
+    return preIn || pSchool_(r['학교']) === sc;
+  });
+  var t = th ? c.filter(function (r) { return r['보호자번호해시'] && r['보호자번호해시'] === th; }) : [];
+  th = '';
+  if (t.length === 1) return { code: String(t[0]['학생코드']), sure: true };
+  if (c.length === 1) return { code: String(c[0]['학생코드']), sure: false };
+  return null;
+}
+function mTelShow_(t) { t = pTel_(t); return t.length === 11 ? t.slice(0, 3) + '-' + t.slice(3, 7) + '-' + t.slice(7) : t.length === 10 ? t.slice(0, 3) + '-' + t.slice(3, 6) + '-' + t.slice(6) : t; }
+
+/* 회원 세션: 토큰 → {k: 카카오해시, id: 신청 id, ch: 로그인 때 채널 관계}. 허가 여부는 넣지 않음(자료 줄 때마다 시트를 봄) */
+function mSession_(kh, id, us) {
+  var token = pRandom_();
+  CacheService.getScriptCache().put('mt_' + token, JSON.stringify({ k: kh, id: id, ch: us || '' }), P_SESSION_SEC);
+  return { ok: true, token: token, sec: P_SESSION_SEC };
+}
+function mSessionGet_(token) {
+  token = str_(token, 80);
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  var v = CacheService.getScriptCache().get('mt_' + token);
+  try { var o = v ? JSON.parse(v) : null; return (o && o.k && o.id) ? o : null; } catch (err) { return null; }
+}
+
+/* ── 「회원신청」 탭 도우미 (i 번째 = 시트 i+2 줄, 한 요청 안에서 읽은 줄을 같이 고침) ── */
+function mRows_() { return pRowsT_('회원신청'); }
+function mFindK_(kh) { var L = mRows_(), hit = null; for (var i = 0; i < L.length; i++) if (L[i]['카카오해시'] === kh) hit = { i: i, r: L[i] }; return hit; }   // 같은 계정이면 가장 아래(새) 줄
+function mFindId_(id) { id = String(id || ''); if (!/^m[0-9a-f]{6,20}$/.test(id)) return null; var L = mRows_(); for (var i = 0; i < L.length; i++) if (String(L[i]['id']) === id) return { i: i, r: L[i] }; return null; }
+function mPut_(hit, v) {
+  var sh = pSheet_('회원신청'), head = pHead_(sh);
+  Object.keys(v).forEach(function (k) {
+    var c = head.indexOf(k); if (c < 0) return;
+    sh.getRange(hit.i + 2, c + 1).setValue(v[k]);
+    hit.r[k] = (typeof v[k] === 'string' && v[k].charAt(0) === "'") ? v[k].slice(1) : v[k];
+  });
+}
+/* 12-22 보관: 「회원신청」 줄을 「회원보관」 탭 끝에 그대로 적고(옮긴때·옮긴까닭 더함) 신청 탭에서 뺌 — 지우는 길 없음 */
+function mKeep_(hit, now, why) {
+  var head = pHead_(pSheet_('회원신청')), ksh = pSheet_('회원보관'), kh = pHead_(ksh);
+  var miss = PH['회원보관'].filter(function (h) { return kh.indexOf(h) < 0; });
+  if (miss.length) { ksh.getRange(1, kh.length + 1, 1, miss.length).setValues([miss]); kh = kh.concat(miss); }
+  var src = pSheet_('회원신청').getRange(hit.i + 2, 1, 1, head.length).getValues()[0], v = {};
+  head.forEach(function (h, c) { v[h] = src[c]; });
+  v['옮긴때'] = now; v['옮긴까닭'] = why;
+  ksh.appendRow(kh.map(function (h) { return v[h] === undefined ? '' : v[h]; }));
+  pSheet_('회원신청').deleteRow(hit.i + 2); mRows_().splice(hit.i, 1);
+}
+function mAppend_(v) {
+  var sh = pSheet_('회원신청'), head = pHead_(sh);
+  sh.appendRow(head.map(function (h) { return v[h] === undefined ? '' : v[h]; }));
+  var L = mRows_(), r = {};
+  head.forEach(function (h) { var x = v[h] === undefined ? '' : v[h]; r[h] = (typeof x === 'string' && x.charAt(0) === "'") ? x.slice(1) : x; });
+  L.push(r);
+  return { i: L.length - 1, r: r };
+}
+function mT_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm") : String(v == null ? '' : v); }
+function mB_(v) { return v === true || /^(true|예)$/i.test(String(v == null ? '' : v)); }
+
+/* ── 관리(원장·실장, 출석부 세션 t_token) ── */
+function madmin_(action, b) {
+  if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  console.time('madmin ' + action);
+  try {
+    b = b || {};
+    var me = tMe_(b.token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    if (/^madmin_(db|promo)_/.test(action)) {                     // 학원 운영 DB · 홍보 문자 (code_member_db 조각)
+      try { return madminDb_(action, b, me) || { ok: false, error: 'unknown action' }; }
+      catch (err) { console.error('madmin db'); return { ok: false, error: prop_('OPS_DB_SHEET_ID') ? 'server' : 'not_ready' }; }
+    }
+    if (action === 'madmin_list') return { ok: true, rows: mAdminRows_() };
+    if (action === 'madmin_update') return mAdminUpdate_(b, me);
+    if (action === 'madmin_acts') return { ok: true, activities: mActs_(true) };
+    if (action === 'madmin_act_save') return mActSave_(b, me);
+    if (action === 'madmin_prog_add') return mProgAdd_(b, me);
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('madmin ' + action); P_REQ.on = false; }
+}
+/* 관리 화면 줄. 학생코드가 빈 신청은 지금 「학생」 탭과 다시 맞춰 봄(학생 탭이 늦게 채워진 경우). 퇴원을 처음 본 날은 퇴원본때에 적음 */
+function mAdminRows_() {
+  var stu = mStuMap_(), L = mRows_(), stuRows = null, out = [];
+  L.forEach(function (r, i) {
+    var hit = { i: i, r: r }, code = String(r['학생코드'] || '');
+    if (!code && r['상태'] !== '거둠' && !r['거둔까닭']) {
+      stuRows = stuRows || pRowsT_('학생');
+      var m = mStudent_(stuRows, r['학생이름'], r['학교'], pGrade_(r['학년']), pTel_(r['보호자휴대폰']));
+      if (m) { mPut_(hit, { 학생코드: cTxt_(m.code), 재원생: true, 재원생확인: m.sure }); code = m.code; }
+    }
+    var s = code ? stu[code] : null, gone = !!s && s['상태'] === '퇴원';
+    if (gone && !pDay_(s['퇴원일']) && !r['퇴원본때']) mPut_(hit, { 퇴원본때: new Date() });
+    out.push({ id: String(r['id']), 신청시각: mT_(r['신청시각']), 학생이름: String(r['학생이름'] || ''), 학교: String(r['학교'] || ''), 학년: String(r['학년'] || ''),
+               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
+               퇴원: gone, 퇴원한때: gone ? (pDay_(s['퇴원일']) || mT_(r['퇴원본때'])) : '', 소식동의: mB_(r['소식동의']), 소식동의한때: mT_(r['소식동의한때']),
+               소식거둔때: mT_(r['소식거둔때']), 소식알린때: mT_(r['소식알린때']), 상태: M_ST.indexOf(String(r['상태'])) >= 0 ? String(r['상태']) : '기다림',
+               허가한때: mT_(r['허가한때']), 허가한사람: String(r['허가한사람'] || ''), 거둔때: mT_(r['거둔때']), 거둔까닭: String(r['거둔까닭'] || '') });
+  });
+  out.sort(function (a, c) { return a.신청시각 < c.신청시각 ? 1 : a.신청시각 > c.신청시각 ? -1 : 0; });
+  return out;
+}
+function mAdminUpdate_(b, me) {
+  var what = String(b.do || ''); if (M_DO.indexOf(what) < 0) return { ok: false, error: 'bad' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  var after = null, now = new Date();
+  try {
+    P_REQ.rows['회원신청'] = null;                                  // 잠근 뒤 새로 읽음
+    var hit = mFindId_(b.id); if (!hit) return { ok: false, error: 'not_found' };
+    var r = hit.r, tel = pTel_(r['보호자휴대폰']);
+    if (what === '허가') {
+      if (r['거둔까닭'] === '동의 거둠') return { ok: false, error: 'quit' };             // 탈퇴한 줄은 다시 신청을 받아야 함
+      if (String(r['채널']) !== 'ADDED') return { ok: false, error: 'no_channel' };
+      if (!mLive_(r)) return { ok: false, error: 'not_student' };
+      var s = mStuMap_()[String(r['학생코드'])];                                       // 적은 보호자 번호 = 학생 탭 보호자 번호(해시)인지 다시 봄(만 14세 미만 보호자 확인)
+      var sure = !!(s && s['보호자번호해시'] && /^01\d{8,9}$/.test(tel) && s['보호자번호해시'] === pHash_('t:' + tel));
+      mPut_(hit, { 상태: '허가', 허가한때: now, 허가한사람: cTxt_(me.name || me.role), 거둔때: '', 거둔까닭: '', 재원생확인: sure, 고친때: now });
+    } else if (what === '거둠') {
+      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '허가 거둠', 고친때: now });
+    } else if (what === '동의거둠') {                                                  // 탈퇴 = 열람 막고 「회원보관」으로 옮김(12-22). 홍보 동의(학원 운영 DB)는 따로 — 거두려면 「소식 끄기」
+      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '동의 거둠', 고친때: now });
+      mKeep_(hit, now, '탈퇴(동의 거둠)');
+    } else if (what === '보관') {                                                      // 12-22: 지우기 대신 — 「회원보관」으로 옮기기만
+      mKeep_(hit, now, '손으로 보관');
+    } else if (what === '소식끄기') {
+      mPut_(hit, { 소식동의: false, 소식거둔때: now, 고친때: now }); after = 'off';
+    } else if (what === '소식알림') {
+      mPut_(hit, { 소식알린때: now, 고친때: now }); after = 're';
+    }
+  } finally { lock.releaseLock(); }
+  pLog_('m_admin_' + ({ 허가: 'ok', 거둠: 'off', 보관: 'keep', 동의거둠: 'quit', 소식끄기: 'news_off', 소식알림: 'news_re' })[what]);   // 기록엔 영어 종류만
+  try {
+    if (after && prop_('OPS_DB_SHEET_ID')) { if (after === 'off') dbConsentOff_(tel); else dbConsentRenewed_(tel); }
+  } catch (err) { console.error('db consent'); }
+  tel = '';
+  return { ok: true, rows: mAdminRows_() };
+}
+
+/* ── 자료(활동·프로그램·전국·책) ── */
+function mJ_(v, d) { try { var o = JSON.parse(String(v || '')); return o == null ? d : o; } catch (err) { return d; } }
+function mSet_() { var o = {}; pRowsT_('자료실_설정').forEach(function (r) { o[String(r['키'])] = r['값']; }); return o; }
+function mOpen_(v) { return !/^(아니오|false|숨김|0)$/i.test(String(v == null ? '' : v).trim()); }
+function mActs_(all) {
+  return pRowsT_('활동').map(function (r) {
+    var a = mJ_(r['자료'], null); if (!a || typeof a !== 'object') return null;
+    a.id = String(r['ID'] || a.id || ''); if (r['이름']) a.이름 = String(r['이름']);
+    a.공개 = mOpen_(r['공개']);
+    return a;
+  }).filter(function (a) { return a && a.id && (all || a.공개); });
+}
+function mProgs_() {
+  return pRowsT_('자료실_프로그램').map(function (r) {
+    var p = mJ_(r['자료'], {}); if (typeof p !== 'object' || Array.isArray(p)) p = {};
+    ['활동id', '제목', '상태', '안내창주소'].forEach(function (k) { if (String(r[k] || '').trim()) p[k] = String(r[k]).trim(); });
+    return p;
+  }).filter(function (p) { return p.제목; });
+}
+function mPayloadBuild_(kind) {                                 // kind 없음 = 전체 · 'acts' = 책만 뺌 · 'open' = 책·이수 인원·순위 뺌(허가 전 회원)
+  var set = mSet_(), acts = mActs_(false);
+  if (!acts.length) return null;                                // 아직 memberSeed_run 전
+  acts.forEach(function (a) { delete a.공개; });
+  var parse = function (tab) { return pRowsT_(tab).map(function (r) { return mJ_(r['자료'], null); }).filter(Boolean); };
+  var progs = mProgs_();
+  if (kind === 'open') { acts.forEach(function (a) { delete a.이수인원; delete a.생기부_근거; }); progs.forEach(function (p) { delete p.이수인원; }); }
+  var o = { ok: true, v: String(set.v || ''), checked: mJ_(set.checked, {}), minRead: Number(set.minRead) || 1,
+            activities: acts, programs: progs, national: parse('자료실_전국'), books: kind ? [] : parse('자료실_책'), rank: kind === 'open' ? [] : mJ_(set.rank, []) };
+  if (kind === 'open') o.limited = true;
+  return o;
+}
+// 모든 회원에게 같은 자료 → 10분 캐시(25,000자씩 나눠 둠). 관리 화면에서 고치면 바로 지움
+function mPayload_(kind) {
+  var K = 'mz_pl_' + (kind ? kind + '_' : ''), c = CacheService.getScriptCache(), n = Number(c.get(K + 'n') || 0);
+  if (n > 0) {
+    var keys = []; for (var i = 0; i < n; i++) keys.push(K + i);
+    var got = c.getAll(keys);
+    if (keys.every(function (k) { return got[k] != null; })) { var o = mJ_(keys.map(function (k) { return got[k]; }).join(''), null); if (o) return o; }
+  }
+  var pl = mPayloadBuild_(kind); if (!pl) return null;
+  try {
+    var s = JSON.stringify(pl), put = {}, m = Math.ceil(s.length / M_CHUNK);
+    for (var j = 0; j < m; j++) put[K + j] = s.slice(j * M_CHUNK, (j + 1) * M_CHUNK);
+    c.putAll(put, M_CACHE_SEC); c.put(K + 'n', String(m), M_CACHE_SEC);
+  } catch (err) { console.error('payload cache'); }
+  return pl;
+}
+function mCacheDrop_() { var c = CacheService.getScriptCache(); ['mz_pl_n', 'mz_pl_acts_n', 'mz_pl_open_n', 'mz_taste'].forEach(function (k) { c.remove(k); }); }
+/* 공개 맛보기(doGet): 책 10권 + 이번 달 활동 1개(설정 taste_month 의 달 → 활동 id, 숨긴 활동이면 없음) */
+function memberTaste_() {
+  if (!prop_('PARENT_SHEET_ID')) return { ok: false, error: 'not_ready' };
+  var c = CacheService.getScriptCache(), hit = c.get('mz_taste');
+  if (hit) { var o = mJ_(hit, null); if (o) return o; }
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
+  try {
+    var set = mSet_(), mon = String(Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'M'))), id = String((mJ_(set.taste_month, {}) || {})[mon] || '');
+    var act = mActs_(false).filter(function (a) { return a.id === id; })[0] || null;
+    if (act) { delete act.공개; delete act.이수인원; delete act.생기부_근거; }   // 누구나 보는 맛보기 — 이수 인원은 허가 뒤에만
+    var out = { ok: true, books: mJ_(set.taste_books, []), activity: act, minRead: Number(set.minRead) || 1 };
+    try { c.put('mz_taste', JSON.stringify(out), M_CACHE_SEC); } catch (err) { console.error('taste cache'); }
+    return out;
+  } finally { P_REQ.on = false; }
+}
+
+/* 활동 저장(더하기·고치기·숨기기). 받은 doc 에서 아는 칸만 고르고, 앞 자료의 다른 칸(생기부_근거·이수인원 …)은 그대로 둠 */
+function mDT_(v) { v = str_(v, 16); return /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/.test(v) ? v : ''; }
+function mUrl_(v) { v = str_(v, 500); return /^https?:\/\/[^\s"'<>]+$/.test(v) ? v : ''; }
+function mActSave_(b, me) {
+  var d = b.doc; if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: 'bad' };
+  var name = str_(d.이름, 120); if (!name) return { ok: false, error: 'bad' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  try {
+    P_REQ.rows['활동'] = null;
+    var sh = pSheet_('활동'), head = pHead_(sh), L = pRowsT_('활동'), id = str_(d.id, 10), at = -1, max = 0;
+    L.forEach(function (r, i) { var x = String(r['ID'] || ''), n = Number(x.replace(/^A/, '')) || 0; if (n > max) max = n; if (x && x === id) at = i; });
+    var old = at >= 0 ? mJ_(L[at]['자료'], {}) : {};
+    if (at < 0) id = 'A' + ('0' + (max + 1)).slice(-2);
+    var a = Object.assign({}, old, { id: id });
+    M_ACT_TXT.forEach(function (k) { if (d[k] !== undefined) a[k] = str_(d[k], k === '내용' ? 2000 : 300); });
+    M_ACT_URL.forEach(function (k) { if (d[k] !== undefined) a[k] = mUrl_(d[k]); });
+    if (d.신청시작 !== undefined) a.신청시작 = mDT_(d.신청시작);
+    if (d.신청마감 !== undefined) a.신청마감 = mDT_(d.신청마감);
+    if (d.달 !== undefined) a.달 = [].concat(d.달 || []).map(Number).filter(function (x) { return x >= 1 && x <= 12; }).slice(0, 12);
+    if (d.행사일 !== undefined) a.행사일 = [].concat(d.행사일 || []).map(function (x) { return str_(x, 10); }).filter(function (x) { return /^\d{4}-\d\d-\d\d$/.test(x); }).slice(0, 40);
+    if (d.상시 !== undefined) a.상시 = d.상시 === true;
+    a.이름 = name; delete a.공개;
+    var open = d.공개 === false ? '아니오' : '예', now = new Date(), v = { ID: id, 이름: cTxt_(name), 공개: open, 자료: cTxt_(JSON.stringify(a)), 고친때: now, 누가: cTxt_(me.name || me.role) };
+    var vals = head.map(function (h) { return v[h] === undefined ? '' : v[h]; });
+    if (at >= 0) sh.getRange(at + 2, 1, 1, head.length).setValues([vals]); else sh.appendRow(vals);
+    P_REQ.rows['활동'] = null;
+  } finally { lock.releaseLock(); }
+  mCacheDrop_(); pLog_('m_act_save');
+  return { ok: true, activities: mActs_(true) };
+}
+/* 통합예약 프로그램 더하기: 안내창 주소(번호) + 활동id. 안내창은 한 번만 읽어 보고(막히면 우회하지 않음) 상태만 채움 — 제목·기간은 시트에서 손으로 */
+function mProgAdd_(b, me) {
+  var u = str_(b.url, 300), m = M_PROG_RE.exec(u), aid = str_(b['활동id'], 10);
+  if (!m) return { ok: false, error: 'bad' };
+  if (!mActs_(true).some(function (a) { return a.id === aid; })) return { ok: false, error: 'bad' };
+  var st = '', title = '', read = false;
+  try {
+    var r = UrlFetchApp.fetch(u, { method: 'get', muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() === 200) {
+      var t = r.getContentText().replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+      var k = /HOME (?:교육신청|견학신청|\S+) (접수중|접수마감|접수예정|마감)/.exec(t); if (k) { st = k[1] === '마감' ? '접수마감' : k[1]; read = true; }
+    }
+  } catch (err) { console.error('use.go.kr'); }
+  var id = 'P' + m[2], now = new Date();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  try {
+    P_REQ.rows['자료실_프로그램'] = null;
+    var sh = pSheet_('자료실_프로그램'), head = pHead_(sh), L = pRowsT_('자료실_프로그램'), at = -1, same = null;
+    L.forEach(function (r, i) { if (String(r['ID']) === id) at = i; if (!same && String(r['활동id']) === aid) same = mJ_(r['자료'], {}); });
+    var doc = at >= 0 ? mJ_(L[at]['자료'], {}) : { 기관: (same && same.기관) || '', 대상: '', 신청시작: '', 신청마감: '', 운영기간: '', 모집인원: '', 장소: '', 지난해안내: false, 생기부: (same && same.생기부) || '' };
+    if (same && same.이수인원 && !doc.이수인원) doc.이수인원 = same.이수인원;     // 같은 활동이면 이수 인원은 그대로 이어 씀
+    doc.확인한때 = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+    var v = { ID: id, 활동id: aid, 안내창주소: u, 자료: cTxt_(JSON.stringify(doc)), 고친때: now, 누가: cTxt_(me.name || me.role) };
+    if (st) v.상태 = st;
+    if (at >= 0) Object.keys(v).forEach(function (k) { var c = head.indexOf(k); if (c >= 0) sh.getRange(at + 2, c + 1).setValue(v[k]); });
+    else { v.제목 = title; v.상태 = st; sh.appendRow(head.map(function (h) { return v[h] === undefined ? '' : v[h]; })); }
+    P_REQ.rows['자료실_프로그램'] = null;
+  } finally { lock.releaseLock(); }
+  mCacheDrop_(); pLog_('m_prog_add');
+  return { ok: true, prog: { id: id, 상태: st, 읽음: read, 제목있음: at >= 0 && !!String(L[at]['제목'] || '').trim() } };
+}
+
+/* 편집기에서 처음 한 번(▶ memberSeed_run): 드라이브의 공개용 자료 JSON 두 개를 시트 탭에 넣음.
+ *   MEMBER_SEED_FILE_ID = member_payload_v9.json 을 theonescimath 드라이브에 올린 파일 ID · MEMBER_TASTE_FILE_ID = member_taste_v9.json
+ *   memberSeed_run: 활동·자료실_프로그램 탭은 비었을 때만 채움(관리 화면에서 고친 것 지킴) · 전국·책·설정은 늘 새로.
+ *   memberSeedAll_run: 활동·프로그램도 덮음(먼저 「탭이름_백업_날짜」 탭으로 사본). 로그엔 줄 수만. */
+function memberSeed_(force) {
+  var pid = prop_('MEMBER_SEED_FILE_ID'), tid = prop_('MEMBER_TASTE_FILE_ID');
+  if (!pid || !tid) { console.log('MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID 스크립트 속성을 넣어 주세요'); return null; }
+  var pay = JSON.parse(DriveApp.getFileById(pid).getBlob().getDataAsString('UTF-8'));
+  var taste = JSON.parse(DriveApp.getFileById(tid).getBlob().getDataAsString('UTF-8'));
+  if (!pay || !Array.isArray(pay.activities) || !Array.isArray(pay.books) || !taste || !Array.isArray(taste.books)) throw new Error('자료 꼴이 다릅니다');
+  var now = new Date(), stamp = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMddHHmm'), out = {};
+  var put = function (tab, rows, keep) {
+    var sh = pSheet_(tab), n = sh.getLastRow();
+    if (keep && n > 1) { out[tab] = '그대로 ' + (n - 1); return; }
+    if (n > 1 && keep === false) fBackupTab_(tab, '_백업_' + stamp);
+    var head = pHead_(sh);
+    if (n > 1) sh.getRange(2, 1, n - 1, head.length).clearContent();
+    var vals = rows.map(function (v) { return head.map(function (h) { return v[h] === undefined ? '' : v[h]; }); });
+    if (vals.length) sh.getRange(2, 1, vals.length, head.length).setValues(vals);
+    out[tab] = vals.length;
+  };
+  var J = function (o) { return cTxt_(JSON.stringify(o)); };
+  put('활동', pay.activities.map(function (a) { return { ID: a.id, 이름: cTxt_(a.이름), 공개: a.공개 === false ? '아니오' : '예', 자료: J(a), 고친때: now, 누가: '처음 자료' }; }), force ? false : true);
+  put('자료실_프로그램', pay.programs.map(function (p) { var m = M_PROG_RE.exec(p.안내창주소 || ''), q = Object.assign({}, p);
+    ['활동id', '제목', '상태', '안내창주소'].forEach(function (k) { delete q[k]; });
+    return { ID: m ? 'P' + m[2] : 'P' + pRandom_().slice(0, 8), 활동id: p.활동id, 제목: cTxt_(p.제목), 상태: cTxt_(p.상태), 안내창주소: p.안내창주소 || '', 자료: J(q), 고친때: now, 누가: '처음 자료' }; }), force ? false : true);
+  put('자료실_전국', (pay.national || []).map(function (x) { return { ID: x.id, 자료: J(x) }; }));
+  put('자료실_책', pay.books.map(function (x) { return { ID: x.id, 자료: J(x) }; }));
+  put('자료실_설정', [{ 키: 'v', 값: cTxt_(pay.v || ''), 고친때: now }, { 키: 'checked', 값: J(pay.checked || {}), 고친때: now }, { 키: 'minRead', 값: Number(pay.minRead) || 1, 고친때: now },
+                     { 키: 'rank', 값: J(pay.rank || []), 고친때: now }, { 키: 'taste_books', 값: J(taste.books), 고친때: now }, { 키: 'taste_month', 값: J(taste.month || {}), 고친때: now }]);
+  pSheet_('회원신청');
+  mCacheDrop_();
+  console.log('입시 자료실 자료 넣음: ' + JSON.stringify(out));
+  return out;
+}
+/* 12-23 여는 날 한 번(▶ memberSetup_run): 비밀값 없음 — 가입 화면 주소와 자료 파일 번호만 속성에 넣고, 탭을 만들고, 자료를 넣음.
+ *   자료 파일 두 개는 「선생님 출력」 폴더(OUT_FOLDER_ID)에 올려 둔 것을 이름으로 찾음(딱 하나씩일 때만).
+ *   닫기 = memberOff_run: 주소 속성만 지워 화면이 「준비 중」 이 됨(회원 줄·자료는 그대로). 다시 열기 = memberSetup_run. */
+var M_REDIRECT = 'https://theonemathsci.com/join.html', M_SEED_NAMES = ['member_payload_v11.json', 'member_taste_v11.json'];
+function memberSetup_run() {
+  var dir = DriveApp.getFolderById(prop_('OUT_FOLDER_ID')), ids = M_SEED_NAMES.map(function (nm) {
+    var it = dir.getFilesByName(nm), f = it.hasNext() ? it.next() : null;
+    if (!f || it.hasNext()) throw new Error('자료 파일이 딱 하나가 아님: ' + nm);
+    return f.getId();
+  });
+  var P = PropertiesService.getScriptProperties();
+  P.setProperty('MEMBER_SEED_FILE_ID', ids[0]); P.setProperty('MEMBER_TASTE_FILE_ID', ids[1]);
+  Object.keys(PH).filter(function (t) { return /^(회원신청|회원보관|활동|자료실_)/.test(t); }).forEach(function (t) { pSheet_(t); });
+  var out = memberSeed_(false);
+  P.setProperty('KAKAO_MEMBER_REDIRECT_URI', M_REDIRECT);         // 자료가 들어간 뒤 맨 끝에 — 이때부터 가입 화면이 열림
+  console.log('입시 자료실 열림: ' + memberReady_());
+  return out;
+}
+function memberOff_run() { PropertiesService.getScriptProperties().deleteProperty('KAKAO_MEMBER_REDIRECT_URI'); console.log('입시 자료실 닫음: ' + !memberReady_()); }
+function memberSeed_run() { return memberSeed_(false); }
+function memberSeedAll_run() { return memberSeed_(true); }
+
+/* ══ 학원 운영 DB 맞추기 · 홍보 문자 (12-15 원장님 결정, WIN 1032 — MAT 일꾼 B 가 쓴 꼴) ══════════════════
+ * 이 파일은 Code.gs 에 그대로 붙이는 조각(합치기·배포는 WIN). 자료출력 일꾼이 고친 `검수/자료출력_1215/site_사본/apps_script/Code.gs` 와
+ * 겹치는 함수 이름 없음(모두 db*_ · promo*_ · madmin_db_* · madmin_promo_*). Code.gs 의 prop_ · pBook_ · pRowsT_ · pRows_ · pHead_ · pTel_ ·
+ * pRandom_ · pLog_ · cell_ 를 씀. 탭 꼴은 `결과/DB시트_설계.md`.
+ * 스크립트 속성: OPS_DB_SHEET_ID(새 파일 「학원 운영 DB」) · PROMO_OPTOUT(무료 수신 거부 방법 글, 예: 「무료수신거부 080-…」 — 원장님이 정한 값) ·
+ *               SOLAPI_* (알림톡과 같은 것, SOLAPI_FROM = 등록 발신 번호).
+ * 「회원신청」 탭(학부모용 파일, member_* 가 씀) 칸 이름 가정: id · 신청시각 · 학생이름 · 학교 · 학년 · 보호자휴대폰 · 상태 · 소식동의 ·
+ *   소식동의한때 · 소식거둔때 · 소식알린때 — member_* 를 만들 때 이 이름을 쓰거나 아래 MB 를 고칠 것.
+ * 실제 문자 보내기(솔라피 SMS/LMS)는 넣지 않음 — promoSend_ 는 받는 사람·글을 만들어 돌려주기까지만(지시: 서버 몫 꼴만).
+ */
+var DBH = {
+  '재원생·보호자': ['학생코드', '이름', '지점', '학교', '학년', '반들', '상태', '퇴원일', '보호자번호', '자료실', '홍보동의', '맞춘때'],
+  '홍보 수신 동의': ['동의ID', '학생이름', '학년', '보호자번호', '동의한때', '마지막재동의알림', '받은곳', '재원', '고친때'],
+  '수신 거부': ['보호자번호', '거둔때']
+};
+var MB = { tab: '회원신청', tel: '보호자휴대폰', name: '학생이름', grade: '학년', st: '상태', news: '소식동의', newsAt: '소식동의한때', newsOff: '소식거둔때', newsRe: '소식알린때' };
+var PROMO_HEAD = '(광고) 더원 수학·과학학원 울산';
+
+function dbNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
+function dbBook_() { var id = prop_('OPS_DB_SHEET_ID'); if (!id) throw new Error('OPS_DB_SHEET_ID 없음'); return SpreadsheetApp.openById(id); }
+function dbSheet_(tab) {
+  var ss = dbBook_(), sh = ss.getSheetByName(tab);
+  if (!sh) sh = ss.insertSheet(tab);
+  if (sh.getLastRow() === 0) { sh.appendRow(DBH[tab]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, DBH[tab].length).setFontWeight('bold'); }
+  return sh;
+}
+function dbRows_(tab) { return pRows_(dbSheet_(tab)); }          // [{칸: 값}] — i 번째 = 시트 i+2 줄
+function dbDelRows_(sh, idx) { idx.sort(function (a, b) { return b - a; }).forEach(function (i) { sh.deleteRow(i + 2); }); }
+
+/* 동의 켬: 가입 신청(member_apply)에서 news 가 true 일 때. o = {name, grade, tel, src} */
+function dbConsentOn_(o) {
+  var tel = pTel_(o.tel); if (!/^01\d{8,9}$/.test(tel)) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var off = dbSheet_('수신 거부'), del = [];
+    pRows_(off).forEach(function (r, i) { if (pTel_(r['보호자번호']) === tel) del.push(i); });
+    dbDelRows_(off, del);
+    var sh = dbSheet_('홍보 수신 동의'), now = dbNow_(), hit = -1;
+    pRows_(sh).forEach(function (r, i) { if (pTel_(r['보호자번호']) === tel && String(r['학생이름']) === String(o.name)) hit = i; });
+    if (hit >= 0) { var head = pHead_(sh); sh.getRange(hit + 2, head.indexOf('동의한때') + 1).setValue(now); sh.getRange(hit + 2, head.indexOf('고친때') + 1).setValue(now); }
+    else sh.appendRow(['c' + pRandom_().slice(0, 12), cell_(o.name), cell_(o.grade), "'" + tel, now, '', o.src || '자료실 가입', dbLive_(tel), now]);
+    pLog_('db_consent_on');
+  } finally { lock.releaseLock(); }
+}
+/* 동의 거둠: 그 번호의 동의 줄을 모두 지우고(이름·학년도) 수신 거부에 번호·때만 */
+function dbConsentOff_(tel) {
+  tel = pTel_(tel); if (!/^01\d{8,9}$/.test(tel)) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = dbSheet_('홍보 수신 동의'), del = [];
+    pRows_(sh).forEach(function (r, i) { if (pTel_(r['보호자번호']) === tel) del.push(i); });
+    dbDelRows_(sh, del);
+    var off = dbSheet_('수신 거부');
+    if (!pRows_(off).some(function (r) { return pTel_(r['보호자번호']) === tel; })) off.appendRow(["'" + tel, dbNow_()]);
+    pLog_('db_consent_off');
+  } finally { lock.releaseLock(); }
+}
+/* 2년 동의 사실 알림을 보냈음 */
+function dbConsentRenewed_(tel) {
+  tel = pTel_(tel); var sh = dbSheet_('홍보 수신 동의'), head = pHead_(sh), c = head.indexOf('마지막재동의알림') + 1, now = dbNow_();
+  pRows_(sh).forEach(function (r, i) { if (pTel_(r['보호자번호']) === tel) sh.getRange(i + 2, c).setValue(now); });
+}
+/* 「학생」 탭 보호자번호로 재원/퇴원 */
+function dbLive_(tel) {
+  var st = '모름';
+  pRowsT_('학생').forEach(function (r) { if (pTel_(r['보호자번호']) === tel) st = (r['상태'] === '퇴원' && st !== '재원') ? '퇴원' : '재원'; });
+  return st;
+}
+
+/* 전체 맞추기: 하루 한 번(트리거) + 관리 화면 「지금 맞추기」 */
+function dbSyncAll_() {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  var out = { added: 0, removed: 0, students: 0, consent: 0, optout: 0 };
+  try {
+    var stu = pRowsT_('학생'), msh = pBook_().getSheetByName(MB.tab), mem = msh ? pRows_(msh) : [];
+    var offSh = dbSheet_('수신 거부'), offs = {}; pRows_(offSh).forEach(function (r) { offs[pTel_(r['보호자번호'])] = 1; });
+    var cSh = dbSheet_('홍보 수신 동의'), cons = pRows_(cSh);
+    // ① 회원신청에서 소식 거둔 번호 → 수신 거부 + 동의 줄 지움
+    mem.forEach(function (m) {
+      var tel = pTel_(m[MB.tel]); if (!tel) return;
+      if (m[MB.newsOff] && !truthy_(m[MB.news]) && !offs[tel]) { offSh.appendRow(["'" + tel, pDay_(m[MB.newsOff]) || dbNow_()]); offs[tel] = 1; }
+    });
+    var del = []; cons.forEach(function (r, i) { if (offs[pTel_(r['보호자번호'])]) del.push(i); });
+    dbDelRows_(cSh, del); out.removed = del.length; cons = pRows_(cSh);
+    // ② 회원신청에서 소식 동의(거부 명단에 없는 것)인데 동의 탭에 없으면 더함
+    mem.forEach(function (m) {
+      var tel = pTel_(m[MB.tel]); if (!tel || !truthy_(m[MB.news]) || offs[tel]) return;
+      if (cons.some(function (r) { return pTel_(r['보호자번호']) === tel && String(r['학생이름']) === String(m[MB.name]); })) return;
+      cSh.appendRow(['c' + pRandom_().slice(0, 12), cell_(m[MB.name]), cell_(m[MB.grade]), "'" + tel, pDay_(m[MB.newsAt]) || dbNow_(), pDay_(m[MB.newsRe]) || '', '자료실 가입', '', dbNow_()]);
+      out.added++;
+    });
+    // ③ 동의 탭 재원 칸
+    var live = {}; stu.forEach(function (r) { var t = pTel_(r['보호자번호']); if (t) live[t] = (r['상태'] !== '퇴원' || live[t] === '재원') ? '재원' : '퇴원'; });
+    cons = pRows_(cSh); var head = pHead_(cSh), cj = head.indexOf('재원') + 1;
+    if (cons.length) cSh.getRange(2, cj, cons.length, 1).setValues(cons.map(function (r) { return [live[pTel_(r['보호자번호'])] || '모름']; }));
+    out.consent = cons.length; out.optout = Object.keys(offs).length;
+    // ④ 재원생·보호자 탭 통째로
+    var mst = {}; mem.forEach(function (m) { mst[pTel_(m[MB.tel]) + '|' + m[MB.name]] = m[MB.st]; });
+    var hasC = {}; cons.forEach(function (r) { hasC[pTel_(r['보호자번호'])] = 1; });
+    var now = dbNow_(), mir = dbSheet_('재원생·보호자');
+    var rows = stu.map(function (r) { var t = pTel_(r['보호자번호']);
+      return [r['학생코드'], cell_(r['표시이름']), r['지점'], cell_(r['학교']), r['학년'], cell_(r['반들']), r['상태'], pDay_(r['퇴원일']), t ? "'" + t : '',
+              mst[t + '|' + r['표시이름']] || '', offs[t] ? '거부' : hasC[t] ? '예' : '', now]; });
+    if (mir.getLastRow() > 1) mir.getRange(2, 1, mir.getLastRow() - 1, DBH['재원생·보호자'].length).clearContent();
+    if (rows.length) mir.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+    out.students = rows.length;
+    PropertiesService.getScriptProperties().setProperty('DB_SYNCED_AT', now);
+    out.at = now; pLog_('db_sync');
+  } finally { lock.releaseLock(); }
+  return out;
+}
+function truthy_(v) { return v === true || /^(true|예|1|o|y)$/i.test(String(v || '')); }
+/* 트리거: 매일 새벽 4시 dbDaily — 편집기 왼쪽 「트리거」 화면에서 손으로 만듦(12-23: 코드로 만들면 새 구글 권한이 붙어, 승인 전까지 학부모 로그인까지 멈춤) */
+function dbDaily() { try { dbSyncAll_(); } catch (e) { console.error('dbDaily ' + e.message); } }
+
+/* ── 홍보 문자 — 받는 사람 = 홍보 수신 동의 − 수신 거부 ── */
+function promoTargets_() {
+  var offs = {}; dbRows_('수신 거부').forEach(function (r) { offs[pTel_(r['보호자번호'])] = 1; });
+  var seen = {}, list = [], excl = 0;
+  dbRows_('홍보 수신 동의').forEach(function (r) {
+    var t = pTel_(r['보호자번호']); if (!/^01\d{8,9}$/.test(t)) return;
+    if (offs[t]) { excl++; return; }
+    if (seen[t]) { seen[t].names.push(String(r['학생이름'])); return; }   // 한 번호엔 한 통(형제 이름은 묶음)
+    seen[t] = { id: r['동의ID'], tel: t, names: [String(r['학생이름'])], grade: r['학년'], at: pDay_(r['동의한때']), live: r['재원'] };
+    list.push(seen[t]);
+  });
+  return { list: list, excluded: excl };
+}
+/* 보내는 글: (광고) 머리 + 본문 + 무료 수신 거부 꼬리 — 화면도 같은 꼴로 미리 보여 줌 */
+function promoText_(body) { return PROMO_HEAD + '\n' + String(body || '').trim() + '\n\n' + (prop_('PROMO_OPTOUT') || '무료수신거부 [원장님이 정할 번호]'); }
+function promoNight_() { var h = +Utilities.formatDate(new Date(), 'Asia/Seoul', 'H'); return h >= 21 || h < 8; }   // 밤 9시~아침 8시 광고 전송은 따로 동의가 있어야 함 → 막음
+
+/* doPost 에 더할 관리 동작(원장·실장 t_token — 지금 madmin_* 와 같은 검사 뒤에 부름). 돌려주는 꼴은 member-admin.html 이 씀 */
+function madminDb_(action, b, who) {
+  if (action === 'madmin_db_sync') return { ok: true, synced: dbSyncAll_() };
+  if (action === 'madmin_promo_list') {
+    var t = promoTargets_();
+    return { ok: true, syncedAt: prop_('DB_SYNCED_AT') || '', excluded: t.excluded, optout: dbRows_('수신 거부').length, head: PROMO_HEAD, tail: prop_('PROMO_OPTOUT') || '',
+             rows: t.list.map(function (x) { return { id: x.id, 이름: x.names.join(', '), 학년: x.grade, 번호끝: x.tel.slice(-4), 동의한때: x.at, 재원: x.live }; }) };   // 번호 전체는 화면에 보내지 않음
+  }
+  if (action === 'madmin_promo_off') {   // 받은 것 {id: 동의ID} — 「소식 그만」·080 수신 거부 연락을 받은 때(가입 정보가 이미 지워진 분도)
+    var hit = dbRows_('홍보 수신 동의').filter(function (r) { return r['동의ID'] === String(b.id || ''); })[0];
+    if (!hit) return { ok: false, error: 'not_found' };
+    dbConsentOff_(hit['보호자번호']); return { ok: true };
+  }
+  if (action === 'madmin_promo_send') {
+    // 받는 것: {text, confirm: true(원장님 확인 칸)} — 원장 역할만, 확인 칸 없으면 거절
+    if (who.role !== '원장') return { ok: false, error: 'forbidden' };
+    if (b.confirm !== true) return { ok: false, error: 'need_confirm' };
+    if (promoNight_()) return { ok: false, error: 'night' };
+    var body = String(b.text || '').slice(0, 1800); if (!body.trim()) return { ok: false, error: 'bad' };
+    var t = promoTargets_(), text = promoText_(body);
+    pLog_('promo_preview');
+    // ↓ 실제 보내기는 여기에 (지시: 꼴만). 솔라피 /messages/v4/send-many — type 'LMS'(90바이트 넘으면)·from SOLAPI_FROM·to 각 번호·text.
+    //   보낸 결과는 「발송」 탭에 시각·종류('홍보')·결과만(번호·내용 없음). 한 번에 보내는 수 상한·하루 한 번 등은 원장님과 정할 것.
+    return { ok: false, error: 'not_ready', preview: { count: t.list.length, excluded: t.excluded, text: text } };
+  }
+  return null;
+}
+/* 기존 동작에 붙일 곳(member_* 를 만들 때):
+ *   member_apply 끝(줄 쓴 뒤): if (news) dbConsentOn_({ name: name, grade: grade, tel: tel, src: '자료실 가입' });
+ *   madmin_update  '소식끄기'          → 「회원신청」 소식동의 false·소식거둔때 지금 + dbConsentOff_(row.보호자휴대폰)
+ *                  '소식알림'          → 「회원신청」 소식알린때 지금 + dbConsentRenewed_(row.보호자휴대폰)
+ *                  '동의거둠'(탈퇴)    → 상태 거둠·거둔까닭 '동의 거둠' 뒤 「회원보관」 탭으로 옮김(12-22, 지우지 않음). 홍보 동의 탭은 그대로(따로 거둘 땐 「소식 끄기」나 홍보 탭 「수신 거부로」)
+ *                  '보관'              → 「회원신청」 줄을 「회원보관」으로 옮김(12-22, 지우기 없앰 · 홍보 동의 탭은 그대로)
+ *   doPost: if (/^madmin_(db|promo)_/.test(action)) { 원장·실장 검사 → return madminDb_(action, b, who) }
+ */
