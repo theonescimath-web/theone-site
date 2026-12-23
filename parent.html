@@ -10,8 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/member.css">
 <!-- 학부모 전용 (12-03 뼈대, 브랜치 parent-login). 메뉴·sitemap 에 넣지 않음, 분석 도구 없음.
-     개인 자료는 이 파일에 없음 — 로그인 뒤 앱스 스크립트(parent_data)에서 그 아이 것만 받아 그림. -->
+     개인 자료는 이 파일에 없음 — 로그인 뒤 앱스 스크립트(parent_data)에서 그 아이 것만 받아 그림.
+     12-23 원장님 「학부모인 사람만 권한 … parent.html과 합쳐서」: 성적·출결 + 창체 활동 모음(parent_acts)을 탭으로. 카카오가 확인한 번호 = 학원 기록 보호자 번호일 때만 바로 열리고,
+     다르면 확인 신청(기다림)만 받음 — 아무것도 열지 않음. 로그인 전에 보이는 자료는 이달의 활동 1개(member_taste)뿐. -->
 <style>
   .pp{max-width:980px;margin:0 auto;padding:24px 16px 60px}
   .pp .box{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:20px;margin-bottom:16px}
@@ -49,6 +52,13 @@
   .pp .note-li{border-top:1px solid var(--line,#eef0f3);padding:10px 0}
   .pp .note-li:first-child{border-top:0}
   .pp .note-li b{display:block}
+  .ptab{display:flex;gap:0 20px;flex-wrap:wrap;border-bottom:1px solid var(--line,#e5e7eb);margin:0 0 18px}
+  .ptab button{border:0;background:none;padding:10px 2px 11px;font:inherit;font-size:15.5px;font-weight:700;color:#5a6375;cursor:pointer;border-bottom:3px solid transparent}
+  .ptab button[aria-selected=true]{color:#1553b0;border-color:#1553b0}
+  .pp .agree{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;margin:12px 0 4px}.pp .agree input{width:18px;height:18px;margin-top:3px;flex:none}
+  .pp details{font-size:13.5px;color:#4c5567;line-height:1.7;margin:0 0 8px}.pp summary{cursor:pointer;font-weight:700;color:#1553b0}
+  .pp #p-acts .w,.pp #p-taste .w{padding:0;max-width:none}.pp #p-acts h2:first-child,.pp #p-taste h2{margin-top:0}
+  .pp #p-acts h2,.pp #p-taste h2{font-size:19px}
   .pp .note-li small{color:var(--sub,#6b7280)}
   .pp .note-li p{margin:4px 0 0;white-space:pre-wrap;font-size:14px}
 </style>
@@ -58,32 +68,43 @@
 <section class="ph"><div class="wrap">
   <div class="crumb"><a href="index.html">홈</a> › 학부모 화면</div>
   <h1>학부모 화면</h1>
-  <p>자녀의 주간 테스트 성적·출결·반 공지·면접반 피드백을 봅니다. 카카오 계정으로 로그인합니다.</p>
+  <p>자녀의 성적·출결과 창체 활동 모음을 한곳에서 봅니다. 재원생 보호자님만 보실 수 있습니다.</p>
 </div></section>
 
 <main class="pp">
   <!-- 1. 로그인 -->
   <section class="box" id="p-login">
     <h2>로그인</h2>
-    <p class="sub">카카오 계정에 등록된 휴대폰 번호가 학원에 알려 주신 보호자 번호와 같으면 바로 연결됩니다. 번호가 다르면 처음 한 번만 자녀 정보(이름·학교·학년·휴대폰 번호)를 넣어 학원 기록과 맞춰 봅니다. 그다음부터는 카카오 로그인만 하시면 됩니다.</p>
+    <p class="sub">학원에 등록된 보호자 휴대폰 번호와 카카오 계정의 번호가 같으면 바로 열립니다. 번호가 다르면 자녀 정보를 적어 주세요. 학원에서 확인한 뒤 열어 드립니다.</p>
     <button type="button" class="kk" id="p-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
     <p class="msg" id="p-msg" role="status"></p>
+  </section>
+  <section class="mz" id="p-taste" hidden></section>
+
+  <!-- 확인 기다림: 아무것도 열지 않음 -->
+  <section class="box" id="p-wait" hidden>
+    <h2>신청을 받았습니다</h2>
+    <p>학원에서 확인한 뒤 열어 드립니다.</p>
+    <p class="sub">확인을 위해 적어 주신 번호로 전화를 드릴 수 있습니다. 열리면 이 화면에서 「카카오로 로그인」만 다시 하시면 됩니다. 급하시면 학원(052-915-1321)으로 연락 주세요.</p>
+    <div class="row"><button type="button" class="lnk" id="p-again">자녀 정보 다시 적기</button><button type="button" class="lnk" id="p-waitout">처음 화면으로</button></div>
   </section>
 
   <!-- 2. 처음 한 번: 가입(학원 기록과 맞춤) — 형제는 「학생 더하기」 -->
   <section class="box" id="p-link" hidden>
     <div class="row in-row"><span>카카오로 로그인됨</span><span class="sp" style="flex:1"></span><button type="button" class="lnk" id="p-out2">로그아웃</button></div>
-    <h2>자녀 연결</h2>
+    <h2>확인 신청</h2>
     <p class="why" id="p-link-why"></p>
-    <p class="sub">학원에 등록하신 정보와 같게 넣어 주세요. 휴대폰 번호는 숫자만 맞춰 보며, 화면·기록에 남기지 않습니다. 5번 맞지 않으면 30분 동안 잠깁니다.</p>
+    <p class="sub">학원에서 재원생 보호자님이 맞는지 확인하는 데 씁니다. 확인이 끝나기 전에는 자료가 열리지 않습니다.</p>
     <form id="p-link-form" autocomplete="off" novalidate>
       <div id="p-kids"></div>
       <div class="row" style="margin-top:10px">
         <button type="button" class="lnk" id="p-addkid">+ 학생 더하기</button>
         <span class="sp" style="flex:1"></span>
         <button type="button" class="lnk" id="p-skip" hidden>자료 보기</button>
-        <button type="submit" class="kk">연결</button>
       </div>
+      <label class="agree"><input type="checkbox" name="agree"><span><b>(필수)</b> 개인정보 수집·이용에 동의합니다.</span></label>
+      <details><summary>무엇을 왜 모으나요</summary>모으는 것: 학생 이름·학교·학년, 보호자 휴대폰 번호, 카카오 회원 번호(해시값) · 쓰는 곳: 재원생 보호자 확인과 그에 관한 연락 · 카카오 계정 전화번호는 맞춰 보는 데만 쓰고 원문을 저장하지 않습니다 · 보관: 학원 운영 기록으로 보관하며, 탈퇴하시면 열람은 바로 막힙니다 · 동의하지 않으시면 확인 신청을 하실 수 없습니다(자세히는 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>)</details>
+      <button type="submit" class="kk">확인 신청하기</button>
     </form>
     <p class="msg" id="p-link-msg" role="status"></p>
   </section>
@@ -98,18 +119,22 @@
       <button type="button" class="lnk" id="p-more">학생 더하기</button>
       <button type="button" class="lnk" id="p-out">로그아웃</button>
     </div>
-    <div class="grid">
+    <div class="ptab" role="tablist" id="p-tabs"></div>
+    <div id="p-score"><div class="grid">
       <section class="box" aria-labelledby="h-wt"><h2 id="h-wt">주간 테스트 성적</h2><div id="p-tests" class="empty">자료 없음</div></section>
       <section class="box" aria-labelledby="h-at"><h2 id="h-at">출결</h2><div id="p-attend" class="empty">자료 없음</div></section>
       <section class="box" aria-labelledby="h-nt"><h2 id="h-nt">공지</h2><div id="p-notices" class="empty">자료 없음</div></section>
       <section class="box" aria-labelledby="h-fb"><h2 id="h-fb">면접반 피드백</h2><div id="p-feedback" class="empty">자료 없음</div></section>
     </div>
-    <p class="sub" style="margin-top:14px">반 평균과 등수는 자녀 것만 보입니다. 다른 학생의 이름·점수는 보이지 않습니다. 2시간이 지나면 다시 로그인해 주세요.</p>
+    <p class="sub" style="margin-top:14px">반 평균과 등수는 자녀 것만 보입니다. 다른 학생의 이름·점수는 보이지 않습니다. 2시간이 지나면 다시 로그인해 주세요.</p></div>
+    <div class="mz" id="p-acts" hidden></div>
   </section>
 </main>
 
 <div id="site-footer"></div>
 <script src="js/site.js"></script>
+<script src="js/member.js"></script>
+<script src="js/acts.js"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -127,8 +152,8 @@
   const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
   const say = (id, t) => { $(id).textContent = t || ""; };
   const ERR = { not_ready: "카카오 로그인 준비 중입니다.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.",
-                busy: "잠시 뒤 다시 시도해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", locked: "여러 번 틀려 잠시 잠겼습니다. 30분 뒤 다시 하시거나 학원으로 연락 주세요.",
-                expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", notfound: "입력하신 정보로 찾지 못했습니다. 학원에 문의해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요.",
+                busy: "잠시 뒤 다시 시도해 주세요.", agree: "개인정보 수집·이용에 동의하셔야 신청할 수 있습니다.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", locked: "오늘은 더 신청하실 수 없습니다. 학원으로 연락 주세요.",
+                expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요.",
                 gone: "볼 수 있는 자료가 없습니다. 학원으로 연락 주세요.", bad: "다시 로그인해 주세요." };
   let ticket = null, picks = [], pick = 0;
 
@@ -136,6 +161,8 @@
     $("p-login").hidden = which !== "login";                       // 로그인된 뒤엔 로그인 칸 숨김
     $("p-link").hidden = which !== "link";
     $("p-main").hidden = which !== "main";
+    $("p-wait").hidden = which !== "wait";
+    $("p-taste").hidden = which !== "login" || !$("p-taste").innerHTML;
   }
 
   /* 카카오 로그인 단추 → 인가 주소로. state 는 sessionStorage 에 두고 돌아올 때 맞댐(CSRF 막기) */
@@ -161,7 +188,8 @@
     try {
       const r = await apiPost({ action: "parent_login", code: q.get("code") || "" }, 40000);
       if (r.ok) return signedIn(r);
-      if (r.error === "need_register") { keepCh(r); ticket = r.ticket; say("p-msg", ""); openRegister("first"); return; }
+      if (r.error === "need_register") { ss.del("p_token"); acts = null; actsFor = "";   // 같은 탭에서 앞에 보던 다른 계정 화면은 닫음
+        keepCh(r); ticket = r.ticket; say("p-msg", ""); $("p-again").hidden = false; if (r.wait) show("wait"); else openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
     } catch (e) { say("p-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }   // 카카오 code 는 한 번만 쓸 수 있어 로그인부터 다시
   }
@@ -181,25 +209,25 @@
     const g = f("학년", "grade", { tag: "select", required: "" });
     g.appendChild(el("option", "고르세요")).value = ""; GRADES.forEach(x => { g.appendChild(el("option", x)).value = x; });
     f("보호자 휴대폰", "gtel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000", required: "" });
-    const stl = f("학생 휴대폰 (선택)", "stel", { inputmode: "tel", maxlength: "20", placeholder: "010-0000-0000" });
-    stl.parentNode.appendChild(el("small", "비워 두면 보호자 번호로 확인합니다. 넣으시면 학원 기록과 같아야 합니다.", "hint"));
     return d;
   }
   function renumber() { [...$("p-kids").children].forEach((d, i) => { d.querySelector(".kh span").textContent = "학생 " + (i + 1); }); }
   function openRegister(why) {
-    say("p-link-why", why === "first" ? "카카오 계정 번호가 학원 기록의 보호자 번호와 달라 자녀 정보를 한 번만 넣어 주세요." : "더할 자녀 정보를 넣어 주세요.");
+    say("p-link-why", why === "first" ? "카카오 계정의 번호가 학원에 등록된 보호자 번호와 달라 바로 열 수 없습니다. 자녀 정보를 적어 주시면 학원에서 확인한 뒤 열어 드립니다." : "더할 자녀 정보를 적어 주세요. 학원에 등록된 보호자 번호가 카카오 계정의 번호와 같은 자녀는 이미 모두 보입니다.");
     $("p-skip").hidden = !ss.get("p_token");
-    $("p-kids").replaceChildren(kidBlock(1)); say("p-link-msg", ""); show("link");
+    $("p-kids").replaceChildren(kidBlock(1)); $("p-link-form").elements.agree.checked = false; say("p-link-msg", ""); show("link");
     const first = $("p-kids").querySelector("input"); if (first) first.focus();
   }
   $("p-addkid").onclick = () => { if ($("p-kids").children.length < 4) { $("p-kids").appendChild(kidBlock($("p-kids").children.length + 1)); } else say("p-link-msg", "한 번에 네 명까지 넣을 수 있습니다."); };
   $("p-more").onclick = () => openRegister();
+  $("p-again").onclick = () => openRegister("first");
+  $("p-waitout").onclick = () => { ticket = null; if (ss.get("p_token")) load(); else show("login"); };
   $("p-skip").onclick = () => load();                     // 로그인한 채 형제 더하기(토큰으로)
   $("p-link-form").onsubmit = async ev => {
     ev.preventDefault();
     const kids = [...$("p-kids").children], students = kids.map(d => {
       const v = n => (d.querySelector("[name=" + n + "]").value || "").trim();
-      return { name: v("name"), school: v("school"), grade: v("grade"), gtel: v("gtel").replace(/\D/g, ""), stel: v("stel").replace(/\D/g, "") };
+      return { name: v("name"), school: v("school"), grade: v("grade"), gtel: v("gtel").replace(/\D/g, "") };
     });
     if (students.some(x => !x.name || !x.school || !x.grade || x.gtel.length < 10)) {
       say("p-link-msg", "이름·학교·학년·보호자 휴대폰을 모두 넣어 주세요.");
@@ -208,20 +236,14 @@
       $("p-link-msg").scrollIntoView({ block: "nearest" });
       return;
     }
+    if (!$("p-link-form").elements.agree.checked) { say("p-link-msg", ERR.agree); return; }
     const token = ss.get("p_token");
     if (!ticket && !token) { say("p-link-msg", ERR.expired); return; }
-    say("p-link-msg", "확인하는 중… (10초쯤 걸릴 수 있어요)");
+    say("p-link-msg", "보내는 중… (10초쯤 걸릴 수 있어요)");
     try {
-      const r = await apiPost({ action: "parent_register", ticket: ticket || "", token: ticket ? "" : (token || ""), students }, 40000);
-      kids.forEach((d, i) => { d.querySelector(".bad").textContent = (r.results && r.results[i] === false) ? "찾지 못함" : ""; });
-      if (r.ok) {
-        ticket = null;
-        const miss = (r.results || []).some(x => x === false);
-        kids.forEach((d, i) => { if (r.results && r.results[i]) d.remove(); }); renumber();
-        if (miss) { ss.set("p_token", r.token); picks = r.picks || []; $("p-skip").hidden = false; say("p-link-msg", ERR.notfound + " 맞은 학생은 이어졌습니다."); return; }
-        say("p-link-msg", ""); return signedIn(r);
-      }
-      say("p-link-msg", ERR[r.error] || ERR.notfound);
+      const r = await apiPost({ action: "parent_register", ticket: ticket || "", token: ticket ? "" : (token || ""), students, agree: true }, 40000);
+      if (r.error === "wait") { ticket = null; $("p-kids").replaceChildren(); say("p-link-msg", ""); $("p-again").hidden = !ss.get("p_token"); show("wait"); return; }   // 적은 값은 화면에서 지움
+      say("p-link-msg", r.error === "bad" ? "휴대폰 번호와 학년을 다시 봐 주세요." : ERR[r.error] || ERR.busy);
       if (r.error === "expired") { ticket = null; show("login"); }
     } catch (e) { say("p-link-msg", "연결이 늦습니다. 잠시 뒤 다시 눌러 주세요."); }
   };
@@ -253,8 +275,36 @@
     try {
       const r = await apiPost({ action: "parent_data", token, pick }, 40000);
       if (!r.ok) { ss.del("p_token"); show("login"); say("p-msg", ERR[r.error] || "다시 로그인해 주세요."); return; }
-      picks = r.picks || picks; draw(r); drawCh();
+      picks = r.picks || picks; draw(r); drawCh(); tabs(); loadActs(token);
     } catch (e) { $("p-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }
+  }
+
+  /* 탭: 성적 · 출결 / 창체 활동 모음 / (서버가 목록을 주면) 그 목록. 이름은 목록만 서버 값 */
+  let tab = "g", acts = null, actsFor = "", actsErr = "";
+  const actv = MZ.acts($("p-acts"));
+  function tabs() {
+    const L = [["g", "성적 · 출결"], ["a", "창체 활동 모음"]]; if (acts && acts.list) L.push(["x", acts.list.tab]);
+    if (!L.some(x => x[0] === tab)) tab = "g";
+    $("p-tabs").replaceChildren(...L.map(([k, t]) => { const b = el("button", t); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === tab)); b.onclick = () => { tab = k; tabs(); if (k !== "g" && !acts) loadActs(ss.get("p_token")); }; return b; }));
+    $("p-score").hidden = tab !== "g"; $("p-acts").hidden = tab === "g";
+    if (tab !== "g") { if (acts) actv.show(tab); else $("p-acts").replaceChildren(el("p", actsErr || "불러오는 중…", "sub")); }
+  }
+  async function loadActs(token) {
+    if (!token || actsFor === token) return;                       // 한 로그인에 한 번만(자녀를 바꿔도 같은 자료)
+    actsFor = token; acts = null; actsErr = "";
+    try {
+      const r = await apiPost({ action: "parent_acts", token }, 40000);
+      if (ss.get("p_token") !== token) return;
+      if (r.ok) { acts = r; actv.data(r); } else { actsFor = ""; actsErr = ERR[r.error] && r.error !== "bad" ? ERR[r.error] : "준비 중입니다."; }
+    } catch (e) { if (ss.get("p_token") !== token) return; actsFor = ""; actsErr = "불러오지 못했습니다. 탭을 다시 눌러 주세요."; }
+    tabs();
+  }
+  /* 로그인 전: 이달의 활동 1개만(공개) */
+  async function taste() {
+    try { const r = await apiGet("member_taste"); if (!r || !r.ok || !r.activity) return;
+      $("p-taste").innerHTML = '<div class="w"><h2>이달의 창체 활동</h2><div class="g">' + MZ.actCard(r.activity) + '</div><p class="hint">' + MZ.E(MZ.NOTICE) + "</p></div>";
+      $("p-taste").hidden = $("p-login").hidden;
+    } catch (e) {}
   }
 
   /* 그리기 — 받은 값은 모두 textContent 로(글자로만) */
@@ -305,7 +355,7 @@
   $("p-pick").onchange = e => { pick = parseInt(e.target.value, 10) || 0; load(); };
   $("p-out2").onclick = () => { ticket = null; $("p-out").onclick(); };
   $("p-out").onclick = async () => {
-    const token = ss.get("p_token"); ss.del("p_token"); ss.del("p_ch"); show("login"); say("p-msg", "로그아웃했습니다.");
+    const token = ss.get("p_token"); ss.del("p_token"); ss.del("p_ch"); acts = null; actsFor = ""; tab = "g"; actv.data(null); $("p-acts").replaceChildren(); $("p-tabs").replaceChildren(); show("login"); say("p-msg", "로그아웃했습니다.");
     if (token) { try { await apiPost({ action: "parent_logout", token }); } catch (e) {} }
   };
 
@@ -316,6 +366,7 @@
   if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
   else if (ss.get("p_token")) load();
   else show("login");
+  taste();
 })();
 </script>
 </body>

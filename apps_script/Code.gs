@@ -387,13 +387,12 @@ function setup() {
  * 흐름: parent.html 의 카카오 로그인 → 카카오가 parent.html?code=…&state=… 로 돌려보냄
  *   → parent_login(code): 카카오 토큰 교환 → 회원번호 → (연결돼 있으면) 세션 토큰 2시간
  *                         (처음이면) 가입표(ticket 15분) → 가입 화면
- *   → parent_register(ticket 또는 token, students[]): 학생 이름·학교·학년·보호자 휴대폰·학생 휴대폰을 「학생」 탭과 대조
- *       이름·학년 정확히 + 학교 너그럽게 + 보호자 번호 맞음 + (학생 번호를 넣었고 기록에도 있으면) 학생 번호도 맞음 → 바로 연결(승인 없음)
- *       12-03 원장님: 학생 휴대폰 칸은 선택 — 비우면 보호자 번호만으로 연결
+ *   → 로그인 때 카카오가 확인한 번호 = 학생 탭 보호자 번호면 그 학생들(형제 모두) 바로 연결
+ *   → parent_register(ticket 또는 token, students[], agree): 번호가 다른 분의 확인 신청 — 「회원신청」 탭에 기다림 줄만 만들고 아무것도 열지 않음.
+ *       원장·실장이 member-admin.html 에서 전화로 확인한 뒤 허가하면 연결(12-23 원장님 「학부모인 사람만 권한」). 응답은 늘 같은 꼴.
  *       기록 학년이 「21기」 같은 울산과고 기수면 P_COHORT 표로 학년을 바꿔 맞춤
- *       기록에 학생 번호가 없는 학생은 보호자 번호만으로 → 연결 줄 「맞춤」= 보호자만
- *       틀리면 어느 칸인지 말하지 않음. 번호는 숫자만 비교, 응답에 번호를 돌려주지 않음.
  *   → parent_data(token, pick): 토큰에 묶인 학생 줄만 읽어 돌려줌 (학생코드는 요청에서 받지 않음 — 남의 자료 못 봄)
+ *   → parent_acts(token): 창체 활동 모음 · 목록(12-23 합침) — 연결된 자녀가 재원 중일 때만. 번호가 안 맞는 분은 parent_register 가 기다림 줄만 만듦(아무것도 안 열림)
  *       화면 넷 = 주간 테스트 성적(학원 주간 테스트 · 반 평균 · 자기 등수) · 출결 · 공지 · 면접반 피드백. 학교 시험 점수는 넣지 않음
  * 값은 모두 「스크립트 속성」(코드·git 에 넣지 않음):
  *   KAKAO_REST_KEY · KAKAO_CLIENT_SECRET · KAKAO_REDIRECT_URI · PARENT_SHEET_ID(「더원 학부모용」 시트) · PARENT_SALT(무작위 32자 이상)
@@ -428,7 +427,6 @@ var P_GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', 
 /* 울산과고 기수 → 지금 학년. 학원 기록 학년이 「NN기」인 학생은 이 표로 바꿔 대조·표시함.
  * ★ 해마다 3월 새 학년에 한 칸씩 고칠 것(새 기수 한 줄 더하고 졸업 기수 뺌). 2026-12 기준: 22기 = 2027 입학(지금 중3·합격 예정) */
 var P_COHORT = { '22기': '중3', '21기': '고1', '20기': '고2', '19기': '고3' };
-var P_NOTFOUND = '입력하신 정보로 찾지 못했습니다. 학원에 문의해 주세요.';
 
 // clientId(REST 키)는 카카오 인가 주소에 어차피 드러나는 값이라 돌려줌. 시크릿은 절대 돌려주지 않음.
 function parentConfig_() {
@@ -451,6 +449,7 @@ function parentRoute_(action, b) {
   if (action === 'parent_login') return parentLogin_(b);
   if (action === 'parent_register') return parentRegister_(b);
   if (action === 'parent_data') return parentData_(b);
+  if (action === 'parent_acts') return parentActs_(b);            // 12-23 창체 활동 모음 · 목록 — 연결된 자녀가 재원 중일 때만
   if (action === 'parent_file') return parentFile_(b);            // 12-04 면접 피드백 PDF — 그 학생 줄의 파일만
   if (action === 'parent_logout') { var t = str_(b.token, 80); if (t) CacheService.getScriptCache().remove('pt_' + t); return { ok: true }; }
   return { ok: false, error: 'unknown action' };
@@ -511,8 +510,9 @@ function parentLogin_(b) {
   if (!ku) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
   var kh = pHash_('k:' + ku.id);
   // 12-03: 카카오계정 전화번호 = 학생 탭 보호자 번호면 그 학생들(형제 모두) 바로 연결. 번호·해시는 대조에만 쓰고 남기지 않음
+  var kt = '';                                                   // 카카오 번호 해시 — 가입표(15분)에만, 확인 기다림 줄의 「같음·다름」 표시용
   if (ku.tel) {
-    var th = pHash_('t:' + ku.tel); ku.tel = '';
+    var th = pHash_('t:' + ku.tel); ku.tel = ''; kt = th;
     pRowsT_('학생').forEach(function (r) {
       if (r['상태'] !== '퇴원' && r['보호자번호해시'] && r['보호자번호해시'] === th) { pLinkAdd_(kh, r['학생코드'], '카카오번호'); pLog_('link_kakao'); }
     });
@@ -521,46 +521,71 @@ function parentLogin_(b) {
   var codes = pLinkedCodes_(kh);
   if (codes.length) { pTouchLinks_(kh); pLog_('login_ok'); var so = pSession_(kh, codes); so.ch = ku.ch || {}; so.chIds = pChannelIds_(); return so; }
   var ticket = pRandom_();
-  CacheService.getScriptCache().put('px_' + ticket, kh, P_TICKET_SEC);
-  return { ok: false, error: 'need_register', ticket: ticket, ch: ku.ch || {}, chIds: pChannelIds_() };
+  CacheService.getScriptCache().put('px_' + ticket, JSON.stringify({ k: kh, t: kt }), P_TICKET_SEC);
+  var waiting = pRowsT_('회원신청').some(function (r) { return r['카카오해시'] === kh && r['상태'] === '기다림'; });   // 이미 낸 신청이 확인을 기다림
+  return { ok: false, error: 'need_register', wait: waiting, ticket: ticket, ch: ku.ch || {}, chIds: pChannelIds_() };
 }
 
-/* 가입: 한 번에 학생 여럿(형제) — 학생마다 한 번 시도로 셈. 결과는 학생마다 맞음/못 찾음만(어느 칸인지 안 알림) */
+/* 확인 신청(12-23 원장님 「학부모인 사람만 권한」): 바로 열리는 길은 로그인 때 카카오가 확인한 번호 = 학생 탭 보호자 번호 하나뿐.
+ * 번호가 다르면 적은 값이 학원 기록과 맞아도 열지 않고 「회원신청」 탭에 기다림 줄로 둠 → 원장·실장이 member-admin.html 에서 전화로 확인한 뒤 허가 → 연결.
+ * 응답은 맞든 안 맞든 늘 같은 꼴(재원생인지 알리지 않음). 앞서 적은 값만으로 이어진 연결(12-23 전)은 그대로 둠. */
 function parentRegister_(b) {
-  var cache = CacheService.getScriptCache(), ticket = str_(b.ticket, 80), kh = null;
-  if (ticket) kh = cache.get('px_' + ticket);
+  var cache = CacheService.getScriptCache(), ticket = str_(b.ticket, 80), kh = null, kt = '';
+  if (/^[0-9a-f]{64}$/.test(ticket)) { var tv = cache.get('px_' + ticket); if (tv) { if (tv.charAt(0) === '{') { var to = mJ_(tv, {}); kh = to.k || null; kt = to.t || ''; } else kh = tv; } }
   if (!kh && b.token) { var sess = pSessionGet_(b.token); if (sess) kh = sess.k; }      // 로그인한 채 「학생 더하기」
   if (!kh) return { ok: false, error: 'expired' };                                      // 카카오 로그인부터 다시
-  var list = Array.isArray(b.students) ? b.students.slice(0, P_REG_MAX) : [];
-  if (!list.length) return { ok: false, error: 'bad' };
+  if (b.agree !== true) return { ok: false, error: 'agree' };                           // 옛 화면(동의 칸 없음)에서 온 것도 여기서 멈춤
+  var list = (Array.isArray(b.students) ? b.students.slice(0, P_REG_MAX) : []).map(function (x) { x = x || {};
+    return { name: str_(x.name, 20), school: str_(x.school, 40), grade: pGrade_(str_(x.grade, 10)), tel: pTel_(str_(x.gtel, 30)) }; });
+  if (!list.length || list.some(function (x) { return !x.name || !x.school || P_GRADES.indexOf(x.grade) < 0 || !/^01\d{8,9}$/.test(x.tel); })) return { ok: false, error: 'bad' };
   if (pGlobalBusy_()) return { ok: false, error: 'busy' };
+  var day = Number(cache.get('pl_day_' + kh) || 0);
+  if (day + list.length > P_DAY_MAX) return { ok: false, error: 'locked' };
+  cache.put('pl_day_' + kh, String(day + list.length), 86400);
+  list.forEach(function () { pGlobalCount_(); });
+  var rows = pRowsT_('학생'), stu = mStuMap_(), now = new Date(), n = 0;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  try {
+    P_REQ.rows['회원신청'] = null; mHeadAdd_('카카오번호');
+    list.forEach(function (x) {
+      var st = mStudent_(rows, x.name, x.school, x.grade, x.tel), s = st ? stu[st.code] : null, th = pHash_('t:' + x.tel);
+      var own = !!(s && s['학생번호해시'] && s['학생번호해시'] !== s['보호자번호해시'] && (s['학생번호해시'] === kt || s['학생번호해시'] === th));   // 학생 본인 번호로 보임
+      var v = { 학생이름: cTxt_(x.name), 학교: cTxt_(x.school), 학년: cTxt_(x.grade), 보호자휴대폰: cTxt_(mTelShow_(x.tel)), 학생코드: st ? cTxt_(st.code) : '',
+                재원생: !!st, 재원생확인: !!(st && st.sure), 카카오번호: own ? '학생' : !kt ? '모름' : kt === th ? '같음' : '다름', 고친때: now };
+      var L = mRows_(), hit = null;
+      for (var i = 0; i < L.length; i++) if (L[i]['카카오해시'] === kh && L[i]['상태'] === '기다림' && pName_(L[i]['학생이름']) === pName_(x.name)) hit = { i: i, r: L[i] };
+      if (hit) mPut_(hit, v);                                     // 같은 학생을 다시 냄 → 그 줄을 고침
+      else { mAppend_(Object.assign({ id: 'm' + pRandom_().slice(0, 15), 신청시각: now, 카카오해시: kh, 상태: '기다림', 소식동의: false }, v)); n++; }
+      x.tel = '';
+    });
+  } finally { lock.releaseLock(); }
+  pLog_('link_wait');
+  if (n) pWaitMail_(list);
+  if (ticket) cache.remove('px_' + ticket);
+  return { ok: false, error: 'wait' };
+}
+/* 확인 기다림이 새로 생기면 학원 메일로 알림 — 이름은 가린 꼴, 번호 없음. 하루 30통까지(메일 한도 지킴) */
+function pWaitMail_(list) {
+  var c = CacheService.getScriptCache(), k = 'pl_wmail_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd'), n = Number(c.get(k) || 0);
+  if (n >= 30) return;
+  c.put(k, String(n + 1), 21600);
+  try {
+    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL, subject: '[학부모 화면] 확인 기다림 ' + list.length + '명',
+      body: '카카오 번호가 학원 기록의 보호자 번호와 달라 확인을 기다립니다.\n\n' + list.map(function (x) { return '· ' + maskName_(x.name) + ' 학생 (' + x.grade + ')'; }).join('\n') +
+            '\n\n전화로 보호자님이 맞는지 확인하신 뒤 아래에서 허가해 주세요. 허가하면 그 카카오 계정에 성적도 열립니다.\nhttps://theonemathsci.com/member-admin.html\n\n시각: ' + fmt_(new Date()) });
+  } catch (err) { console.error('wait mail'); }
+}
 
-  var rows = pRowsT_('학생'), results = [], linked = 0, locked = false, mism = [];
-  for (var i = 0; i < list.length; i++) {
-    if (cache.get('pl_lock_' + kh)) { locked = true; results.push(false); continue; }
-    var day = Number(cache.get('pl_day_' + kh) || 0);
-    if (day >= P_DAY_MAX) { locked = true; results.push(false); continue; }
-    cache.put('pl_day_' + kh, String(day + 1), 86400);
-    pGlobalCount_();
-    var hit = pMatch_(rows, list[i] || {});
-    if (!hit) {
-      var fails = Number(cache.get('pl_fail_' + kh) || 0) + 1;
-      if (fails >= P_FAIL_MAX) { cache.put('pl_lock_' + kh, '1', P_FAIL_LOCK_SEC); cache.remove('pl_fail_' + kh); pLog_('locked'); }
-      else cache.put('pl_fail_' + kh, String(fails), P_FAIL_LOCK_SEC);
-      pLog_('link_fail'); results.push(false); continue;
-    }
-    // 가입 화면으로 이어짐 = 카카오계정 번호가 학원 기록 보호자 번호와 다르거나 동의 안 함(같았으면 로그인 때 이미 연결)
-    pLinkAdd_(kh, hit.code, '입력만(카카오번호 다름)');
-    pLog_('link_ok'); results.push(true); linked++; mism.push(hit.code);
-  }
-  if (mism.length) { console.time('mail'); pMismatchMail_(rows, mism); console.timeEnd('mail'); }
-  if (linked) { cache.remove('pl_fail_' + kh); if (ticket) cache.remove('px_' + ticket); }
-  var codes = pLinkedCodes_(kh);
-  if (!codes.length) return { ok: false, error: locked ? 'locked' : 'notfound', message: locked ? '' : P_NOTFOUND, results: results };
-  var out = pSession_(kh, codes);
-  out.results = results;
-  if (results.indexOf(false) >= 0) out.message = P_NOTFOUND;
-  return out;
+/* 12-23 창체 활동 모음 · 목록: 학부모 세션 + 지금도 「사용」 인 연결 + 그 자녀가 재원 중(퇴원 아님)일 때만. 자녀마다 다른 자료가 아님 */
+function parentActs_(b) {
+  var sess = pSessionGet_(b.token);
+  if (!sess) return { ok: false, error: 'session' };
+  if (!pLinkedCodes_(sess.k).some(function (c) { return sess.s.indexOf(c) >= 0; })) return { ok: false, error: 'gone' };
+  var pl = mPayload_();
+  if (!pl) return { ok: false, error: 'not_ready' };
+  pLog_('p_acts');
+  return pl;
 }
 
 function parentData_(b) {
@@ -572,6 +597,7 @@ function parentData_(b) {
   // 12-04 학생코드를 바꾼 뒤 옛 세션(옛 코드)이면: 연결은 살아 있으니 「다시 로그인」으로(「자료 없음」 아님)
   if (!st && pLinkedCodes_(sess.k).length) return { ok: false, error: 'session' };
   if (!st || st['상태'] === '퇴원') return { ok: false, error: 'gone' };
+  if (pLinkedCodes_(sess.k).indexOf(sc) < 0) return { ok: false, error: 'session' };   // 12-23 허가를 거두면 열려 있던 화면도 바로 닫힘
   var mine = function (tab) { return pRowsT_(tab).filter(function (r) { return r['학생코드'] === sc; }); };
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
   var since = Utilities.formatDate(new Date(Date.now() - 120 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -695,39 +721,6 @@ function pGradeLabel_(school, v) {
     return '울산과학고 ' + (/^고\d$/.test(now) ? now.slice(1) + '학년(' + g + ')' : (now ? '입학 예정(' + g + ')' : g)); }
   return [String(school || '').trim(), g].filter(String).join(' ');
 }
-/* 입력 한 명 ↔ 「학생」 탭. 딱 한 줄만 맞을 때 {code, match}, 아니면 null */
-function pMatch_(rows, x) {
-  var name = pName_(str_(x.name, 20)), school = pSchool_(str_(x.school, 40)), grade = pGrade_(str_(x.grade, 10));
-  var gt = pTel_(str_(x.gtel, 30)), st = pTel_(str_(x.stel, 30));
-  if (!name || !school || P_GRADES.indexOf(grade) < 0 || !/^01\d{8,9}$/.test(gt)) return null;
-  if (st && !/^01\d{8,9}$/.test(st)) return null;
-  var nh = pHash_('n:' + name), gh = pHash_('t:' + gt), sh = st ? pHash_('t:' + st) : '';
-  var hits = rows.filter(function (r) {
-    if (r['상태'] === '퇴원' || r['이름해시'] !== nh || pGradeNow_(r['학년']) !== grade) return false;
-    // 학교: 너그럽게 맞춤. 단 지금 중3인 과고 합격 기수(22기)는 기록이 「울산과고」라 학부모는 지금 중학교를 적기 쉬움 → 학교는 안 봄(이름·학년·번호로)
-    var preIn = /^\d{2}기$/.test(pGrade_(r['학년'])) && /^중/.test(pGradeNow_(r['학년']));
-    if (!preIn && pSchool_(r['학교']) !== school) return false;
-    if (!r['보호자번호해시'] || r['보호자번호해시'] !== gh) return false;
-    // 12-03 원장님: 학생 휴대폰 칸을 비우면 보호자 번호만으로. 넣었으면 기록과 맞아야 함(기록에 학생 번호가 없으면 볼 것 없음)
-    if (!sh || !r['학생번호해시']) return true;
-    return r['학생번호해시'] === sh;
-  });
-  if (hits.length !== 1) return null;                                      // 둘 이상 맞으면(동명이인 등) 잇지 않음
-  return { code: hits[0]['학생코드'], match: (sh && hits[0]['학생번호해시']) ? '둘 다' : '보호자만' };
-}
-/* 카카오번호와 다른 번호로 연결되면 학원 메일로 알림 — 이름은 가린 꼴, 번호·카카오 정보 없음 */
-function pMismatchMail_(rows, codes) {
-  try {
-    var by = {}; rows.forEach(function (r) { by[r['학생코드']] = r; });
-    var lines = codes.map(function (c) { var r = by[c] || {};
-      return '· ' + maskName_(r['표시이름']) + ' 학생 (' + [r['지점'], pGradeLabel_(r['학교'], r['학년'])].filter(String).join(' · ') + ')'; });
-    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL,
-      subject: '[학부모 화면] 카카오번호 불일치 연결 — 확인 필요 (' + codes.length + '명)',
-      body: '아래 학생이 카카오계정 전화번호와 다른 번호(가입 화면에 적은 보호자 번호)로 학부모 화면에 연결됐습니다.\n' +
-            '보호자님이 맞는지 확인해 주세요. 아니면 편집기에서 parentUnlink 로 끊을 수 있습니다.\n\n' + lines.join('\n') +
-            '\n\n시각: ' + fmt_(new Date()) });
-  } catch (err) { console.error('mismatch mail'); }
-}
 // 연결 더하기: 읽어 둔 연결 탭과 대조만 하고, 쓰기는 요청 끝 pFlush_ 에서 한 번에
 function pLinkAdd_(kh, code, match) {
   var rows = pRowsT_('연결');
@@ -764,6 +757,12 @@ function pLinkedCodes_(kh) {
   pRowsT_('연결').forEach(function (r) {
     if (r['카카오해시'] === kh && r['상태'] === '사용' && live[r['학생코드']] && out.indexOf(r['학생코드']) < 0) out.push(r['학생코드']); });
   return out;
+}
+// 허가를 거두면 그 카카오 계정과 그 학생의 연결을 「끊음」 으로
+function pUnlinkK_(kh, code) {
+  if (!kh || !code) return;
+  var sh = pSheet_('연결'), col = pHead_(sh).indexOf('상태') + 1;
+  pRowsT_('연결').forEach(function (r, i) { if (!r._new && r['카카오해시'] === kh && r['학생코드'] === code && r['상태'] === '사용') { sh.getRange(i + 2, col).setValue('끊음'); r['상태'] = '끊음'; } });
 }
 function pTouchLinks_(kh) {
   try {
@@ -2535,6 +2534,7 @@ function parentFile_(b) {
   if (!sess) return { ok: false, error: 'session' };
   var i = parseInt(b.pick, 10); if (!(i >= 0 && i < sess.s.length)) i = 0;
   var sc = sess.s[i], fk = str_(b.fk, 20), fid = '';
+  if (pLinkedCodes_(sess.k).indexOf(sc) < 0) return { ok: false, error: 'session' };   // 12-23 연결이 끊겼거나 퇴원
   pRowsT_('면접피드백').forEach(function (r) { var f = String(r['파일ID'] || '').trim(); if (!fid && f && r['학생코드'] === sc && fbKey_(f) === fk) fid = f; });
   if (!fid) return { ok: false, error: 'gone' };
   try {
@@ -3324,7 +3324,7 @@ function stuSiblingCheck_run() {
  *   탈퇴(동의 거둠) = 열람을 막고 그 줄을 「회원보관」 탭으로 옮김(지우지 않음) · 관리 화면 「보관」 단추도 옮기기만 · 지우는 길·지우기 트리거 없음.
  *   (홍보 소식 동의를 거둔 번호의 「홍보 수신 동의」 줄만 학원 운영 DB 에서 빠짐 — 수신 거부 명단에 번호·때. 회원 줄은 그대로.) */
 PH['회원신청'] = ['id', '신청시각', '학생이름', '학교', '학년', '보호자휴대폰', '카카오해시', '학생코드', '채널', '채널본때', '재원생', '재원생확인',
-                 '상태', '허가한때', '허가한사람', '거둔때', '거둔까닭', '퇴원본때', '소식동의', '소식동의한때', '소식거둔때', '소식알린때', '고친때'];
+                 '상태', '허가한때', '허가한사람', '거둔때', '거둔까닭', '퇴원본때', '소식동의', '소식동의한때', '소식거둔때', '소식알린때', '고친때', '카카오번호'];   // 12-23 카카오번호 = 같음·다름·학생·모름(번호 아님)
 PH['회원보관'] = PH['회원신청'].concat(['옮긴때', '옮긴까닭']);                             // 12-22 탈퇴·보관 줄 — 지우지 않고 여기로 옮김
 PH['활동'] = ['ID', '이름', '공개', '자료', '고친때', '누가'];                                   // 자료 = 활동 하나(JSON). 공개 칸 「아니오」면 숨김(손으로 바꿔도 됨)
 PH['자료실_프로그램'] = ['ID', '활동id', '제목', '상태', '안내창주소', '자료', '고친때', '누가'];   // ID = P + 통합예약 번호. 활동id·제목·상태·안내창주소 칸이 자료(JSON)보다 앞섬 — 손으로 고쳐도 됨. 제목 빈 줄은 안 보임
@@ -3339,11 +3339,13 @@ var M_PROG_RE = /^https:\/\/use\.go\.kr\/booking\/user\/reservation\/(Edu|Tour)\
 var M_ACT_TXT = ['이름', '갈래', '대상', '주관', '신청기간', '내용', '지난해이맘때', '신청방법', '생기부', '찾는말', '상태', '링크글'];
 var M_ACT_URL = ['링크', '검색주소'];
 
+var M_MOVED = true;                                            // 12-23 학부모 화면(parent.html)으로 합침 — 옛 가입 길(member_*)은 닫음. 시험에서만 false
 function memberReady_() { return !!(prop_('KAKAO_REST_KEY') && prop_('KAKAO_MEMBER_REDIRECT_URI') && prop_('PARENT_SHEET_ID') && prop_('PARENT_SALT')); }
 function memberConfig_() {
-  return memberReady_() ? { ok: true, ready: true, clientId: prop_('KAKAO_REST_KEY'), redirect: prop_('KAKAO_MEMBER_REDIRECT_URI') } : { ok: true, ready: false };
+  return memberReady_() && !M_MOVED ? { ok: true, ready: true, clientId: prop_('KAKAO_REST_KEY'), redirect: prop_('KAKAO_MEMBER_REDIRECT_URI') } : { ok: true, ready: false };
 }
 function member_(action, b) {
+  if (M_MOVED && action !== 'member_logout') return { ok: false, error: /^member_(data|status)$/.test(action) ? 'session' : 'not_ready' };
   if (!memberReady_()) return { ok: false, error: 'not_ready' };
   P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
   console.time('member ' + action);
@@ -3493,6 +3495,8 @@ function mSessionGet_(token) {
 function mRows_() { return pRowsT_('회원신청'); }
 function mFindK_(kh) { var L = mRows_(), hit = null; for (var i = 0; i < L.length; i++) if (L[i]['카카오해시'] === kh) hit = { i: i, r: L[i] }; return hit; }   // 같은 계정이면 가장 아래(새) 줄
 function mFindId_(id) { id = String(id || ''); if (!/^m[0-9a-f]{6,20}$/.test(id)) return null; var L = mRows_(); for (var i = 0; i < L.length; i++) if (String(L[i]['id']) === id) return { i: i, r: L[i] }; return null; }
+// 있는 탭에 새 머리 칸이 없으면 맨 끝에 더함
+function mHeadAdd_(h) { var sh = pSheet_('회원신청'), head = pHead_(sh); if (head.indexOf(h) < 0) sh.getRange(1, head.length + 1).setValue(h); }
 function mPut_(hit, v) {
   var sh = pSheet_('회원신청'), head = pHead_(sh);
   Object.keys(v).forEach(function (k) {
@@ -3558,7 +3562,7 @@ function mAdminRows_() {
     var s = code ? stu[code] : null, gone = !!s && s['상태'] === '퇴원';
     if (gone && !pDay_(s['퇴원일']) && !r['퇴원본때']) mPut_(hit, { 퇴원본때: new Date() });
     out.push({ id: String(r['id']), 신청시각: mT_(r['신청시각']), 학생이름: String(r['학생이름'] || ''), 학교: String(r['학교'] || ''), 학년: String(r['학년'] || ''),
-               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
+               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 카카오번호: String(r['카카오번호'] || ''), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
                퇴원: gone, 퇴원한때: gone ? (pDay_(s['퇴원일']) || mT_(r['퇴원본때'])) : '', 소식동의: mB_(r['소식동의']), 소식동의한때: mT_(r['소식동의한때']),
                소식거둔때: mT_(r['소식거둔때']), 소식알린때: mT_(r['소식알린때']), 상태: M_ST.indexOf(String(r['상태'])) >= 0 ? String(r['상태']) : '기다림',
                허가한때: mT_(r['허가한때']), 허가한사람: String(r['허가한사람'] || ''), 거둔때: mT_(r['거둔때']), 거둔까닭: String(r['거둔까닭'] || '') });
@@ -3577,17 +3581,19 @@ function mAdminUpdate_(b, me) {
     var r = hit.r, tel = pTel_(r['보호자휴대폰']);
     if (what === '허가') {
       if (r['거둔까닭'] === '동의 거둠') return { ok: false, error: 'quit' };             // 탈퇴한 줄은 다시 신청을 받아야 함
-      if (String(r['채널']) !== 'ADDED') return { ok: false, error: 'no_channel' };
       if (!mLive_(r)) return { ok: false, error: 'not_student' };
+      if (b.called !== true) return { ok: false, error: 'need_call' };                   // 12-23 허가 = 이 카카오 계정에 자녀 성적까지 열림 → 전화로 보호자 확인했다는 표시가 있어야
       var s = mStuMap_()[String(r['학생코드'])];                                       // 적은 보호자 번호 = 학생 탭 보호자 번호(해시)인지 다시 봄(만 14세 미만 보호자 확인)
       var sure = !!(s && s['보호자번호해시'] && /^01\d{8,9}$/.test(tel) && s['보호자번호해시'] === pHash_('t:' + tel));
       mPut_(hit, { 상태: '허가', 허가한때: now, 허가한사람: cTxt_(me.name || me.role), 거둔때: '', 거둔까닭: '', 재원생확인: sure, 고친때: now });
+      pLinkAdd_(String(r['카카오해시']), String(r['학생코드']), '학원 확인');
     } else if (what === '거둠') {
-      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '허가 거둠', 고친때: now });
+      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '허가 거둠', 고친때: now }); pUnlinkK_(String(r['카카오해시']), String(r['학생코드']));
     } else if (what === '동의거둠') {                                                  // 탈퇴 = 열람 막고 「회원보관」으로 옮김(12-22). 홍보 동의(학원 운영 DB)는 따로 — 거두려면 「소식 끄기」
-      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '동의 거둠', 고친때: now });
+      mPut_(hit, { 상태: '거둠', 거둔때: now, 거둔까닭: '동의 거둠', 고친때: now }); pUnlinkK_(String(r['카카오해시']), String(r['학생코드']));
       mKeep_(hit, now, '탈퇴(동의 거둠)');
     } else if (what === '보관') {                                                      // 12-22: 지우기 대신 — 「회원보관」으로 옮기기만
+      if (r['상태'] === '허가') pUnlinkK_(String(r['카카오해시']), String(r['학생코드']));
       mKeep_(hit, now, '손으로 보관');
     } else if (what === '소식끄기') {
       mPut_(hit, { 소식동의: false, 소식거둔때: now, 고친때: now }); after = 'off';
