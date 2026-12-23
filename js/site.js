@@ -49,6 +49,9 @@ const NAV = [
   { href: "news.html", label: "공지·입시정보", key: "board" }
 ];
 
+/* 학부모 화면 — 새 창으로. 이미 그 화면이면 그 자리에서 */
+const PARENT_A = c => `<a${c ? ` class="${c}"` : ""} href="parent.html"${/\/parent(\.html)?$/.test(location.pathname) ? "" : ' target="_blank" rel="noopener"'}>학부모 화면</a>`;
+
 function headerHTML(page) {
   const nav = NAV.map(n => `<a href="${n.href}"${n.key === page ? ' class="on" aria-current="page"' : ""}>${n.label}</a>`).join("");
   const kakao = SITE.kakao || "consult.html#kakao";
@@ -65,11 +68,12 @@ function headerHTML(page) {
     </a>
     <nav class="gnb" aria-label="주 메뉴">${nav}</nav>
     <div class="hd-right">
+      ${PARENT_A("btn line pa")}
       <a class="btn pri" href="consult.html">상담 신청</a>
       <button class="burger" id="burger" aria-label="메뉴 열기" aria-expanded="false" aria-controls="drawer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
-  <div class="drawer" id="drawer" hidden><div class="wrap">${nav}<a href="consult.html">상담 신청</a></div></div>
+  <div class="drawer" id="drawer" hidden><div class="wrap">${nav}${PARENT_A()}<a href="consult.html">상담 신청</a></div></div>
 </header>`;
 }
 
@@ -77,7 +81,7 @@ function footerHTML() {
   return `
 <footer><div class="wrap">
   <img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38" style="height:34px;width:auto">
-  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a><a href="privacy.html"><u>개인정보처리방침</u></a><a href="consult.html#faq">고객센터</a></div>
+  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a>${PARENT_A()}<a href="privacy.html"><u>개인정보처리방침</u></a><a href="consult.html#faq">고객센터</a></div>
   <div class="fl fl2"><a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 대비</a></div>
   <div class="ci">
     ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
