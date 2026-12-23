@@ -510,11 +510,13 @@ function parentLogin_(b) {
   if (!ku) { pLog_('login_fail'); return { ok: false, error: 'kakao' }; }
   var kh = pHash_('k:' + ku.id);
   // 12-03: 카카오계정 전화번호 = 학생 탭 보호자 번호면 그 학생들(형제 모두) 바로 연결. 번호·해시는 대조에만 쓰고 남기지 않음
+  var ask = false;                                               // 번호는 맞지만 재원 중이 아님(대기·퇴원) 또는 거절된 신청 → 화면이 「학원에 문의」
   var kt = '';                                                   // 카카오 번호 해시 — 가입표(15분)에만, 확인 기다림 줄의 「같음·다름」 표시용
   if (ku.tel) {
     var th = pHash_('t:' + ku.tel); ku.tel = ''; kt = th;
     pRowsT_('학생').forEach(function (r) {
-      if (r['상태'] !== '퇴원' && r['보호자번호해시'] && r['보호자번호해시'] === th) { pLinkAdd_(kh, r['학생코드'], '카카오번호'); pLog_('link_kakao'); }
+      if (!r['보호자번호해시'] || r['보호자번호해시'] !== th) return;
+      if (pIn_(r)) { pLinkAdd_(kh, r['학생코드'], '카카오번호'); pLog_('link_kakao'); } else ask = true;
     });
     th = '';
   }
@@ -522,8 +524,10 @@ function parentLogin_(b) {
   if (codes.length) { pTouchLinks_(kh); pLog_('login_ok'); var so = pSession_(kh, codes); so.ch = ku.ch || {}; so.chIds = pChannelIds_(); return so; }
   var ticket = pRandom_();
   CacheService.getScriptCache().put('px_' + ticket, JSON.stringify({ k: kh, t: kt }), P_TICKET_SEC);
-  var waiting = pRowsT_('회원신청').some(function (r) { return r['카카오해시'] === kh && r['상태'] === '기다림'; });   // 이미 낸 신청이 확인을 기다림
-  return { ok: false, error: 'need_register', wait: waiting, ticket: ticket, ch: ku.ch || {}, chIds: pChannelIds_() };
+  var mineW = pRowsT_('회원신청').filter(function (r) { return r['카카오해시'] === kh; });
+  var waiting = mineW.some(function (r) { return r['상태'] === '기다림'; });   // 이미 낸 신청이 확인을 기다림
+  if (mineW.some(function (r) { return r['상태'] === '거둠'; })) ask = true;
+  return { ok: false, error: 'need_register', wait: waiting, ask: ask && !waiting, ticket: ticket, ch: ku.ch || {}, chIds: pChannelIds_() };
 }
 
 /* 확인 신청(12-23 원장님 「학부모인 사람만 권한」): 바로 열리는 길은 로그인 때 카카오가 확인한 번호 = 학생 탭 보호자 번호 하나뿐.
@@ -571,9 +575,9 @@ function pWaitMail_(list) {
   if (n >= 30) return;
   c.put(k, String(n + 1), 21600);
   try {
-    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL, subject: '[학부모 화면] 확인 기다림 ' + list.length + '명',
+    MailApp.sendEmail({ to: prop_('NOTIFY_EMAIL') || DEFAULT_EMAIL, subject: '[학부모 화면] 학부모 신청 ' + list.length + '명',
       body: '카카오 번호가 학원 기록의 보호자 번호와 달라 확인을 기다립니다.\n\n' + list.map(function (x) { return '· ' + maskName_(x.name) + ' 학생 (' + x.grade + ')'; }).join('\n') +
-            '\n\n전화로 보호자님이 맞는지 확인하신 뒤 아래에서 허가해 주세요. 허가하면 그 카카오 계정에 성적도 열립니다.\nhttps://theonemathsci.com/member-admin.html\n\n시각: ' + fmt_(new Date()) });
+            '\n\n전화로 보호자님이 맞는지 확인하신 뒤 아래에서 「승인」을 눌러 주세요. 승인하면 그 카카오 계정에 성적도 열립니다.\nhttps://theonemathsci.com/member-admin.html\n\n시각: ' + fmt_(new Date()) });
   } catch (err) { console.error('wait mail'); }
 }
 
@@ -596,7 +600,7 @@ function parentData_(b) {
   var st = pRowsT_('학생').filter(function (r) { return r['학생코드'] === sc; })[0];
   // 12-04 학생코드를 바꾼 뒤 옛 세션(옛 코드)이면: 연결은 살아 있으니 「다시 로그인」으로(「자료 없음」 아님)
   if (!st && pLinkedCodes_(sess.k).length) return { ok: false, error: 'session' };
-  if (!st || st['상태'] === '퇴원') return { ok: false, error: 'gone' };
+  if (!st || !pIn_(st)) return { ok: false, error: 'gone' };
   if (pLinkedCodes_(sess.k).indexOf(sc) < 0) return { ok: false, error: 'session' };   // 12-23 허가를 거두면 열려 있던 화면도 바로 닫힘
   var mine = function (tab) { return pRowsT_(tab).filter(function (r) { return r['학생코드'] === sc; }); };
   var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
@@ -750,9 +754,11 @@ function pFlush_() {
   }
   if (P_REQ.alim && P_REQ.alim.length) atFlush_();      // 12-03 알림톡: 요청 끝에 한 번에
 }
+// 12-23 원장님 「재원생에게만 열어두자」: 학부모에게 여는 것은 「수강」 인 학생만. 휴원(명단의 「대기」)·퇴원은 닫힘. 정산·출석부가 쓰는 「퇴원 아님」 과는 따로
+function pIn_(r) { var s = String((r || {})['상태'] || '').trim(); return s === '수강' || s === '재원'; }
 function pLinkedCodes_(kh) {
   var live = {};
-  pRowsT_('학생').forEach(function (r) { if (r['상태'] !== '퇴원') live[r['학생코드']] = 1; });
+  pRowsT_('학생').forEach(function (r) { if (pIn_(r)) live[r['학생코드']] = 1; });
   var out = [];
   pRowsT_('연결').forEach(function (r) {
     if (r['카카오해시'] === kh && r['상태'] === '사용' && live[r['학생코드']] && out.indexOf(r['학생코드']) < 0) out.push(r['학생코드']); });
@@ -2765,7 +2771,7 @@ function adminLinks_(b) {
     var me = tMe_((b || {}).token);
     if (!me) return { ok: false, error: 'session' };
     if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
-    return { ok: true, links: aLinks_() };
+    return { ok: true, links: aLinks_(), wait: pRowsT_('회원신청').filter(function (r) { return r['상태'] === '기다림'; }).length };   // wait = 「학부모 신청 확인」 단추에 보일 수
   } finally { console.timeEnd('admin_links'); P_REQ.on = false; }
 }
 function aId_(v) { v = String(v || '').trim(); return /^[\w-]{10,}$/.test(v) ? v : ''; }
@@ -3462,13 +3468,13 @@ function mStatus_(r, us) {
 function mStuMap_() { var m = {}; pRowsT_('학생').forEach(function (r) { if (r['학생코드']) m[String(r['학생코드'])] = r; }); return m; }
 // 「학생」 탭 맨 끝 「허가메모」 칸(사람이 적음 — 코드엔 이름·까닭을 적지 않음). 글이 있으면 관리 화면에 그대로 보이고 원장만 허가
 function mHold_(s) { return s ? String(s['허가메모'] || '').trim() : ''; }
-function mLive_(r) { var c = String(r['학생코드'] || ''); if (!c) return false; var s = mStuMap_()[c]; return !!s && s['상태'] !== '퇴원'; }
+function mLive_(r) { var c = String(r['학생코드'] || ''); if (!c) return false; var s = mStuMap_()[c]; return !!s && pIn_(s); }
 /* 「학생」 탭과 대조: 이름(해시)·학년(기수는 P_COHORT)·학교(pSchool_, 과고 합격 예정 기수는 안 봄), 퇴원 아님.
  * 보호자 번호 해시까지 맞는 줄이 하나면 sure(재원생확인). 아니면 이름·학교·학년으로 딱 한 줄일 때만 재원생(sure 아님). 둘 이상이면 null */
 function mStudent_(rows, name, school, grade, tel) {
   var nh = pHash_('n:' + pName_(name)), sc = pSchool_(school), th = /^01\d{8,9}$/.test(tel) ? pHash_('t:' + tel) : '';
   var c = rows.filter(function (r) {
-    if (r['상태'] === '퇴원' || r['이름해시'] !== nh || pGradeNow_(r['학년']) !== grade) return false;
+    if (!pIn_(r) || r['이름해시'] !== nh || pGradeNow_(r['학년']) !== grade) return false;
     var preIn = /^\d{2}기$/.test(pGrade_(r['학년'])) && /^중/.test(pGradeNow_(r['학년']));
     return preIn || pSchool_(r['학교']) === sc;
   });
@@ -3561,10 +3567,10 @@ function mAdminRows_() {
       var m = mStudent_(stuRows, r['학생이름'], r['학교'], pGrade_(r['학년']), pTel_(r['보호자휴대폰']));
       if (m) { mPut_(hit, { 학생코드: cTxt_(m.code), 재원생: true, 재원생확인: m.sure }); code = m.code; }
     }
-    var s = code ? stu[code] : null, gone = !!s && s['상태'] === '퇴원';
+    var s = code ? stu[code] : null, gone = !!s && s['상태'] === '퇴원', here = !!s && pIn_(s);
     if (gone && !pDay_(s['퇴원일']) && !r['퇴원본때']) mPut_(hit, { 퇴원본때: new Date() });
     out.push({ id: String(r['id']), 신청시각: mT_(r['신청시각']), 학생이름: String(r['학생이름'] || ''), 학교: String(r['학교'] || ''), 학년: String(r['학년'] || ''),
-               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 카카오번호: String(r['카카오번호'] || ''), 허가메모: mHold_(s), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
+               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 카카오번호: String(r['카카오번호'] || ''), 허가메모: mHold_(s), 재원생: here, 재원생확인: here && mB_(r['재원생확인']), 대기: !!s && !gone && !here,
                퇴원: gone, 퇴원한때: gone ? (pDay_(s['퇴원일']) || mT_(r['퇴원본때'])) : '', 소식동의: mB_(r['소식동의']), 소식동의한때: mT_(r['소식동의한때']),
                소식거둔때: mT_(r['소식거둔때']), 소식알린때: mT_(r['소식알린때']), 상태: M_ST.indexOf(String(r['상태'])) >= 0 ? String(r['상태']) : '기다림',
                허가한때: mT_(r['허가한때']), 허가한사람: String(r['허가한사람'] || ''), 거둔때: mT_(r['거둔때']), 거둔까닭: String(r['거둔까닭'] || '') });

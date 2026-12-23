@@ -89,6 +89,14 @@
     <div class="row"><button type="button" class="lnk" id="p-again">자녀 정보 다시 적기</button><button type="button" class="lnk" id="p-waitout">처음 화면으로</button></div>
   </section>
 
+  <!-- 재원 중이 아니거나 거절된 분: 아무것도 열지 않음 -->
+  <section class="box" id="p-ask" hidden>
+    <h2>학원에 문의해 주세요</h2>
+    <p>지금은 이 카카오 계정으로 열 수 있는 자료가 없습니다. 재원생 보호자님께만 열어 드리는 화면입니다.</p>
+    <p><a class="btn pri" href="tel:0529151321">학원 전화 052-915-1321</a></p>
+    <div class="row"><button type="button" class="lnk" id="p-askform">자녀 정보 적기</button><button type="button" class="lnk" id="p-askout">처음 화면으로</button></div>
+  </section>
+
   <!-- 2. 처음 한 번: 가입(학원 기록과 맞춤) — 형제는 「학생 더하기」 -->
   <section class="box" id="p-link" hidden>
     <div class="row in-row"><span>카카오로 로그인됨</span><span class="sp" style="flex:1"></span><button type="button" class="lnk" id="p-out2">로그아웃</button></div>
@@ -162,6 +170,7 @@
     $("p-link").hidden = which !== "link";
     $("p-main").hidden = which !== "main";
     $("p-wait").hidden = which !== "wait";
+    $("p-ask").hidden = which !== "ask";
     $("p-taste").hidden = which !== "login" || !$("p-taste").innerHTML;
   }
 
@@ -189,7 +198,7 @@
       const r = await apiPost({ action: "parent_login", code: q.get("code") || "" }, 40000);
       if (r.ok) return signedIn(r);
       if (r.error === "need_register") { ss.del("p_token"); acts = null; actsFor = "";   // 같은 탭에서 앞에 보던 다른 계정 화면은 닫음
-        keepCh(r); ticket = r.ticket; say("p-msg", ""); $("p-again").hidden = false; if (r.wait) show("wait"); else openRegister("first"); return; }
+        keepCh(r); ticket = r.ticket; say("p-msg", ""); $("p-again").hidden = false; if (r.wait) show("wait"); else if (r.ask) show("ask"); else openRegister("first"); return; }
       say("p-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
     } catch (e) { say("p-msg", "연결이 늦습니다. 「카카오로 로그인」을 다시 눌러 주세요."); }   // 카카오 code 는 한 번만 쓸 수 있어 로그인부터 다시
   }
@@ -220,8 +229,8 @@
   }
   $("p-addkid").onclick = () => { if ($("p-kids").children.length < 4) { $("p-kids").appendChild(kidBlock($("p-kids").children.length + 1)); } else say("p-link-msg", "한 번에 네 명까지 넣을 수 있습니다."); };
   $("p-more").onclick = () => openRegister();
-  $("p-again").onclick = () => openRegister("first");
-  $("p-waitout").onclick = () => { ticket = null; if (ss.get("p_token")) load(); else show("login"); };
+  $("p-again").onclick = $("p-askform").onclick = () => openRegister("first");
+  $("p-waitout").onclick = $("p-askout").onclick = () => { ticket = null; if (ss.get("p_token")) load(); else show("login"); };
   $("p-skip").onclick = () => load();                     // 로그인한 채 형제 더하기(토큰으로)
   $("p-link-form").onsubmit = async ev => {
     ev.preventDefault();

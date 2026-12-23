@@ -9,7 +9,9 @@
     { g: "seminar", h: "설명회 신청" },
     { g: "ext", h: "외부 서비스" }
   ];
+  const APPLY = { g: "site", t: "학부모 신청 확인", u: "member-admin.html", n: "번호가 다른 학부모 승인 · 거절" };
   const STATIC = [
+    APPLY,
     { g: "site", t: "상담 신청 · 후기 관리", u: "admin.html", n: "관리 비밀번호" },
     { g: "site", t: "수강 상담 기록", u: "counsel.html" },
     { g: "site", t: "수강료 정산", u: "fee.html" },
@@ -47,7 +49,7 @@
     document.head.appendChild(s);
   }
   function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; }
-  const okUrl = u => /^https:\/\/[^\s"'<>]+$/.test(u) || /^[a-z]+\.html$/.test(u);
+  const okUrl = u => /^https:\/\/[^\s"'<>]+$/.test(u) || /^[a-z-]+\.html$/.test(u);
 
   // 설명회 = js/data.js SEMINARS(이미 공개된 신청 설문) 중 2주 전 이후 것
   function seminars() {
@@ -102,7 +104,7 @@
       state = "loading"; draw();
       try {
         const r = await apiPost({ action: "admin_links", token: t }, 30000);
-        if (r && r.ok) { server = (r.links || []).filter(i => i && i.g && i.t); state = "ok"; }
+        if (r && r.ok) { server = (r.links || []).filter(i => i && i.g && i.t); state = "ok"; if (typeof r.wait === "number") { APPLY.t = "학부모 신청 확인" + (r.wait ? " (대기중 " + r.wait + ")" : ""); if (o.onWait) o.onWait(r.wait); } }
         else { state = "fail"; err = ERR[r && r.error] || "주소를 받지 못했습니다. 다시 열어 주세요."; }
       } catch (e) { state = "fail"; err = "서버에 닿지 않습니다. 다시 열어 주세요."; }
       draw();
