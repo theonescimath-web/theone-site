@@ -10,7 +10,7 @@
  *   학부모 화면(parent.html)용 KAKAO_REST_KEY · KAKAO_CLIENT_SECRET · KAKAO_REDIRECT_URI · PARENT_SHEET_ID · PARENT_SALT — 맨 아래 「학부모 화면」 참고
  *   선생님 출석부(teacher.html)용 KAKAO_TEACHER_REDIRECT_URI (나머지는 학부모 것과 같이 씀) — 맨 아래 「선생님 전자 출석부」 참고
  *   카카오 알림톡(솔라피) SOLAPI_KEY · SOLAPI_SECRET · SOLAPI_PFID · SOLAPI_FROM · ALIMTALK_TPL_* · ALIMTALK_ON · ALIMTALK_TEST_TO — 맨 아래 「카카오 알림톡」 참고
- *   입시 자료실(join·activities·library·member-admin.html)용 KAKAO_MEMBER_REDIRECT_URI · MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID · OPS_DB_SHEET_ID · PROMO_OPTOUT — 맨 아래 「입시 자료실」 참고
+ *   활동 모음(join·activities·member-admin.html)용 KAKAO_MEMBER_REDIRECT_URI · MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID · OPS_DB_SHEET_ID · PROMO_OPTOUT — 맨 아래 「입시 자료실」 참고
  * 설치 방법: 같은 폴더 설치.md
  */
 
@@ -74,7 +74,7 @@ function doGet(e) {
     if (action === 'parent_config') return out_(parentConfig_());
     if (action === 'teacher_config') return out_(teacherConfig_());
     if (action === 'member_config') return out_(memberConfig_());   // 12-22 입시 자료실 카카오 설정(REST 키·리다이렉트만)
-    if (action === 'member_taste') return out_(memberTaste_());     // 12-22 입시 자료실 맛보기(책 10권 · 이달의 활동 1개)
+    if (action === 'member_taste') return out_(memberTaste_());     // 활동 모음 맛보기(이달의 활동 1개)
     return out_({ ok: true, service: 'theone-site' });
   } catch (err) {
     console.error(err);
@@ -3303,7 +3303,7 @@ function stuSiblingCheck_run() {
 }
 
 
-/* ══ 입시 자료실 (activities.html · library.html · join.html · member-admin.html) — 12-22 합침(WIN 작업③) ══════════════
+/* ══ 활동 모음 (activities.html · join.html · member-admin.html) — 12-22 합침(WIN 작업③) ══════════════
  * 지침: 로컬 지침/작업지침/회원자료실.md · 서버 약속: 검수/회원자료실_1214/결과/고친점.md 「서버(앱스 스크립트)에 만들 것」 + 12-15 절들.
  * 흐름: join.html 카카오 로그인(리다이렉트 KAKAO_MEMBER_REDIRECT_URI) → member_login(code)
  *   → 「회원신청」 줄이 있으면 세션(mt_ 2시간), 없으면 가입표(mx_ 15분, 카카오 회원 해시만)
@@ -3312,11 +3312,11 @@ function stuSiblingCheck_run() {
  *      맞으면 「학생」 탭(퇴원 아님)과 이름·학교·학년(+보호자 번호 해시)으로 대조해 재원생·재원생확인을 적음. 결과는 늘 같은 꼴(재원생 여부 안 알림).
  *   → 원장·실장이 member-admin.html(출석부 세션 t_token)에서 허가. 허가 때 서버가 채널(ADDED)·재원생을 다시 봄.
  *   → member_data: 줄 때마다 ① 채널 ADDED(로그인 때 값) ② 재원생(학생 탭, 퇴원 아님) ③ 허가 셋 다 보고 전체 자료를 줌.
- *   → member_data part:'acts'(12-23 원장님 「가입까지 열도록」): 활동 모음은 가입 신청만 끝나면 바로 전부(허가 전이면 limited:true). 책·이수 인원·순위는 12-23 부터 아무에게도 안 줌. 거둠·탈퇴·허가 뒤 퇴원은 안 줌.
- * 시트(「학부모용」 파일 = PARENT_SHEET_ID, 탭 꼴은 PH): 회원신청 · 활동 · 자료실_프로그램 · 자료실_전국 · 자료실_책 · 자료실_설정.
+ *   → member_data part:'acts'(12-23 원장님 「가입까지 열도록」): 활동 모음은 가입 신청만 끝나면 바로 전부(허가 전이면 limited:true). list 는 허가된 재원생 학부모에게만. 거둠·탈퇴·허가 뒤 퇴원은 안 줌.
+ * 시트(「학부모용」 파일 = PARENT_SHEET_ID, 탭 꼴은 PH): 회원신청 · 활동 · 자료실_프로그램 · 자료실_전국 · 자료실_목록 · 자료실_설정.
  *   휴대폰 원문은 「회원신청」 보호자휴대폰 칸에만(관리 화면에만 보임). 카카오 전화번호는 어디에도 남기지 않음(시트·캐시·로그 없음).
  *   기록 탭엔 종류·시각만(m_login_ok …).
- * 자료(활동·프로그램·전국 행사·책 864권)는 공개 html·js 에 없음 — 편집기에서 memberSeed_run 으로 처음 한 번 넣음(드라이브 JSON 파일).
+ * 자료(활동·프로그램·전국 행사·목록)는 공개 html·js 에 없음 — 편집기에서 memberSeed_run 으로 처음 한 번 넣음(드라이브 JSON 파일).
  * 스크립트 속성(값은 코드에 없음): KAKAO_REST_KEY · KAKAO_CLIENT_SECRET(학부모와 같음) · KAKAO_MEMBER_REDIRECT_URI(https://theonemathsci.com/join.html) ·
  *   PARENT_SHEET_ID · PARENT_SALT(학부모와 같음) · MEMBER_SEED_FILE_ID · MEMBER_TASTE_FILE_ID(처음 자료 넣기 때만) ·
  *   OPS_DB_SHEET_ID · PROMO_OPTOUT(학원 운영 DB·홍보 — 아래 code_member_db 조각).
@@ -3329,7 +3329,7 @@ PH['회원보관'] = PH['회원신청'].concat(['옮긴때', '옮긴까닭']);  
 PH['활동'] = ['ID', '이름', '공개', '자료', '고친때', '누가'];                                   // 자료 = 활동 하나(JSON). 공개 칸 「아니오」면 숨김(손으로 바꿔도 됨)
 PH['자료실_프로그램'] = ['ID', '활동id', '제목', '상태', '안내창주소', '자료', '고친때', '누가'];   // ID = P + 통합예약 번호. 활동id·제목·상태·안내창주소 칸이 자료(JSON)보다 앞섬 — 손으로 고쳐도 됨. 제목 빈 줄은 안 보임
 PH['자료실_전국'] = ['ID', '자료'];
-PH['자료실_책'] = ['ID', '자료'];
+PH['자료실_목록'] = ['ID', '자료'];
 PH['자료실_설정'] = ['키', '값', '고친때'];                                                   // v · checked · minRead · rank · taste_books · taste_month
 CR_PLAIN.push('회원신청');   // 학생코드를 바꿀 때(codeRemap) 자료실 신청 줄도 같이 — 아니면 허가된 회원이 「퇴원」처럼 보임
 var M_ST = ['기다림', '허가', '거둠'];
@@ -3603,7 +3603,7 @@ function mAdminUpdate_(b, me) {
   return { ok: true, rows: mAdminRows_() };
 }
 
-/* ── 자료(활동·프로그램·전국·책) ── */
+/* ── 자료(활동·프로그램·전국·목록) ── */
 function mJ_(v, d) { try { var o = JSON.parse(String(v || '')); return o == null ? d : o; } catch (err) { return d; } }
 function mSet_() { var o = {}; pRowsT_('자료실_설정').forEach(function (r) { o[String(r['키'])] = r['값']; }); return o; }
 function mOpen_(v) { return !/^(아니오|false|숨김|0)$/i.test(String(v == null ? '' : v).trim()); }
@@ -3622,7 +3622,7 @@ function mProgs_() {
     return p;
   }).filter(function (p) { return p.제목; });
 }
-function mPayloadBuild_(kind) {                                 // 'open' = 허가 전 회원(limited:true). 책·순위는 늘 빈 목록
+function mPayloadBuild_(kind) {                                 // 'open' = 허가 전 회원(limited:true).
   var set = mSet_(), acts = mActs_(false);
   if (!acts.length) return null;                                // 아직 memberSeed_run 전
   acts.forEach(function (a) { delete a.공개; });
@@ -3631,6 +3631,10 @@ function mPayloadBuild_(kind) {                                 // 'open' = 허�
   mClean_(acts); mClean_(progs);                                 // 학생부에서 나온 수는 시트에 남아 있어도 내보내지 않음(12-23 원장님, 초·중등교육법 학생부 영업 이용 금지)
   var o = { ok: true, v: String(set.v || ''), checked: mJ_(set.checked, {}), minRead: Number(set.minRead) || 1,
             activities: acts, programs: progs, national: parse('자료실_전국'), books: [], rank: [] };
+  if (kind !== 'open') {                                         // 확인된 재원생 학부모(허가)에게만. 새 꼴(t·id)인 줄만 — 옛 꼴은 안 내보냄
+    var li = mClean_(parse('자료실_목록')).filter(function (x) { return x.t && x.id; });
+    if (li.length) o.list = Object.assign({}, mJ_(set.list, {}), { items: li });
+  }
   if (kind === 'open') o.limited = true;
   return o;
 }
@@ -3651,7 +3655,7 @@ function mPayload_(kind) {
   return pl;
 }
 function mCacheDrop_() { var c = CacheService.getScriptCache(); ['mz_pl_n', 'mz_pl_acts_n', 'mz_pl_open_n', 'mz_taste'].forEach(function (k) { c.remove(k); }); }
-/* 공개 맛보기(doGet): 책 10권 + 이번 달 활동 1개(설정 taste_month 의 달 → 활동 id, 숨긴 활동이면 없음) */
+/* 공개 맛보기(doGet): 이번 달 활동 1개(설정 taste_month 의 달 → 활동 id, 숨긴 활동이면 없음) */
 function mClean_(L) { L.forEach(function (x) { ['이수인원', '생기부_근거', '읽은인원', '기재인원'].forEach(function (k) { delete x[k]; }); }); return L; }
 function memberTaste_() {
   if (!prop_('PARENT_SHEET_ID')) return { ok: false, error: 'not_ready' };
@@ -3734,7 +3738,7 @@ function mProgAdd_(b, me) {
 
 /* 편집기에서 처음 한 번(▶ memberSeed_run): 드라이브의 공개용 자료 JSON 두 개를 시트 탭에 넣음.
  *   MEMBER_SEED_FILE_ID = member_payload_v9.json 을 theonescimath 드라이브에 올린 파일 ID · MEMBER_TASTE_FILE_ID = member_taste_v9.json
- *   memberSeed_run: 활동·자료실_프로그램 탭은 비었을 때만 채움(관리 화면에서 고친 것 지킴) · 전국·책·설정은 늘 새로.
+ *   memberSeed_run: 활동·자료실_프로그램 탭은 비었을 때만 채움(관리 화면에서 고친 것 지킴) · 전국·목록·설정은 늘 새로.
  *   memberSeedAll_run: 활동·프로그램도 덮음(먼저 「탭이름_백업_날짜」 탭으로 사본). 로그엔 줄 수만. */
 function memberSeed_(force) {
   var pid = prop_('MEMBER_SEED_FILE_ID'), tid = prop_('MEMBER_TASTE_FILE_ID');
@@ -3759,9 +3763,9 @@ function memberSeed_(force) {
     ['활동id', '제목', '상태', '안내창주소'].forEach(function (k) { delete q[k]; });
     return { ID: m ? 'P' + m[2] : 'P' + pRandom_().slice(0, 8), 활동id: p.활동id, 제목: cTxt_(p.제목), 상태: cTxt_(p.상태), 안내창주소: p.안내창주소 || '', 자료: J(q), 고친때: now, 누가: '처음 자료' }; }), force ? false : true);
   put('자료실_전국', (pay.national || []).map(function (x) { return { ID: x.id, 자료: J(x) }; }));
-  put('자료실_책', pay.books.map(function (x) { return { ID: x.id, 자료: J(x) }; }));
+  put('자료실_목록', pay.books.map(function (x) { return { ID: x.id, 자료: J(x) }; }));
   put('자료실_설정', [{ 키: 'v', 값: cTxt_(pay.v || ''), 고친때: now }, { 키: 'checked', 값: J(pay.checked || {}), 고친때: now }, { 키: 'minRead', 값: Number(pay.minRead) || 1, 고친때: now },
-                     { 키: 'rank', 값: J(pay.rank || []), 고친때: now }, { 키: 'taste_books', 값: J(taste.books), 고친때: now }, { 키: 'taste_month', 값: J(taste.month || {}), 고친때: now }]);
+                     { 키: 'rank', 값: J(pay.rank || []), 고친때: now }, { 키: 'list', 값: J(pay.list || {}), 고친때: now }, { 키: 'taste_books', 값: J(taste.books), 고친때: now }, { 키: 'taste_month', 값: J(taste.month || {}), 고친때: now }]);
   pSheet_('회원신청');
   mCacheDrop_();
   console.log('입시 자료실 자료 넣음: ' + JSON.stringify(out));
@@ -3770,7 +3774,7 @@ function memberSeed_(force) {
 /* 12-23 여는 날 한 번(▶ memberSetup_run): 비밀값 없음 — 가입 화면 주소와 자료 파일 번호만 속성에 넣고, 탭을 만들고, 자료를 넣음.
  *   자료 파일 두 개는 「선생님 출력」 폴더(OUT_FOLDER_ID)에 올려 둔 것을 이름으로 찾음(딱 하나씩일 때만).
  *   닫기 = memberOff_run: 주소 속성만 지워 화면이 「준비 중」 이 됨(회원 줄·자료는 그대로). 다시 열기 = memberSetup_run. */
-var M_REDIRECT = 'https://theonemathsci.com/join.html', M_SEED_NAMES = ['member_payload_v12.json', 'member_taste_v12.json'];
+var M_REDIRECT = 'https://theonemathsci.com/join.html', M_SEED_NAMES = ['member_payload_v13.json', 'member_taste_v13.json'];
 function memberSetup_run() {
   var dir = DriveApp.getFolderById(prop_('OUT_FOLDER_ID')), ids = M_SEED_NAMES.map(function (nm) {
     var it = dir.getFilesByName(nm), f = it.hasNext() ? it.next() : null;

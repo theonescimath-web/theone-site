@@ -118,6 +118,20 @@
         `<div class="tags">${MZ.sgTag(a.생기부)}</div><div style="font-size:14.5px;margin-top:4px">${E(s.t)}</div></div>${go(a, s)}</div>`; }).join("");
     return h;
   }
+  /* 확인된 재원생 학부모에게만 서버가 주는 목록(list) — 제목·글도 서버 값만 씀 */
+  let lg = "전체", lr = false, lq = "";
+  const card2 = x => `<div class="k${x.r ? " rc" : ""}">${x.r && D.list.rec ? `<div class="tags" style="margin:0"><span class="rb">${E(D.list.rec)}</span></div>` : ""}<h3>${E(x.t)}</h3><div class="m">${E(x.m)}</div>` +
+    (x.p || []).map(p => `<p>${E(p)}</p>`).join("") + (x.n || []).map(n => `<p class="x"><b>${E(n[0])}</b><br>${E(n[1])}</p>`).join("") +
+    ((x.d || []).length ? `<details><summary>요약 더 보기</summary>${x.d.map(p => `<p>${E(p)}</p>`).join("")}</details>` : "") + (x.w ? `<p style="margin:12px 0 0"><span class="out">${E(x.w)}</span></p>` : "") +
+    (x.a || []).map(a => U(a[1]) ? `<a class="go l" style="margin-top:12px" target="_blank" rel="noopener" href="${E(U(a[1]))}">${E(a[0])}</a>` : "").join(" ") + "</div>";
+  function extra() {
+    const V = D.list.items, G = [...new Set(V.map(x => x.g))];
+    const L = V.filter(x => (lg === "전체" || x.g === lg) && (!lr || x.r) && (!lq || (x.t + " " + x.m).includes(lq)));
+    return `<h2>${E(D.list.title)}</h2><p class="sub">${E(D.list.note)}</p><input type="search" id="lq" placeholder="제목이나 저자 찾기" aria-label="목록 찾기" value="${E(lq)}">` +
+      '<div class="fl" style="margin-top:8px"><b>갈래</b>' + chips("lg", ["전체", ...G].map(g => [g, g]), lg) + "</div>" +
+      (D.list.rec ? '<div class="fl"><b>보기</b>' + chips("lr", [["", "전체"], ["1", D.list.rec]], lr ? "1" : "") + "</div>" : "") +
+      `<p class="m">${L.length}권</p><div class="g">${L.map(card2).join("")}</div>`;
+  }
   function draw() {
     let h = '<div class="w">' + MZ.bar("a", D) + '<h1>창체 활동 모음</h1><p class="sub">울산에서 중·고등학생이 신청할 수 있는 활동을 모았습니다. 단추를 누르면 기관의 신청 쪽이 새 창으로 열리고, 신청은 기관 사이트에서 직접 합니다.</p>' + `<div class="note">${E(MZ.NOTICE)}</div>`;
     if (D.taste) {
@@ -125,19 +139,19 @@
       h += MZ.why === "off" ? "" : MZ.lock("울산 활동 전부와 신청 일정 · 전국 과학 행사를 보시려면", "카카오로 가입하시면 바로 모두 보실 수 있습니다.");
     } else {
       if (D.limited) h += '<div class="note">가입해 주셔서 고맙습니다. 이제 활동을 모두 보실 수 있습니다. <a href="join.html">내 신청 보기</a></div>';
-      h += `<div class="tabs2" style="margin:18px 0 0"><div class="in"><button type="button" class="tab ${tab === "u" ? "s" : ""}" data-t="u">울산 창체 활동</button><button type="button" class="tab ${tab === "n" ? "s" : ""}" data-t="n">전국 과학 행사 · 탐구 주제 찾기용</button></div></div>`;
-      h += tab === "n" ? national() : ulsan();
+      h += `<div class="tabs2" style="margin:18px 0 0"><div class="in"><button type="button" class="tab ${tab === "u" ? "s" : ""}" data-t="u">울산 창체 활동</button><button type="button" class="tab ${tab === "n" ? "s" : ""}" data-t="n">전국 과학 행사 · 탐구 주제 찾기용</button>${D.list ? `<button type="button" class="tab ${tab === "x" ? "s" : ""}" data-t="x">${E(D.list.tab)}</button>` : ""}</div></div>`;
+      h += tab === "n" ? national() : tab === "x" && D.list ? extra() : ulsan();
     }
     $.innerHTML = h + "</div>";
   }
   document.addEventListener("click", e => {
     const t = e.target.closest("button"); if (!t || !$.contains(t)) return; const d = t.dataset;
     if (d.t) { tab = d.t; history.replaceState(null, "", tab === "n" ? "#national" : location.pathname + location.search); }
-    else if (d.k === "pst") pst = d.x; else if (d.k === "mo") mo = +d.x; else if (d.k === "fi") fi = d.x; else if (d.k === "gr") gr = d.x; else if (d.k === "how") how = d.x;
+    else if (d.k === "pst") pst = d.x; else if (d.k === "mo") mo = +d.x; else if (d.k === "fi") fi = d.x; else if (d.k === "gr") gr = d.x; else if (d.k === "lg") lg = d.x; else if (d.k === "lr") lr = !!d.x; else if (d.k === "how") how = d.x;
     else if (d.k === "ns") ns = d.x; else if (d.k === "nk") nk = d.x; else return;
     const y = scrollY; draw(); scrollTo(0, y);
   });
-  document.addEventListener("change", e => { if (e.target.id === "q") { q = e.target.value.trim(); draw(); } });
+  document.addEventListener("change", e => { if (e.target.id === "q") { q = e.target.value.trim(); draw(); } else if (e.target.id === "lq") { lq = e.target.value.trim(); draw(); } });
   MZ.load("acts").then(r => { D = r; draw(); });
 })();
 </script>
