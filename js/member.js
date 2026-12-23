@@ -1,6 +1,6 @@
-/* 입시 자료실(창체 활동 모음 · 추천 도서) 공통 — 12-15 MAT
+/* 창체 활동 모음 공통 — 12-15 MAT
    - 전체 자료는 이 파일에 없음. 서버(앱스 스크립트 member_*)가 허가를 확인한 뒤에만 보냄(지침 「지킬 것」).
-   - 공개 맛보기(책 10권 · 이달의 활동 1개)도 서버 member_taste 로 받음.
+   - 공개 맛보기(이달의 활동 1개)도 서버 member_taste 로 받음.
    - window.MZ_DEMO 가 있으면(견본 화면 만들 때만, 공개 사이트엔 없음) 서버 대신 그 자료를 씀.
    - 값은 모두 E() 로 막아서 넣음. 주소는 http(s) 만. */
 (function () {
@@ -67,15 +67,15 @@
   MZ.sg = v => /^적을 수 있음/.test(v || "") ? ["y", "생기부에 적을 수 있음 (학교장 승인)"] : /^학교에 확인/.test(v || "") ? ["q", "생기부 기재는 학교에 확인"] : v ? ["n", "생기부에는 적히지 않음 · 탐구 주제 찾기용"] : null;
   MZ.sgTag = v => { const s = MZ.sg(v); return s ? `<span class="sg ${s[0]}">${E(s[1])}</span>` : ""; };
   MZ.teacher = a => /담임|학생대표|동아리 선생님|합창단/.test(a.신청방법 || "");
-  MZ.lock = (what, how) => `<div class="lock"><b style="font-size:18px">${E(what)}</b><p>${E(how || "가입하신 뒤 학원에서 재원생인지 확인하면 전체를 보실 수 있습니다.")}</p><a class="go" href="join.html">학부모 가입하기</a></div>`;
-  MZ.why2 = () => MZ.why === "wait" ? `<div class="note">가입하셨습니다. 책은 학원에서 확인한 뒤 전체가 열리고, <a href="activities.html">창체 활동 모음</a>은 지금 보실 수 있습니다. <a href="join.html">내 신청 보기</a></div>` :
+  MZ.lock = (what, how) => `<div class="lock"><b style="font-size:18px">${E(what)}</b><p>${E(how || "카카오로 가입하시면 바로 모두 보실 수 있습니다.")}</p><a class="go" href="join.html">학부모 가입하기</a></div>`;
+  MZ.why2 = () => MZ.why === "wait" ? `<div class="note">가입하셨습니다. <a href="join.html">내 신청 보기</a></div>` :
                    MZ.why === "off" ? `<div class="note">지금은 맛보기만 보입니다. 궁금하신 점은 학원으로 문의해 주세요. <a href="join.html">내 신청 보기</a></div>` : "";
 
-  /* 위 띠: 자료실 두 화면 + 가입 */
+  /* 위 띠: 활동 모음 + 가입 */
   MZ.bar = (page, data) => {
     const me = data && !data.taste;
     const out = MZ.token() ? `<button class="tab" type="button" id="mz-out" style="margin-left:auto;font-weight:500">나가기</button>` : `<a class="tab" href="join.html" style="margin-left:auto">${me ? "내 신청" : "학부모 가입 · 로그인"}</a>`;
-    return `<nav class="tabs2" aria-label="입시 자료실"><div class="in"><a class="tab ${page == "a" ? "s" : ""}" href="activities.html">창체 활동 모음</a><a class="tab ${page == "b" ? "s" : ""}" href="library.html">읽은 책 · 추천 도서</a>${out}</div></nav>`;
+    return `<nav class="tabs2" aria-label="활동 모음"><div class="in"><a class="tab ${page == "a" ? "s" : ""}" href="activities.html">창체 활동 모음</a>${out}</div></nav>`;
   };
   document.addEventListener("click", async e => {
     if (e.target && e.target.id === "mz-out") { const t = MZ.token(); MZ.drop(); if (t) MZ.post({ action: "member_logout", token: t }); location.reload(); }

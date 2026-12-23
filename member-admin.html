@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>입시 자료실 관리 | 더원 수학·과학학원</title>
+<title>활동 모음 회원 관리 | 더원 수학·과학학원</title>
 <link rel="icon" href="img/mark128.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
@@ -34,7 +34,7 @@
   const ST = ["기다림", "허가", "거둠"], DEL = "지울 목록", RE = "다시 동의 받기";
   /* 소식(선택 동의, 12-15 원장님 「채널로만」·창구 C): 카카오톡 채널로만 보냄. 보낼 때 「(광고)」 머리 + 수신 거부 꼬리. 동의(또는 마지막 동의 알림)한 날 + 2년 → 「다시 동의 받기」 */
   const NEWS = "(광고) 더원 수학·과학학원 울산\n\n[여기에 소식 내용]\n\n▶ 소식을 그만 받으시려면 이 채팅방에 「소식 그만」이라고 보내 주세요(무료). 자료실 이용에는 영향이 없습니다.";   // 카카오톡 채널 글용 — 문자는 「홍보 문자」 탭이 머리·꼬리를 자동으로 붙임
-  const RENEW = "더원 수학·과학학원 울산입니다.\n\n보호자님은 [동의한 날] 입시 자료실 가입 때 설명회 등 학원 소식(광고)을 문자·카카오톡으로 받는 데 동의하셨습니다. 법에 따라 2년마다 동의 사실을 알려 드립니다.\n\n계속 받으시려면 따로 하실 일은 없습니다.\n그만 받으시려면 이 채팅방에 「소식 그만」이라고 보내 주세요(무료). 자료실 이용에는 영향이 없습니다.";
+  const RENEW = "더원 수학·과학학원 울산입니다.\n\n보호자님은 [동의한 날] 창체 활동 모음 가입 때 설명회 등 학원 소식(광고)을 문자·카카오톡으로 받는 데 동의하셨습니다. 법에 따라 2년마다 동의 사실을 알려 드립니다.\n\n계속 받으시려면 따로 하실 일은 없습니다.\n그만 받으시려면 이 채팅방에 「소식 그만」이라고 보내 주세요(무료). 자료실 이용에는 영향이 없습니다.";
   // 12-15 홍보 문자(WIN 1032): 받는 사람 = 「학원 운영 DB」 홍보 수신 동의 − 수신 거부(서버가 고름). 머리·꼬리는 서버 값(promo.head·tail)으로 자동
   const bytes = t => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 0);
   const night = () => { const h = MZ.now().getHours(); return h >= 21 || h < 8; };
@@ -141,7 +141,7 @@
   }
   async function loadPromo() { try { promo = await call({ action: "madmin_promo_list" }); } catch (e) { promo = { rows: [], err: 1 }; msg = "홍보 명단을 불러오지 못했습니다."; } draw(); }
   function draw() {
-    let h = '<div class="w"><div class="fl" style="margin-top:26px"><h1 style="margin:0;font-size:23px">입시 자료실 관리</h1><span style="flex:1"></span><a class="m" href="counsel.html">수강 상담 기록</a> · <a class="m" href="teacher.html">출석부</a></div>';
+    let h = '<div class="w"><div class="fl" style="margin-top:26px"><h1 style="margin:0;font-size:23px">활동 모음 회원 관리</h1><span style="flex:1"></span><a class="m" href="counsel.html">수강 상담 기록</a> · <a class="m" href="teacher.html">출석부</a></div>';
     if (gate) { $.innerHTML = h + `<div class="box">${E(gate)} <a href="teacher.html">출석부에서 로그인</a></div></div>`; return; }
     h += `<nav class="tabs2"><div class="in"><button type="button" class="tab ${tab === "mem" ? "s" : ""}" data-t="mem">회원 허가</button><button type="button" class="tab ${tab === "act" ? "s" : ""}" data-t="act">활동 관리</button><button type="button" class="tab ${tab === "promo" ? "s" : ""}" data-t="promo">홍보 문자</button></div></nav><div class="msg" role="status">${E(msg)}</div>`;
     $.innerHTML = h + (tab === "mem" ? mem() : tab === "promo" ? promoV() : act()) + "</div>";

@@ -3312,7 +3312,7 @@ function stuSiblingCheck_run() {
  *      맞으면 「학생」 탭(퇴원 아님)과 이름·학교·학년(+보호자 번호 해시)으로 대조해 재원생·재원생확인을 적음. 결과는 늘 같은 꼴(재원생 여부 안 알림).
  *   → 원장·실장이 member-admin.html(출석부 세션 t_token)에서 허가. 허가 때 서버가 채널(ADDED)·재원생을 다시 봄.
  *   → member_data: 줄 때마다 ① 채널 ADDED(로그인 때 값) ② 재원생(학생 탭, 퇴원 아님) ③ 허가 셋 다 보고 전체 자료를 줌.
- *   → member_data part:'acts'(12-23 원장님 「가입까지 열도록」): 활동 모음은 가입 신청만 끝나면 바로 전부(책 · 이수 인원 · 순위는 빼고 limited:true). 거둠·탈퇴·허가 뒤 퇴원은 안 줌.
+ *   → member_data part:'acts'(12-23 원장님 「가입까지 열도록」): 활동 모음은 가입 신청만 끝나면 바로 전부(허가 전이면 limited:true). 책·이수 인원·순위는 12-23 부터 아무에게도 안 줌. 거둠·탈퇴·허가 뒤 퇴원은 안 줌.
  * 시트(「학부모용」 파일 = PARENT_SHEET_ID, 탭 꼴은 PH): 회원신청 · 활동 · 자료실_프로그램 · 자료실_전국 · 자료실_책 · 자료실_설정.
  *   휴대폰 원문은 「회원신청」 보호자휴대폰 칸에만(관리 화면에만 보임). 카카오 전화번호는 어디에도 남기지 않음(시트·캐시·로그 없음).
  *   기록 탭엔 종류·시각만(m_login_ok …).
@@ -3438,7 +3438,7 @@ function mData_(b) {
   var s = mSessionGet_(b.token); if (!s) return { ok: false, error: 'session' };
   var hit = mFindId_(s.id); if (!hit || hit.r['카카오해시'] !== s.k) return { ok: false, error: 'session' };   // 지운 신청이면 다시 로그인
   var st = mStatus_(hit.r, s.ch), acts = b.part === 'acts';       // 줄 때마다 허가·재원생(학생 탭)·채널(로그인 때 값) 셋 다
-  if (acts && (st === 'ok' || st === 'wait')) {                  // 12-23 활동 모음: 가입만 끝나면 바로. 허가 전에는 이수 인원·순위 없이
+  if (acts && (st === 'ok' || st === 'wait')) {                  // 12-23 활동 모음: 가입만 끝나면 바로
     var pa = mPayload_(st === 'ok' ? 'acts' : 'open');
     if (!pa) return { ok: false, error: 'not_ready' };
     pLog_(st === 'ok' ? 'm_acts' : 'm_acts_open');
@@ -3622,15 +3622,15 @@ function mProgs_() {
     return p;
   }).filter(function (p) { return p.제목; });
 }
-function mPayloadBuild_(kind) {                                 // kind 없음 = 전체 · 'acts' = 책만 뺌 · 'open' = 책·이수 인원·순위 뺌(허가 전 회원)
+function mPayloadBuild_(kind) {                                 // 'open' = 허가 전 회원(limited:true). 책·순위는 늘 빈 목록
   var set = mSet_(), acts = mActs_(false);
   if (!acts.length) return null;                                // 아직 memberSeed_run 전
   acts.forEach(function (a) { delete a.공개; });
   var parse = function (tab) { return pRowsT_(tab).map(function (r) { return mJ_(r['자료'], null); }).filter(Boolean); };
   var progs = mProgs_();
-  if (kind === 'open') { acts.forEach(function (a) { delete a.이수인원; delete a.생기부_근거; }); progs.forEach(function (p) { delete p.이수인원; }); }
+  mClean_(acts); mClean_(progs);                                 // 학생부에서 나온 수는 시트에 남아 있어도 내보내지 않음(12-23 원장님, 초·중등교육법 학생부 영업 이용 금지)
   var o = { ok: true, v: String(set.v || ''), checked: mJ_(set.checked, {}), minRead: Number(set.minRead) || 1,
-            activities: acts, programs: progs, national: parse('자료실_전국'), books: kind ? [] : parse('자료실_책'), rank: kind === 'open' ? [] : mJ_(set.rank, []) };
+            activities: acts, programs: progs, national: parse('자료실_전국'), books: [], rank: [] };
   if (kind === 'open') o.limited = true;
   return o;
 }
@@ -3652,6 +3652,7 @@ function mPayload_(kind) {
 }
 function mCacheDrop_() { var c = CacheService.getScriptCache(); ['mz_pl_n', 'mz_pl_acts_n', 'mz_pl_open_n', 'mz_taste'].forEach(function (k) { c.remove(k); }); }
 /* 공개 맛보기(doGet): 책 10권 + 이번 달 활동 1개(설정 taste_month 의 달 → 활동 id, 숨긴 활동이면 없음) */
+function mClean_(L) { L.forEach(function (x) { ['이수인원', '생기부_근거', '읽은인원', '기재인원'].forEach(function (k) { delete x[k]; }); }); return L; }
 function memberTaste_() {
   if (!prop_('PARENT_SHEET_ID')) return { ok: false, error: 'not_ready' };
   var c = CacheService.getScriptCache(), hit = c.get('mz_taste');
@@ -3660,8 +3661,8 @@ function memberTaste_() {
   try {
     var set = mSet_(), mon = String(Number(Utilities.formatDate(new Date(), 'Asia/Seoul', 'M'))), id = String((mJ_(set.taste_month, {}) || {})[mon] || '');
     var act = mActs_(false).filter(function (a) { return a.id === id; })[0] || null;
-    if (act) { delete act.공개; delete act.이수인원; delete act.생기부_근거; }   // 누구나 보는 맛보기 — 이수 인원은 허가 뒤에만
-    var out = { ok: true, books: mJ_(set.taste_books, []), activity: act, minRead: Number(set.minRead) || 1 };
+    if (act) { delete act.공개; mClean_([act]); }
+    var out = { ok: true, books: [], activity: act, minRead: Number(set.minRead) || 1 };
     try { c.put('mz_taste', JSON.stringify(out), M_CACHE_SEC); } catch (err) { console.error('taste cache'); }
     return out;
   } finally { P_REQ.on = false; }
@@ -3769,7 +3770,7 @@ function memberSeed_(force) {
 /* 12-23 여는 날 한 번(▶ memberSetup_run): 비밀값 없음 — 가입 화면 주소와 자료 파일 번호만 속성에 넣고, 탭을 만들고, 자료를 넣음.
  *   자료 파일 두 개는 「선생님 출력」 폴더(OUT_FOLDER_ID)에 올려 둔 것을 이름으로 찾음(딱 하나씩일 때만).
  *   닫기 = memberOff_run: 주소 속성만 지워 화면이 「준비 중」 이 됨(회원 줄·자료는 그대로). 다시 열기 = memberSetup_run. */
-var M_REDIRECT = 'https://theonemathsci.com/join.html', M_SEED_NAMES = ['member_payload_v11.json', 'member_taste_v11.json'];
+var M_REDIRECT = 'https://theonemathsci.com/join.html', M_SEED_NAMES = ['member_payload_v12.json', 'member_taste_v12.json'];
 function memberSetup_run() {
   var dir = DriveApp.getFolderById(prop_('OUT_FOLDER_ID')), ids = M_SEED_NAMES.map(function (nm) {
     var it = dir.getFilesByName(nm), f = it.hasNext() ? it.next() : null;
@@ -3779,7 +3780,7 @@ function memberSetup_run() {
   var P = PropertiesService.getScriptProperties();
   P.setProperty('MEMBER_SEED_FILE_ID', ids[0]); P.setProperty('MEMBER_TASTE_FILE_ID', ids[1]);
   Object.keys(PH).filter(function (t) { return /^(회원신청|회원보관|활동|자료실_)/.test(t); }).forEach(function (t) { pSheet_(t); });
-  var out = memberSeed_(false);
+  var out = memberSeed_(true);                                    // 통째로 바꿔 넣음(먼저 「탭_백업_날짜」 사본)
   P.setProperty('KAKAO_MEMBER_REDIRECT_URI', M_REDIRECT);         // 자료가 들어간 뒤 맨 끝에 — 이때부터 가입 화면이 열림
   console.log('입시 자료실 열림: ' + memberReady_());
   return out;

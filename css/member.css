@@ -1,4 +1,4 @@
-/* 입시 자료실 · 창체 활동 모음 (12-15 MAT) — 기준 화면 `화면틀/홈페이지_화면틀_v4.html` 의 꼴·색·글꼴을 .mz 안에만 씀(사이트 공통 꼴과 겹치지 않게) */
+/* 창체 활동 모음 (12-15 MAT) — 기준 화면 `화면틀/홈페이지_화면틀_v4.html` 의 꼴·색·글꼴을 .mz 안에만 씀(사이트 공통 꼴과 겹치지 않게) */
 .mz{font:15px/1.6 "Pretendard","Malgun Gothic","Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:#151a26;word-break:keep-all;letter-spacing:0}
 .mz *{box-sizing:border-box}
 .mz button,.mz input,.mz select,.mz textarea{font:inherit}

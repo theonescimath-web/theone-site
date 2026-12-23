@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/member.css">
 <link rel="canonical" href="https://theonemathsci.com/activities.html">
-<!-- 창체 활동 모음 (12-15 MAT, 기준 화면 홈페이지_화면틀_v4). 활동·프로그램·전국 행사 자료는 이 파일에 없음 — 서버 member_data(part acts)가 가입한 분께만 보냄(12-23: 가입하면 바로 전부, 이수 인원·순위는 학원 허가 뒤).
+<!-- 창체 활동 모음 (12-15 MAT, 기준 화면 홈페이지_화면틀_v4). 활동·프로그램·전국 행사 자료는 이 파일에 없음 — 서버 member_data(part acts)가 가입한 분께만 보냄(12-23: 가입하면 바로 전부).
      맛보기(이달의 활동 1개)는 member_taste. 신청은 기관 사이트에서 학부모·학생이 직접(학원이 대신 신청하지 않음). -->
 </head>
 <body data-page="" class="mpage">
@@ -32,7 +32,6 @@
     return g.size ? [...g] : ["초", "중", "고"];
   }
   const chips = (k, L, c) => '<div class="f" role="group">' + L.map(x => `<button type="button" class="c ${x[0] == c ? "s" : ""}" data-k="${k}" data-x="${E(x[0])}" aria-pressed="${x[0] == c}">${E(x[1])}</button>`).join("") + "</div>";
-  const cnt = a => a.이수인원 ? `<span class="n">더원 과고 지원자 ${+a.이수인원}명이 이수</span>` : "";
 
   /* 신청 단추: 학교로 신청하는 것은 단추 대신 글, 통합예약 검색 주소가 있으면 그쪽, 없으면 링크 + 검색어 */
   function go(a, s) {
@@ -46,7 +45,7 @@
   function card(a) {
     const s = MZ.state(a);
     return `<div class="k"><span class="b ${s.k}">${E(s.b)}</span><h3>${E(a.이름)}</h3><div class="m">${E(a.갈래)} · ${E(a.대상 || "대상은 안내 확인")}</div>` +
-      `<div class="tags">${MZ.sgTag(a.생기부)}${cnt(a)}</div><p class="t">${E(s.t)}</p><p class="m">${E(a.내용)}</p>${go(a, s)}</div>`;
+      `<div class="tags">${MZ.sgTag(a.생기부)}</div><p class="t">${E(s.t)}</p><p class="m">${E(a.내용)}</p>${go(a, s)}</div>`;
   }
   /* 통합예약 프로그램 카드(기관 표시) */
   /* 12-23: 「접수중·접수예정」 은 시각이 지나면 넘김(예정→중→마감). 기관이 일찍 닫은 「접수마감」 은 그대로 */
@@ -58,7 +57,7 @@
     const u = U(p.안내창주소);
     return `<${u ? "a" : "div"} class="p"${u ? ` target="_blank" rel="noopener" href="${E(u)}"` : ""}><div class="h"><h3>${E(p.제목)}</h3><span class="${c}"${k === "접수예정" ? ' style="background:#0d3f8c"' : kl !== k ? ' style="white-space:normal;max-width:46%;text-align:center"' : ""}>${E(kl)}</span></div>` +
       `<dl>${rows.map(x => `<dt>${x[0]}</dt><dd>${E(x[1])}</dd>`).join("")}</dl><div class="tags" style="margin:0 0 10px">${MZ.sgTag(p.생기부)}</div>` +
-      (p.이수인원 ? `<div class="cnt">더원 과고 지원자 ${+p.이수인원}명이 이수</div>` : '<div style="margin-top:auto"></div>') +
+      '<div style="margin-top:auto"></div>' +
       `<span class="go ${k === "접수중" ? "" : "l"}" style="margin-top:0">${k === "접수중" ? (p.대기 ? "안내 보고 대기 신청하기" : "안내 보고 신청하기") : "안내 보기"}</span></${u ? "a" : "div"}>`;
   }
   /* 전국 과학 행사 */
@@ -89,8 +88,7 @@
   }
   function ulsan() {
     const A = D.activities || [], P = D.programs || [];
-    let h = !(D.rank || []).length ? "" : '<h2>더원 과고 지원자가 많이 이수한 활동</h2><div class="rk">' + (D.rank || []).slice(0, 8).map(x => `<div><b>${+x[1]}명</b>${E(x[0])}</div>`).join("") + "</div>" +
-      '<p class="hint">2026·2027학년도 더원 울산과고 지원자의 생기부에 적힌 사람 수입니다(같은 학생은 한 번). 합격과는 따로 센 수입니다.</p>';
+    let h = "";
     const S = A.map(a => [a, MZ.state(a)]);
     const on = S.filter(x => x[1].k === "on").sort((x, y) => x[1].at - y[1].at), soon = S.filter(x => x[1].k === "soon").sort((x, y) => x[1].at - y[1].at);
     const recent = S.filter(x => x[1].k === "off" && x[1].at > +MZ.now() - 14 * 864e5).sort((x, y) => y[1].at - x[1].at);
@@ -104,7 +102,7 @@
     const keys = ["접수중", "접수예정", "접수마감", "지난해 안내"].filter(k => P.some(p => pk(p) === k));
     if (!keys.includes(pst)) pst = keys[0] || "접수중";
     h += '<h2>통합예약 프로그램 — 안내창으로 바로</h2>' + chips("pst", keys.map(k => [k, k + " " + P.filter(p => pk(p) === k).length]), pst) +
-      `<p class="sub">${E(MZ.cd(D.checked && D.checked.programs))} 기관 표시로 확인한 접수 상태입니다. 선착순이 차면 기간 안에도 마감됩니다.${D.limited ? "" : " 이수 인원은 2026·2027학년도 지원자의 생기부에서 센 수입니다."}</p>` +
+      `<p class="sub">${E(MZ.cd(D.checked && D.checked.programs))} 기관 표시로 확인한 접수 상태입니다. 선착순이 차면 기간 안에도 마감됩니다.</p>` +
       `<div class="g g2">${P.filter(p => pk(p) === pst).sort((x, y) => (x.대기 ? 1 : 0) - (y.대기 ? 1 : 0)).map(pr).join("")}</div>`;
     /* 달별 */
     h += "<h2>달별로 모두 보기</h2>";
@@ -117,7 +115,7 @@
       (how === "전체" || (how === "학교") === school(a)) && (!q || (a.이름 + " " + (a.주관 || "") + " " + (a.내용 || "")).includes(q)));
     h += `<p class="m">${L.length}개</p>` + L.map(a => { const s = MZ.state(a);
       return `<div class="r"><div><h3>${E(a.이름)} <span class="b ${s.k}">${E(s.b)}</span></h3><div class="m">${E(a.갈래)}${a.대상 ? " · " + E(a.대상) : ""} · ${ms(a).length >= 12 ? "매달" : ms(a).join("·") + "월"}</div>` +
-        `<div class="tags">${MZ.sgTag(a.생기부)}${cnt(a)}</div><div style="font-size:14.5px;margin-top:4px">${E(s.t)}</div></div>${go(a, s)}</div>`; }).join("");
+        `<div class="tags">${MZ.sgTag(a.생기부)}</div><div style="font-size:14.5px;margin-top:4px">${E(s.t)}</div></div>${go(a, s)}</div>`; }).join("");
     return h;
   }
   function draw() {
@@ -126,7 +124,7 @@
       h += MZ.why2() + "<h2>이달의 활동</h2>" + (D.activity ? '<div class="g">' + card(D.activity) + "</div>" : '<p class="m">' + (D.failed ? "맛보기를 불러오지 못했습니다. 잠시 뒤 다시 와 주세요." : "이달의 활동을 준비하고 있습니다.") + "</p>");
       h += MZ.why === "off" ? "" : MZ.lock("울산 활동 전부와 신청 일정 · 전국 과학 행사를 보시려면", "카카오로 가입하시면 바로 모두 보실 수 있습니다.");
     } else {
-      if (D.limited) h += '<div class="note">가입해 주셔서 고맙습니다. 활동은 모두 보실 수 있고, 지원자들이 읽은 책은 학원에서 재원생인지 확인한 뒤 열립니다. <a href="join.html">내 신청 보기</a></div>';
+      if (D.limited) h += '<div class="note">가입해 주셔서 고맙습니다. 이제 활동을 모두 보실 수 있습니다. <a href="join.html">내 신청 보기</a></div>';
       h += `<div class="tabs2" style="margin:18px 0 0"><div class="in"><button type="button" class="tab ${tab === "u" ? "s" : ""}" data-t="u">울산 창체 활동</button><button type="button" class="tab ${tab === "n" ? "s" : ""}" data-t="n">전국 과학 행사 · 탐구 주제 찾기용</button></div></div>`;
       h += tab === "n" ? national() : ulsan();
     }
