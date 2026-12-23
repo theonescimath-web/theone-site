@@ -3460,6 +3460,8 @@ function mStatus_(r, us) {
   return us === 'ADDED' ? 'ok' : 'wait';
 }
 function mStuMap_() { var m = {}; pRowsT_('학생').forEach(function (r) { if (r['학생코드']) m[String(r['학생코드'])] = r; }); return m; }
+// 「학생」 탭 맨 끝 「허가메모」 칸(사람이 적음 — 코드엔 이름·까닭을 적지 않음). 글이 있으면 관리 화면에 그대로 보이고 원장만 허가
+function mHold_(s) { return s ? String(s['허가메모'] || '').trim() : ''; }
 function mLive_(r) { var c = String(r['학생코드'] || ''); if (!c) return false; var s = mStuMap_()[c]; return !!s && s['상태'] !== '퇴원'; }
 /* 「학생」 탭과 대조: 이름(해시)·학년(기수는 P_COHORT)·학교(pSchool_, 과고 합격 예정 기수는 안 봄), 퇴원 아님.
  * 보호자 번호 해시까지 맞는 줄이 하나면 sure(재원생확인). 아니면 이름·학교·학년으로 딱 한 줄일 때만 재원생(sure 아님). 둘 이상이면 null */
@@ -3562,7 +3564,7 @@ function mAdminRows_() {
     var s = code ? stu[code] : null, gone = !!s && s['상태'] === '퇴원';
     if (gone && !pDay_(s['퇴원일']) && !r['퇴원본때']) mPut_(hit, { 퇴원본때: new Date() });
     out.push({ id: String(r['id']), 신청시각: mT_(r['신청시각']), 학생이름: String(r['학생이름'] || ''), 학교: String(r['학교'] || ''), 학년: String(r['학년'] || ''),
-               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 카카오번호: String(r['카카오번호'] || ''), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
+               보호자휴대폰: String(r['보호자휴대폰'] || ''), 채널: String(r['채널'] || ''), 카카오번호: String(r['카카오번호'] || ''), 허가메모: mHold_(s), 재원생: !!s && !gone, 재원생확인: !!s && !gone && mB_(r['재원생확인']),
                퇴원: gone, 퇴원한때: gone ? (pDay_(s['퇴원일']) || mT_(r['퇴원본때'])) : '', 소식동의: mB_(r['소식동의']), 소식동의한때: mT_(r['소식동의한때']),
                소식거둔때: mT_(r['소식거둔때']), 소식알린때: mT_(r['소식알린때']), 상태: M_ST.indexOf(String(r['상태'])) >= 0 ? String(r['상태']) : '기다림',
                허가한때: mT_(r['허가한때']), 허가한사람: String(r['허가한사람'] || ''), 거둔때: mT_(r['거둔때']), 거둔까닭: String(r['거둔까닭'] || '') });
@@ -3582,6 +3584,7 @@ function mAdminUpdate_(b, me) {
     if (what === '허가') {
       if (r['거둔까닭'] === '동의 거둠') return { ok: false, error: 'quit' };             // 탈퇴한 줄은 다시 신청을 받아야 함
       if (!mLive_(r)) return { ok: false, error: 'not_student' };
+      if (mHold_(mStuMap_()[String(r['학생코드'])]) && me.role !== '원장') return { ok: false, error: 'hold' };   // 12-23 「허가메모」 가 적힌 학생은 원장만 허가
       if (b.called !== true) return { ok: false, error: 'need_call' };                   // 12-23 허가 = 이 카카오 계정에 자녀 성적까지 열림 → 전화로 보호자 확인했다는 표시가 있어야
       var s = mStuMap_()[String(r['학생코드'])];                                       // 적은 보호자 번호 = 학생 탭 보호자 번호(해시)인지 다시 봄(만 14세 미만 보호자 확인)
       var sure = !!(s && s['보호자번호해시'] && /^01\d{8,9}$/.test(tel) && s['보호자번호해시'] === pHash_('t:' + tel));
