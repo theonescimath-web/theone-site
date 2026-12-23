@@ -16,7 +16,7 @@
 <meta property="og:description" content="주제마다 선착순 4명, 12월 24일(목) 낮 12시에 열립니다.">
 <meta property="og:image" content="https://theonemathsci.com/img/og-image.png">
 <style>
-.mbar,.float .f1{display:none!important}   /* 「상담 신청」 단추가 이 쪽의 「신청하기」 와 헷갈리지 않게 */
+.mbar,.float .f1,header .btn[href="consult.html"]{display:none!important}   /* 「상담 신청」 단추가 이 쪽의 「신청하기」 와 헷갈리지 않게 */
 .ph{padding-block:26px!important}.ph h1{word-break:keep-all}
 .la{max-width:760px;margin:0 auto;padding:0 16px 72px}
 .la h2{font-size:19px;margin:32px 0 10px;color:var(--navy)}
@@ -52,7 +52,7 @@
 .la .out .r span{color:var(--sub);font-size:14.5px}
 .la .ln{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.la .ln .btn{height:44px;cursor:pointer}
 .la [hidden]{display:none!important}
-.la b,.la p,.la li,.la small{word-break:keep-all}
+.la{word-break:keep-all;overflow-wrap:anywhere}
 .la .toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:520px;margin:0 auto;background:#1f2937;color:#fff;border-radius:10px;padding:13px 16px;font-weight:700;font-size:15px;text-align:center;z-index:40}
 </style>
 </head>
@@ -96,7 +96,7 @@
 <div id="site-footer"></div>
 <script src="js/site.js"></script>
 <script>
-const LAB_API = "";   // 신청 서버 주소(배포 때 넣음)
+const LAB_API = "https://script.google.com/macros/s/AKfycbx3Z4x537eIeCACl7zehxkUZvM-lN6g9j_cq_i4508pIMm0mOyBpn5nk705MgYCbB8Z/exec";   // 신청 서버(다른 화면과 따로 둔 배포)
 const T = [["물리", "밀도와 부력", "아르키메데스 원리 검증, 미지 물질의 밀도 측정", "1월 20일(수) ~ 22일(금)", 0], ["물리", "역학적 에너지", "빗면 사고 실험 재현, 에너지 손실률 분석", "1월 20일(수) ~ 22일(금)", 1], ["물리", "빛의 간섭과 회절", "회절 격자 분광기 제작, LED 빛의 파장 측정", "1월 24일(일) ~ 26일(화)", 0], ["화학", "중화 적정", "식초 속 아세트산 함량 분석", "1월 24일(일) ~ 26일(화)", 1], ["물리", "전기저항", "LED 저항값 계산, 가장 밝은 직병렬 회로 설계", "1월 27일(수) ~ 29일(금)", 0], ["생명과학", "영양소 검출과 소화", "식품 속 영양소 검출, 소화 효소의 활성 비교", "1월 27일(수) ~ 29일(금)", 1], ["화학", "산화·환원", "비타민 C의 항산화 작용, 아이오딘 적정", "2월 10일(수) ~ 12일(금)", 0], ["물리", "자유낙하", "영상 분석, 시간과 낙하 거리, 중력 가속도 구하기", "2월 10일(수) ~ 12일(금)", 1], ["생명과학", "카탈레이스의 활성", "온도와 pH에 따른 감자 효소의 반응 속도", "2월 14일(일) ~ 16일(화)", 0], ["물리", "축전기의 충전과 방전", "회로의 전압 변화 측정, 시간 상수", "2월 14일(일) ~ 16일(화)", 1], ["물리", "열대류", "시온 3층 액체탑, 온도와 밀도 변화에 따른 대류", "2월 17일(수) ~ 19일(금)", 0], ["물리", "비열", "물질별 비열 측정, 열 출입과 온도 변화 분석", "2월 17일(수) ~ 19일(금)", 1], ["화학", "어는점 내림", "용질의 종류와 농도에 따른 어는점, 분자량 추정", "2월 21일(일) ~ 23일(화)", 0], ["생명과학", "식물 세포의 크기와 원형질 분리", "현미경으로 세포 길이 측정", "2월 21일(일) ~ 23일(화)", 1], ["화학", "기체의 분자량", "이산화 탄소와 산소의 질량과 부피로 분자량 계산", "2월 24일(수) ~ 26일(금)", 0], ["생명과학", "전기 영동", "장치를 직접 만들어 색소 분리", "2월 24일(수) ~ 26일(금)", 1]];
 const HOUR = ["12:30 ~ 2:30", "3:00 ~ 5:00"];
 const $ = id => document.getElementById(id), F = $("l-form").elements;
@@ -139,19 +139,18 @@ let tt = 0; function toast(m) { $("l-toast").textContent = m; $("l-toast").hidde
 function say(m, ing) { $("l-msg").textContent = m || ""; $("l-msg").classList.toggle("ing", !!ing); }
 function panel(b, s) { $("l-wait").hidden = !b; $("l-wt").textContent = b || ""; $("l-ws").textContent = s || ""; $("l-cd").hidden = true; }
 function info() {
-  const li = [st.fee && "수강료: " + st.fee, st.pay && "결제: " + st.pay, "대상: 더원 수학·과학학원 재원생 (중학생, 예비 중1)", "정원 4명이 차면 바로 마감되고, 대기는 받지 않습니다."].filter(Boolean);
+  const li = [st.fee && "수강료: " + st.fee, st.pay, "대상: 더원 수학·과학학원 재원생 (중학생, 예비 중1)", "정원 " + (st.cap || 4) + "명이 차면 바로 마감되고, 대기는 받지 않습니다.", "신청이 2명보다 적은 주제는 열리지 않을 수 있습니다. 이때는 미리 연락드립니다."].filter(Boolean);
   $("l-info").replaceChildren(...li.map(x => { const e = document.createElement("li"); e.textContent = x; return e; }));
   $("l-max").textContent = "한 학생 " + max + "개까지";
 }
 function openForm() { opened = true; panel(""); $("l-form").hidden = !!store.get("done"); if (st.max) max = st.max; info(); draw(); }
-async function refresh() {   // 남은 자리. 실패해도 신청은 됨(자리는 서버가 셈)
+async function refresh(n = 0) {   // 남은 자리. 실패해도 신청은 됨(자리는 서버가 셈)
   try { const r = await status(); if (!r.ok || r.on === false) { if (!busy) { $("l-form").hidden = true; panel("지금은 신청을 받지 않습니다", "문의는 카카오톡 채널로 해 주세요."); opened = false; } return; }
-    if (r.open) { st = r; left = r.left; if (!busy) { if (!opened) openForm(); max = r.max; info(); draw(); } } } catch (e) {}
+    if (r.open) { st = r; left = r.left; if (!busy) { if (!opened) openForm(); max = r.max; info(); draw(); } } } catch (e) { if (!left && !busy && n < 6) { await sleep(1000 + Math.random() * 1500); return refresh(n + 1); } }
 }
 async function start() {
   build();
   if (TK) $("l-test").hidden = false;
-  const done = store.get("done"); if (done) show(done);
   for (let i = 0; !st; i++) { try { const r = await status(); if (r.ok) st = r; else { panel("지금은 신청을 받지 않습니다", "문의는 카카오톡 채널로 해 주세요."); return; } } catch (e) { if (i > 1) $("l-ws").textContent = "연결이 늦어지고 있습니다. 창을 닫지 말고 잠시만 기다려 주세요."; await sleep(700 + Math.random() * 1500); } }
   if (st.on === false) { panel("지금은 신청을 받지 않습니다", "문의는 카카오톡 채널로 해 주세요."); return; }
   if (!st.open) {
@@ -169,6 +168,7 @@ async function start() {
     await sleep(Math.random() * 2500);
     await refresh();
   } else { left = st.left; openForm(); }
+  const done = store.get("done"); if (done) show(done);
   const p = store.get("req"); if (p && !store.get("done")) { fill(p); send(p); }   // 보내던 중에 새로고침한 것 → 같은 신청을 이어서 확인
   setInterval(() => { if (!document.hidden && !busy) refresh(); }, 20000 + Math.random() * 5000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) refresh(); });
@@ -208,7 +208,7 @@ function show(d) {
   const W = { ok: ["접수되었습니다", 1], dup: ["이미 접수되어 있습니다", 1], full: ["마감되었습니다", 0], limit: ["한 학생 " + d.max + "개까지라 접수되지 않았습니다", 0] };
   const got = d.res.some(x => W[x.r][1]), some = d.res.some(x => !W[x.r][1]), o = $("l-out");
   o.innerHTML = `<h2>신청 결과</h2>` + d.res.map(x => { const t = T[x.t - 1]; return `<div class="r ${W[x.r][1] ? "ok" : "no"}"><b>${W[x.r][0]}</b>${t[1]}<br><span>${t[3]} · ${HOUR[t[4]]}</span></div>`; }).join("")
-    + (got ? `<p style="margin:8px 0 0">수업과 결제는 학원에서 따로 안내해 드립니다. 취소나 변경은 카카오톡으로 말씀해 주세요.</p>` : "")
+    + (got ? `<p style="margin:8px 0 0">${st && st.pay ? st.pay.replace(/[<>&]/g, "") : "수업과 결제는 학원에서 따로 안내해 드립니다."} 취소나 변경은 카카오톡으로 말씀해 주세요.</p>` : "")
     + `<div class="ln">${some || d.res.length < d.max ? '<button type="button" class="btn pri" id="l-more">다른 주제 고르기</button>' : ""}<a class="btn line" href="${SITE.kakao}" target="_blank" rel="noopener">카카오톡으로 문의</a></div>`;
   o.hidden = false; $("l-form").hidden = true;
   const m = $("l-more"); if (m) m.onclick = () => { store.set("done", null); $("l-form").hidden = false; refresh(); $("l-form").scrollIntoView({ behavior: "smooth" }); };

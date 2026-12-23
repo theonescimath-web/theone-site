@@ -86,7 +86,7 @@ function labStatus_(p) {
   return o;
 }
 
-/* ── 재원 명단(서버 안에서만) : [이름, 학교, 학년, 번호해시 앞 16자, 코드, 재원 1/대기 0] ── */
+/* ── 재원 명단(서버 안에서만) : [이름, 학교, 학년, 번호해시 앞 16자, 코드, 재원 1/대기·휴원 0] ── */
 function labRoster_(c, fresh) {
   var cache = CacheService.getScriptCache(), k = c.k + 'ros';
   if (!fresh) { var n = cache.get(k); if (n) { var ks = []; for (var i = 0; i < +n; i++) ks.push(k + i); var g = cache.getAll(ks), all = '';
@@ -97,7 +97,7 @@ function labRoster_(c, fresh) {
   var out = [];
   rows.forEach(function (r) {
     var st = String(r['상태'] || '').trim(), live = pIn_(r);
-    if (!live && st !== '대기') return;
+    if (!live && !/대기|휴원/.test(st)) return;
     out.push([labName_(r['표시이름']), pSchool_(r['학교']), pGradeNow_(r['학년']), String(r['보호자번호해시'] || '').slice(0, 16), String(r['학생코드'] || ''), live ? 1 : 0]);
   });
   var s = JSON.stringify(out), put = {}, m = 0;
@@ -232,3 +232,12 @@ function labCheck_run() {
 }
 /* 시험용 시트 주소와 열쇠 — 로그로만 */
 function labTestInfo_run() { console.log('t=' + prop_('LAB_TEST_KEY') + '\n시험 ' + prop_('LAB_TEST_ID') + '\n실제 ' + prop_('LAB_SHEET_ID')); }
+/* 수강료 · 결제 안내 글 넣기 */
+function labText_run() {
+  ['LAB_SHEET_ID', 'LAB_TEST_ID'].forEach(function (k) {
+    var sh = SpreadsheetApp.openById(prop_(k)).getSheetByName(LAB_CONF);
+    if (sh.getRange(6, 1).getValue() !== '수강료 안내' || sh.getRange(7, 1).getValue() !== '결제 안내') throw new Error('설정 줄이 다름');
+    sh.getRange(6, 2, 2, 1).setValues([['한 주제 30만 원 (2시간씩 3회)'], ['결제는 신청하신 뒤 따로 안내해 드리며, 12월 28일(월)까지 결제해 주시면 확정됩니다.']]);
+  });
+  labCheck_run();
+}
