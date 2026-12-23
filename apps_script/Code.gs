@@ -48,6 +48,7 @@ function doPost(e) {
     if (action.indexOf('out_') === 0) return out_(outRoute_(action, body));    // 12-15 선생님 자료 출력 (출석부 세션 tt_ · PC 는 OUT_PC_KEY) — 아래 「선생님 자료 출력」
     if (action === 'admin_links') return out_(adminLinks_(body));   // 12-04 관리 바로가기 (출석부 세션 · 원장·실장만) — 시트·스크립트 주소는 여기서만
     if (action.indexOf('notice_') === 0 || action.indexOf('fb_') === 0) return out_(staff_(action, body));   // 12-04 공지·면접 피드백 쓰기 (출석부 세션 · 원장·실장만)         // 수강료 정산 (출석부 세션 · 원장 전부 / 실장 수납만)
+    if (action.indexOf('lab_') === 0) return out_(lab_(action, body));   // 12-23 겨울 탐구 실험 선착순 신청 — lab.gs
     if (action.indexOf('member_') === 0) return out_(member_(action, body));   // 12-22 입시 자료실 — 회원(카카오·세션 토큰)
     if (action.indexOf('madmin_') === 0) return out_(madmin_(action, body));   // 12-22 입시 자료실 관리 (출석부 세션 · 원장·실장만)
     // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
@@ -73,6 +74,7 @@ function doGet(e) {
     if (action === 'reviews') return out_(reviewsPublic_());
     if (action === 'parent_config') return out_(parentConfig_());
     if (action === 'teacher_config') return out_(teacherConfig_());
+    if (action === 'lab_status') return out_(labStatus_(e.parameter));   // 12-23 겨울 탐구 실험 남은 자리(숫자만)
     if (action === 'member_config') return out_(memberConfig_());   // 12-22 입시 자료실 카카오 설정(REST 키·리다이렉트만)
     if (action === 'member_taste') return out_(memberTaste_());     // 활동 모음 맛보기(이달의 활동 1개)
     return out_({ ok: true, service: 'theone-site' });
