@@ -6,5 +6,6 @@ Disallow: /teacher.html
 Disallow: /counsel.html
 Disallow: /fee.html
 Disallow: /notice.html
+Disallow: /member-admin.html
 
 Sitemap: https://theonemathsci.com/sitemap.xml

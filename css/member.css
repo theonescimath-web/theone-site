@@ -1,0 +1,63 @@
+/* 입시 자료실 · 창체 활동 모음 (12-15 MAT) — 기준 화면 `화면틀/홈페이지_화면틀_v4.html` 의 꼴·색·글꼴을 .mz 안에만 씀(사이트 공통 꼴과 겹치지 않게) */
+.mz{font:15px/1.6 "Pretendard","Malgun Gothic","Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:#151a26;word-break:keep-all;letter-spacing:0}
+.mz *{box-sizing:border-box}
+.mz button,.mz input,.mz select,.mz textarea{font:inherit}
+.mz .w{max-width:1080px;margin:auto;padding:0 20px 60px}
+.mz a{color:inherit}
+.mz .tabs2{border-bottom:1px solid #e3e7ee;margin-top:8px}.mz .tabs2 .in{display:flex;gap:26px;flex-wrap:wrap}
+.mz .tab{border:0;background:none;padding:16px 2px 13px;font-weight:700;color:#5a6375;cursor:pointer;border-bottom:3px solid transparent;text-decoration:none;font-size:15.5px}.mz .tab.s{color:#1553b0;border-color:#1553b0}
+.mz h1{font-size:27px;margin:30px 0 4px;letter-spacing:-.5px;line-height:1.3}.mz h2{font-size:19px;margin:34px 0 12px;line-height:1.35}.mz .sub{color:#5a6375;margin:0 0 18px}
+.mz .f{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.mz .c{border:1px solid #d5dbe6;background:#fff;border-radius:18px;padding:5px 14px;cursor:pointer;font-size:14px;color:#151a26}.mz .c.s{background:#1553b0;border-color:#1553b0;color:#fff}
+.mz .fl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mz .fl>b{font-size:13px;color:#5a6375;min-width:44px}
+.mz input[type=search],.mz input[type=text],.mz input[type=tel],.mz select{border:1px solid #d5dbe6;border-radius:8px;padding:9px 13px;width:100%;max-width:340px;background:#fff}
+.mz .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.mz .k{border:1px solid #e3e7ee;border-radius:10px;padding:17px 18px;display:flex;flex-direction:column;background:#fff;min-width:0}.mz .k h3{margin:7px 0 3px;font-size:17px;line-height:1.4}.mz .m{color:#5a6375;font-size:13.5px}.mz .k p{margin:8px 0}
+.mz .b{display:inline-block;font-size:12.5px;font-weight:700;border-radius:5px;padding:2px 8px;align-self:flex-start;line-height:1.5}.mz .on{background:#dff5e6;color:#12683a}.mz .soon{background:#e4eefc;color:#0d3f8c}.mz .last{background:#f1f3f7;color:#4c5567}.mz .off{background:#f1f3f7;color:#767f90}
+.mz .go{display:block;margin-top:auto;background:#1553b0;color:#fff;border-radius:8px;text-align:center;text-decoration:none;padding:10px;font-weight:700;border:0;cursor:pointer;width:100%}.mz .go.l{background:#fff;color:#1553b0;border:1px solid #1553b0}.mz .go.t{background:#f3f6fb;color:#4c5567;border:1px dashed #c4ccd9;cursor:default}.mz .t{font-weight:700}
+.mz .r{display:grid;grid-template-columns:1fr 200px;gap:18px;align-items:center;border-top:1px solid #e3e7ee;padding:15px 2px}.mz .r h3{margin:0;font-size:16px;line-height:1.45}.mz .r .go{margin-top:0}
+.mz .lock{background:#f3f6fb;border-radius:12px;padding:30px 22px;text-align:center;margin:26px 0}.mz .lock .go{display:inline-block;width:auto;padding:11px 30px}
+.mz .n{color:#1553b0;font-weight:700;font-size:13.5px}.mz .x{background:#f3f6fb;border-radius:8px;padding:9px 12px;font-size:14px;margin:auto 0 0!important}
+.mz .p{border:1px solid #d5dbe6;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;color:inherit;text-decoration:none;background:#fff;min-width:0}.mz a.p:hover{border-color:#1553b0}.mz .p .h{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}.mz .p h3{margin:0;font-size:17px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.mz .pst1,.mz .pst0,.mz .pst2{flex:none;border-radius:16px;padding:3px 14px;font-size:14px;font-weight:700;color:#fff;background:#1f66d6;white-space:nowrap}.mz .pst0{background:#2b2f36}.mz .pst2{background:#7a8496}
+.mz .p dl{display:grid;grid-template-columns:70px 1fr;gap:2px 10px;margin:12px 0;font-size:14.5px}.mz dt{color:#767f90}.mz dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mz .cnt{background:#eef4fd;color:#0d3f8c;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700;margin:auto 0 12px}
+.mz .out{background:#fdecea;color:#a32015;padding:2px 8px;border-radius:5px;font-size:12.5px;font-weight:700}
+.mz .g2{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+.mz .rk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.mz .rk div{background:#eef4fd;border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.4}.mz .rk b{display:block;color:#1553b0;font-size:21px}
+/* 생기부 구분 (12-15) */
+.mz .sg{display:inline-block;font-size:12.5px;font-weight:700;border-radius:5px;padding:2px 8px;line-height:1.5;margin:2px 0}
+.mz .sg.y{background:#e7f6ec;color:#12683a;border:1px solid #bfe5cc}.mz .sg.q{background:#fff6e0;color:#8a5a00;border:1px solid #f1dca6}.mz .sg.n{background:#fdecea;color:#a32015;border:1px solid #f4c7c1}
+.mz .tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 0}
+.mz .note{background:#fffbea;border:1px solid #f1e3a6;border-radius:10px;padding:11px 14px;font-size:14px;color:#5b4a00;margin:14px 0}
+.mz .hint{font-size:13px;color:#5a6375;margin:6px 0 0}
+/* 전국 과학 행사 — 울산 활동과 따로 보이는 묶음 */
+.mz .nat{background:#f6f3fb;border:1px solid #e2daf0;border-radius:16px;padding:6px 22px 24px;margin-top:40px}
+.mz .nat h2{color:#4a2f80}.mz .nat .k{border-color:#e2daf0}
+.mz .nat .warn{background:#fdecea;color:#a32015;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14.5px;margin:0 0 14px}
+.mz .nat .warn span{font-weight:400;display:block;font-size:13.5px;color:#7a2a20;margin-top:2px}
+.mz .nat .ntag{display:block;background:#fdecea;color:#a32015;border-radius:6px;padding:6px 10px;font-weight:700;font-size:13.5px;margin:4px 0 8px}
+.mz .nat .ntag.q{background:#fff6e0;color:#8a5a00}.mz .nat .ntag.y{background:#e7f6ec;color:#12683a}
+/* 가입·관리 */
+.mz .box{background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:20px 22px;margin:14px 0}
+.mz .steps{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px;padding:0;list-style:none}.mz .steps span{background:#f1f3f7;color:#5a6375;border-radius:16px;padding:4px 13px;font-size:13.5px;font-weight:700}.mz .steps span.s{background:#1553b0;color:#fff}.mz .steps span.d{background:#dff5e6;color:#12683a}
+.mz label.fd{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:#4c5567;margin:0 0 12px;max-width:360px}
+.mz .ck{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14.5px}.mz .ck input{margin-top:5px;width:18px;height:18px;flex:none}
+.mz details{border:1px solid #e3e7ee;border-radius:8px;padding:8px 12px;margin:6px 0 4px;font-size:13.5px;color:#4c5567}.mz summary{cursor:pointer;font-weight:700;color:#1553b0}
+.mz .kk{display:inline-flex;gap:8px;align-items:center;justify-content:center;background:#fee500;color:#191600;border:0;border-radius:8px;padding:12px 26px;font-weight:700;cursor:pointer;text-decoration:none}
+.mz .msg{min-height:20px;color:#b45309;font-size:14px;margin:8px 0}
+.mz .chk{list-style:none;padding:0;margin:10px 0}.mz .chk li{padding:7px 0;border-top:1px solid #eef0f3;display:flex;gap:10px;align-items:center}.mz .chk li b{min-width:120px}
+.mz .ok{color:#12683a;font-weight:700}.mz .no{color:#a32015;font-weight:700}.mz .wait{color:#8a5a00;font-weight:700}
+.mz table.adm{width:100%;border-collapse:collapse;font-size:14px}.mz table.adm th,.mz table.adm td{border-top:1px solid #e3e7ee;padding:9px 8px;text-align:left;vertical-align:top}.mz table.adm th{color:#5a6375;font-weight:700;font-size:13px;background:#f8f9fb}
+.mz .sb{border:1px solid #d5dbe6;background:#fff;border-radius:8px;padding:6px 11px;cursor:pointer;font-size:13.5px;margin:2px 4px 2px 0}.mz .sb.pri{background:#1553b0;border-color:#1553b0;color:#fff;font-weight:700}.mz .sb.dg{color:#a32015;border-color:#e2a59d}.mz .sb:disabled{opacity:.45;cursor:not-allowed}
+.mz .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px}.mz .grid2 label.fd{max-width:none}.mz .grid2 input,.mz .grid2 select{max-width:none}
+.mz .demo{background:#fff7d6;font-size:13px;padding:7px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:620px){.mz .r{grid-template-columns:1fr;gap:9px}.mz h1{font-size:23px}.mz .g2{grid-template-columns:1fr}.mz .rk{grid-template-columns:1fr 1fr}.mz .w{padding:0 14px 60px}.mz .nat{padding:4px 14px 18px;margin-left:-4px;margin-right:-4px}.mz .tabs2 .in{gap:18px}
+ .mz table.adm thead{display:none}.mz table.adm tr{display:block;border-top:1px solid #e3e7ee;padding:8px 0}.mz table.adm td{display:block;border:0;padding:3px 4px}.mz table.adm td[data-l]::before{content:attr(data-l) "  ";color:#767f90;font-size:12.5px;font-weight:400;display:inline-block;min-width:52px}}
+body.mpage .float,body.mpage .draft{display:none!important}
+/* 도서 864권 (12-15 MAT) — 추천 표시 · 요약 접기 · 제목 확인 중 목록 */
+.mz .rb{display:inline-block;background:#1553b0;color:#fff;border-radius:5px;padding:1px 8px;font-size:12.5px;font-weight:700;line-height:1.5}
+.mz .k.rc{border-color:#9dbbe8;box-shadow:inset 3px 0 0 #1553b0}
+.mz .k .sm p{margin:8px 0 4px;font-size:14px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.mz .k details p{font-size:14px;margin:6px 0}
+.mz .k .sm details{margin-bottom:0}
+.mz ul.tc{list-style:none;padding:0;margin:0;columns:2;column-gap:28px;font-size:14px}.mz ul.tc li{break-inside:avoid;padding:6px 0;border-top:1px solid #eef0f3}
+@media(max-width:620px){.mz ul.tc{columns:1}}

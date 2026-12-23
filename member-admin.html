@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>입시 자료실 관리 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/member.css">
+<!-- 원장·실장 전용 (12-15 MAT). 메뉴·sitemap 에 없음, robots.txt Disallow 할 것. 로그인은 counsel.html 처럼 출석부(teacher.html) 카카오 세션 t_token.
+     ① 회원 허가: 채널 추가(ADDED)·재원생(학생 탭, 퇴원 아님)이 둘 다 맞을 때만 「허가」 단추가 열림 — 서버도 허가 때 다시 확인. 거둠·지우기.
+     보관(12-22 원장님): 탈퇴해도 지우지 않음 — 동의 거둠(탈퇴)은 열람을 막고 「회원보관」 탭으로 옮김. 「보관」 단추도 옮기기만. 지우는 단추·지울 목록 없음.
+       소식 받기(선택) 동의는 거두면 바로 멈춤(「소식 끄기」). 서버 madmin_list 줄에 퇴원한때·거둔때·거둔까닭('허가 거둠'|'동의 거둠')·소식거둔때 를 더 보냄.
+     소식(12-15): 카카오톡 채널로만. 문구 틀(「(광고)」+수신 거부) 복사 단추. 소식동의한때/소식알린때 + 2년 → 「다시 동의 받기」(do 소식알림). 주소 #renew.
+     ② 활동 관리: 활동 더하기·고치기·숨기기(시트 「활동」 탭). 날짜는 시각까지 자료로 넣어 상태가 저절로 바뀜. 통합예약 안내창 주소 붙여 넣기로 프로그램 더하기.
+     학생 자료는 이 파일에 없음 — 서버 madmin_* 가 원장·실장일 때만 돌려줌. -->
+</head>
+<body data-page="" class="mpage cpage">
+<div id="site-header"></div>
+<main class="mz" id="mz"><div class="w"><p class="sub" style="margin-top:30px">확인하는 중…</p></div></main>
+<div id="site-footer"></div>
+<script src="js/site.js"></script>
+<script src="js/member.js"></script>
+<script>
+(function () {
+  const { E } = MZ, $ = document.getElementById("mz");
+  const SG = ["적을 수 있음(학교장 승인)", "학교에 확인", "생기부에는 적히지 않음 · 탐구 주제 찾기용"];
+  const KIND = ["과학", "수학", "정보", "공학", "융합", "인문", "인문·과학", "진로", "자치", "예술", "보건"];
+  const HOW = ["통합예약 「교육신청」에서 직접", "통합예약 「견학체험」에서 직접", "기관 공지 보고 신청", "담임선생님께 신청"];
+  const ST = ["기다림", "허가", "거둠"], DEL = "지울 목록", RE = "다시 동의 받기";
+  /* 소식(선택 동의, 12-15 원장님 「채널로만」·창구 C): 카카오톡 채널로만 보냄. 보낼 때 「(광고)」 머리 + 수신 거부 꼬리. 동의(또는 마지막 동의 알림)한 날 + 2년 → 「다시 동의 받기」 */
+  const NEWS = "(광고) 더원 수학·과학학원 울산\n\n[여기에 소식 내용]\n\n▶ 소식을 그만 받으시려면 이 채팅방에 「소식 그만」이라고 보내 주세요(무료). 자료실 이용에는 영향이 없습니다.";   // 카카오톡 채널 글용 — 문자는 「홍보 문자」 탭이 머리·꼬리를 자동으로 붙임
+  const RENEW = "더원 수학·과학학원 울산입니다.\n\n보호자님은 [동의한 날] 입시 자료실 가입 때 설명회 등 학원 소식(광고)을 문자·카카오톡으로 받는 데 동의하셨습니다. 법에 따라 2년마다 동의 사실을 알려 드립니다.\n\n계속 받으시려면 따로 하실 일은 없습니다.\n그만 받으시려면 이 채팅방에 「소식 그만」이라고 보내 주세요(무료). 자료실 이용에는 영향이 없습니다.";
+  // 12-15 홍보 문자(WIN 1032): 받는 사람 = 「학원 운영 DB」 홍보 수신 동의 − 수신 거부(서버가 고름). 머리·꼬리는 서버 값(promo.head·tail)으로 자동
+  const bytes = t => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 2 : 1), 0);
+  const night = () => { const h = MZ.now().getHours(); return h >= 21 || h < 8; };
+  const newsDue = r => { if (!r.소식동의) return null; const b = [r.소식알린때, r.소식동의한때, r.신청시각].map(MZ.D).filter(Boolean).sort((x, y) => y - x)[0]; if (!b) return null; const d = new Date(b); d.setFullYear(d.getFullYear() + 2); return d; };
+  const renew = r => { const d = newsDue(r); return !!d && d <= MZ.now(); };
+  /* 보관 1년: 언제부터 세는지 → [까닭, 날] (없으면 아직 지울 때가 아님) */
+  const ymd = v => String(v || "").slice(0, 10);
+  function keepFrom(r) {
+    if (r.상태 === "허가" && !r.퇴원) return null;
+    const ev = [[r.퇴원 ? "퇴원" : "", r.퇴원한때], [r.거둔까닭 || "허가 거둠", r.거둔때]].filter(x => x[0] && MZ.D(x[1])).sort((a, b) => MZ.D(a[1]) - MZ.D(b[1]));
+    if (ev.length) return ev[0];
+    if (r.상태 !== "허가" && r.재원생 !== true && MZ.D(r.신청시각)) return ["재원생 아닌 신청", r.신청시각];
+    return null;
+  }
+  const quit = r => r.거둔까닭 === "동의 거둠" && MZ.D(r.거둔때);
+  const dueOf = r => { if (quit(r)) return MZ.D(r.거둔때); const k = keepFrom(r); if (!k) return null; const d = new Date(MZ.D(k[1])); d.setFullYear(d.getFullYear() + 1); return d; };
+  const over = r => { const d = dueOf(r); return !!d && d <= MZ.now(); };
+  const kd = d => { const k = new Date(d.getTime() + 9 * 3600e3); return k.getUTCFullYear() + "-" + String(k.getUTCMonth() + 1).padStart(2, "0") + "-" + String(k.getUTCDate()).padStart(2, "0"); };
+  let tab = location.hash === "#act" ? "act" : /^#(promo|sync)$/.test(location.hash) ? "promo" : "mem", promo = null, pbody = (MZ.demo && MZ.demo.promoBody) || "", pok = !!(MZ.demo && MZ.demo.promoOk), synced = null, rows = [], acts = [], filt = location.hash === "#renew" ? RE : "기다림", sure = "", edit = null, aq = "", msg = "", gate = "";
+  const tok = () => { if (MZ.demo) return "demo"; try { const t = localStorage.getItem("t_token"), e = Number(localStorage.getItem("t_exp") || 0); return t && e > Date.now() ? t : null; } catch (e) { return null; } };
+  async function call(data) {
+    const t = tok(); if (!t) { gate = "출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다."; draw(); throw new Error("session"); }
+    const r = await MZ.post(Object.assign({ token: t }, data), 40000);
+    if (!r || !r.ok) { const e = (r && r.error) || "bad"; if (e === "session") gate = "출석부 로그인이 끝났습니다. 출석부에서 다시 로그인한 뒤 오세요."; else if (e === "forbidden") gate = "원장·실장 계정만 볼 수 있습니다."; if (gate) draw(); throw new Error(e); }
+    return r;
+  }
+  const chLab = c => c === "ADDED" ? '<span class="ok">추가됨</span>' : c === "BLOCKED" ? '<span class="no">차단</span>' : c === "NONE" ? '<span class="no">추가 안 됨</span>' : '<span class="wait">확인 안 됨</span>';
+  const can = r => r.채널 === "ADDED" && r.재원생 === true;
+  function keep(r) {
+    return "";                                                       // 12-22: 지울 날 없음(탈퇴해도 보관)
+    const k = keepFrom(r); if (!k) return "";
+    const d = dueOf(r), o = d <= MZ.now();
+    if (quit(r)) return `<div class="m" style="margin-top:3px">탈퇴(동의 거둠) ${E(ymd(r.거둔때))}<br><span class="no">탈퇴 = 바로 지움</span></div>`;
+    return `<div class="m" style="margin-top:3px">${E(k[0])} ${E(ymd(k[1]))}<br><span class="${o ? "no" : ""}">${o ? "지울 때 지남 · " : ""}${E(kd(d))} 지울 날</span></div>`;
+  }
+  const tpl = (t, v, k) => `<details class="box" style="margin:8px 0"${k === "re" ? " open" : ""}><summary>${E(t)}</summary><textarea id="tp_${k}" rows="7" style="width:100%;border:1px solid #d5dbe6;border-radius:8px;padding:8px;margin-top:8px;font-size:14px" readonly>${E(v)}</textarea><button type="button" class="sb pri" data-copy="tp_${k}">복사</button><span class="m"> 「[ ]」 칸을 채워 보내세요.</span></details>`;
+  function mem() {
+    const n = {}; rows.forEach(r => { n[r.상태] = (n[r.상태] || 0) + 1; }); n[DEL] = rows.filter(over).length; n[RE] = rows.filter(renew).length;
+    let h = '<div class="f" role="group">' + [...ST, RE, "전체"].map(s => `<button type="button" class="c ${filt === s ? "s" : ""}" data-f="${s}"${s === DEL && n[DEL] ? ' style="border-color:#a32015;color:' + (filt === s ? "#fff;background:#a32015" : "#a32015") + '"' : ""}>${s} ${s === "전체" ? rows.length : n[s] || 0}</button>`).join("") + "</div>";
+    h += '<p class="hint">보관: <b>탈퇴 후에도 학원 운영 기록으로 보관합니다</b> — 「동의 거둠」(탈퇴)은 열람을 막고 그 줄을 시트 「회원보관」 탭으로 옮깁니다. 「보관으로 옮김」도 지우지 않고 옮기기만 합니다. 소식 받기는 「소식 끄기」를 누르면 바로 멈춥니다.</p>';
+    h += '<p class="hint">「허가」는 카카오톡 채널 추가가 확인되고 재원생(학생 탭, 퇴원 아님)일 때만 열립니다. 「재원생 확인됨」은 카카오 계정 번호·적은 번호·학생 탭 보호자 번호가 모두 같은 신청입니다(번호는 대조만 하고 남기지 않음). 재원생이 아닌 신청은 명단에만 남고 맛보기만 보입니다 — 신청한 분께는 재원생 여부를 알리지 않습니다.</p>';
+    h += tpl("소식 보낼 때 문구 틀 — 카카오톡 채널로만, 소식 받기에 동의한 분께만 (「(광고)」 머리 + 수신 거부 꼬리)", NEWS, "news");
+    const L = rows.filter(r => filt === "전체" || (filt === DEL ? over(r) : filt === RE ? renew(r) : r.상태 === filt));
+    if (filt === DEL) L.sort((a, b) => (quit(b) ? 1 : 0) - (quit(a) ? 1 : 0) || dueOf(a) - dueOf(b));
+    if (filt === RE) h += `<div class="note">소식 받기에 동의(또는 지난번 동의 알림)한 지 2년이 지난 분들입니다. 아래 알림 글을 카카오톡 채널 채팅으로 보내고 「알림 보냄」을 눌러 주세요. 「소식 그만」 답이 오면 「소식 끄기」.</div>` + tpl("다시 동의 알림 글", RENEW, "re");
+    if (!L.length) return h + '<div class="box m" style="text-align:center">해당하는 신청이 없습니다.</div>';
+    h += '<table class="adm"><thead><tr><th>신청</th><th>학생</th><th>보호자 휴대폰</th><th>채널</th><th>재원생</th><th>소식 동의</th><th>상태</th><th></th></tr></thead><tbody>';
+    L.forEach(r => {
+      const ok = can(r) && r.거둔까닭 !== "동의 거둠", why = r.거둔까닭 === "동의 거둠" ? "보호자가 동의를 거두셨습니다 — 다시 가입 신청을 받아야 합니다" : r.채널 !== "ADDED" ? "채널 추가가 확인되지 않았습니다" : r.퇴원 ? "퇴원한 학생입니다" : r.재원생 !== true ? "재원생 명단에서 찾지 못했습니다" : "";
+      h += `<tr data-id="${E(r.id)}"><td>${E(MZ.cd(r.신청시각))}</td><td><b>${E(r.학생이름)}</b><div class="m">${E(r.학교)} · ${E(r.학년)}</div></td><td data-l="휴대폰">${E(r.보호자휴대폰)}</td><td data-l="채널">${chLab(r.채널)}</td>` +
+        `<td data-l="재원생">${r.재원생확인 === true ? '<span class="sg y" title="카카오 계정 번호 = 적은 번호 = 학생 탭 보호자 번호">재원생 확인됨</span>' : r.재원생 === true ? '<span class="ok">맞음</span>' : r.퇴원 ? "" : '<span class="no">못 찾음</span>'}${r.퇴원 ? ' <span class="no">퇴원</span>' : ""}</td><td data-l="소식">${r.소식동의 ? `받음${newsDue(r) ? `<div class="m${renew(r) ? " no" : ""}">${renew(r) ? "2년 지남 · 동의 알림" : E(kd(newsDue(r))) + " 동의 알림"}</div>` : ""}${renew(r) ? `<button type="button" class="sb pri" data-do="소식알림" style="margin-top:4px">알림 보냄</button>` : ""}<br><button type="button" class="sb" data-do="소식끄기" style="margin-top:4px">소식 끄기</button>` : "안 받음"}${!r.소식동의 && r.소식거둔때 ? `<div class="m">${E(ymd(r.소식거둔때))} 끔</div>` : ""}</td>` +
+        `<td data-l="상태"><b class="${r.상태 === "허가" ? "ok" : r.상태 === "거둠" ? "no" : "wait"}">${E(r.상태)}</b>${r.허가한때 ? `<div class="m">${E(MZ.cd(r.허가한때))} ${E(r.허가한사람 || "")}</div>` : ""}${keep(r)}</td><td>` +
+        (r.상태 !== "허가" ? `<button type="button" class="sb pri" data-do="허가" ${ok ? "" : `disabled title="${E(why)}"`}>허가</button>` : `<button type="button" class="sb" data-do="거둠">허가 거둠</button>`) +
+        (r.상태 !== "거둠" ? `<button type="button" class="sb" data-do="동의거둠" title="보호자가 가입(동의)을 거두신 때(탈퇴) — 열람을 막고 「회원보관」 탭으로 옮김(지우지 않음)">${sure === r.id + "동의거둠" ? "한 번 더 — 탈퇴" : "동의 거둠"}</button>` : "") +
+        `<button type="button" class="sb" data-do="보관">${sure === r.id + "보관" ? "한 번 더 — 보관으로" : "보관으로 옮김"}</button>${!ok && r.상태 !== "허가" ? `<div class="m">${E(why)}</div>` : ""}</td></tr>`;
+    });
+    return h + "</tbody></table>";
+  }
+  const dl = v => String(v || "").slice(0, 16);
+  function editor(a) {
+    const sel = (n, L, v) => `<select name="${n}">${(v && !L.includes(v) ? [v].concat(L) : L).map(x => `<option ${x === v ? "selected" : ""}>${E(x)}</option>`).join("")}</select>`;
+    const i = (n, v, ph, t) => `<input type="${t || "text"}" name="${n}" value="${E(v)}" placeholder="${E(ph || "")}">`;
+    return `<form class="box" id="ed"><h3 style="margin:0 0 12px">${a.id ? E(a.id) + " 고치기" : "새 활동 더하기"}</h3><div class="grid2">` +
+      `<label class="fd">이름${i("이름", a.이름)}</label><label class="fd">갈래${sel("갈래", KIND, a.갈래 || "과학")}</label><label class="fd">대상${i("대상", a.대상, "중·고")}</label>` +
+      `<label class="fd">달 (쉼표로)${i("달", [].concat(a.달 || []).join(","), "12,1")}</label><label class="fd">신청 시작${i("신청시작", dl(a.신청시작), "", "datetime-local")}</label><label class="fd">신청 마감${i("신청마감", dl(a.신청마감), "", "datetime-local")}</label>` +
+      `<label class="fd">행사일 (쉼표로)${i("행사일", (a.행사일 || []).join(","), "2027-01-09,2027-01-10")}</label><label class="fd">신청 방법${sel("신청방법", HOW, a.신청방법 || HOW[0])}</label><label class="fd">생기부${sel("생기부", SG, a.생기부 || SG[1])}</label>` +
+      `<label class="fd">신청 쪽 주소 (링크)${i("링크", a.링크, "https://")}</label><label class="fd">통합예약 검색 주소${i("검색주소", a.검색주소, "https://use.go.kr/…")}</label><label class="fd">검색어 (찾는말)${i("찾는말", a.찾는말)}</label>` +
+      `<label class="fd">상태 덮어쓰기 (빈칸이면 날짜로)${i("상태", a.상태, "접수마감(정원 마감)")}</label><label class="fd">지난해 이맘때${i("지난해이맘때", a.지난해이맘때)}</label></div>` +
+      `<label class="fd" style="max-width:none">내용<textarea name="내용" rows="2" style="border:1px solid #d5dbe6;border-radius:8px;padding:8px">${E(a.내용)}</textarea></label>` +
+      `<label class="ck"><input type="checkbox" name="공개" ${a.공개 === false ? "" : "checked"}><span>홈페이지에 보임</span></label>` +
+      `<button type="submit" class="sb pri">저장</button><button type="button" class="sb" data-a="close">닫기</button></form>`;
+  }
+  function act() {
+    let h = `<div class="fl" style="gap:8px"><input type="search" id="aq" placeholder="활동 이름 찾기" value="${E(aq)}" style="max-width:260px"><button type="button" class="sb pri" data-a="new">활동 더하기</button></div>`;
+    h += `<div class="box"><b>통합예약 프로그램 더하기</b><p class="hint" style="margin:2px 0 8px">기관이 새 일정을 올리면 그 안내창 주소(…BD_selectReservationMng.do?q_rsvtRegSn=번호)를 붙여 넣고 활동을 고르세요.</p>` +
+      `<div class="fl" style="gap:8px"><input type="text" id="pu" placeholder="https://use.go.kr/booking/user/reservation/Edu/BD_selectReservationMng.do?q_rsvtRegSn=" style="max-width:520px"><select id="pa" style="max-width:240px">${acts.map(a => `<option value="${E(a.id)}">${E(a.id + " " + a.이름)}</option>`).join("")}</select><button type="button" class="sb" data-a="prog">더하기</button></div></div>`;
+    if (edit) h += editor(edit);
+    const L = acts.filter(a => !aq || String(a.이름).includes(aq));
+    h += '<table class="adm"><thead><tr><th>id</th><th>활동</th><th>상태</th><th>생기부</th><th>보임</th><th></th></tr></thead><tbody>' + L.map(a => { const s = MZ.state(a);
+      return `<tr data-id="${E(a.id)}"><td>${E(a.id)}</td><td><b>${E(a.이름)}</b><div class="m">${E(a.갈래)}${a.대상 ? " · " + E(a.대상) : ""}</div></td><td><span class="b ${s.k}">${E(s.b)}</span><div class="m">${E(s.t)}</div></td><td>${MZ.sgTag(a.생기부)}</td>` +
+        `<td>${a.공개 === false ? '<span class="no">숨김</span>' : "보임"}</td><td><button type="button" class="sb" data-a="edit">고치기</button><button type="button" class="sb" data-a="hide">${a.공개 === false ? "보이기" : "숨기기"}</button></td></tr>`; }).join("") + "</tbody></table>";
+    return h;
+  }
+  function pText() { return promo ? (promo.head || "(광고) 더원 수학·과학학원 울산") + "\n" + (pbody.trim() || "[여기에 소식 내용]") + "\n\n" + (promo.tail || "무료수신거부 [원장님이 정할 번호]") : ""; }
+  function pState() {    // 보내기 단추 잠금: 원장님 확인 칸 + 본문 + 밤 아님
+    const why = !pbody.trim() ? "소식 내용을 적어 주세요." : night() ? "밤 9시~아침 8시에는 광고 문자를 보내지 않습니다." : !pok ? "아래 「원장님 확인」 칸을 체크해야 보낼 수 있습니다." : "";
+    const b = bytes(pText());
+    return { why, kind: b <= 90 ? "단문(SMS)" : "장문(LMS)", b };
+  }
+  function promoV() {
+    const sy = synced ? `<p class="hint" style="margin:6px 0 0"><b class="ok">맞췄습니다</b> ${E(MZ.cd(synced.at))} — 재원생·보호자 ${synced.students}줄 · 홍보 수신 동의 ${synced.consent}명(새로 ${synced.added} · 뺌 ${synced.removed}) · 수신 거부 ${synced.optout}개</p>` : "";
+    let h = `<div class="box"><div class="fl" style="gap:10px"><b>학원 운영 DB 맞추기</b><span class="m">「학원 운영 DB」 시트(재원생·보호자 · 홍보 수신 동의 · 수신 거부)는 가입·허가·탈퇴·소식 끄기 때마다 바로 고쳐지고, 매일 새벽 4시에 전체를 다시 맞춥니다.</span><span style="flex:1"></span>` +
+      `<button type="button" class="sb pri" data-a="sync">지금 맞추기</button></div><p class="hint" style="margin:6px 0 0">마지막으로 맞춘 때: ${promo && promo.syncedAt ? E(MZ.cd(promo.syncedAt)) : "—"}</p>${sy}</div>`;
+    if (!promo) return h + '<div class="box">불러오는 중…</div>';
+    const L = promo.rows || [], st = pState();
+    h += `<div class="box"><b>홍보 문자 보내기</b><p class="hint" style="margin:2px 0 10px">받는 사람 = 홍보 수신 동의 <b>${L.length + (promo.excluded || 0)}</b>명 − 수신 거부 <b>${promo.excluded || 0}</b>명 = <b class="ok">${L.length}</b>명(한 번호엔 한 통). 수신 거부 명단 ${promo.optout || 0}개는 늘 뺍니다. 퇴원했어도 동의를 거두지 않은 분은 받습니다.</p>` +
+      `<div class="grid2" style="align-items:start"><label class="fd" style="max-width:none">소식 내용 (머리·꼬리는 자동)<textarea id="pb" rows="7" style="border:1px solid #d5dbe6;border-radius:8px;padding:8px" placeholder="예) 12월 20일(토) 오후 2시 고1 겨울방학 설명회 — 신청은 학원 카카오톡 채널로">${E(pbody)}</textarea></label>` +
+      `<div class="fd" style="max-width:none">받는 분 화면 미리 보기 <span class="m" id="pk">${st.kind} · ${st.b}바이트</span><pre id="pv" style="white-space:pre-wrap;background:#f6f8fb;border:1px solid #d5dbe6;border-radius:8px;padding:10px;margin:4px 0 0;font:inherit">${E(pText())}</pre></div></div>` +
+      `<label class="ck" style="margin-top:10px"><input type="checkbox" id="pok" ${pok ? "checked" : ""}><span><b>원장님 확인</b> — 받는 사람 ${L.length}명과 위 글(맨 앞 「(광고)」·맨 끝 무료 수신 거부 포함)을 원장님이 확인했습니다.</span></label>` +
+      `<div class="fl" style="gap:8px;margin-top:8px"><button type="button" class="sb pri" data-a="psend" ${st.why ? `disabled title="${E(st.why)}"` : ""}>솔라피로 ${L.length}명에게 보내기</button><span class="m" id="pw">${E(st.why)}</span></div></div>`;
+    h += '<table class="adm"><thead><tr><th>받는 분(학생)</th><th>학년</th><th>번호</th><th>동의한 때</th><th>재원</th><th></th></tr></thead><tbody>' + L.map(r =>
+      `<tr data-id="${E(r.id)}"><td data-l="학생"><b>${E(r.이름)}</b></td><td data-l="학년">${E(r.학년)}</td><td data-l="번호">…${E(r.번호끝)}</td><td data-l="동의">${E(ymd(r.동의한때))}</td><td data-l="재원">${r.재원 === "퇴원" ? '<span class="no">퇴원</span>' : E(r.재원 || "모름")}</td><td><button type="button" class="sb" data-a="poff" title="「소식 그만」·수신 거부 연락을 받으신 때 — 동의 줄을 지우고 번호만 수신 거부 명단에">${sure === "p" + r.id ? "정말 수신 거부로" : "수신 거부로"}</button></td></tr>`).join("") + "</tbody></table>";
+    return h;
+  }
+  async function loadPromo() { try { promo = await call({ action: "madmin_promo_list" }); } catch (e) { promo = { rows: [], err: 1 }; msg = "홍보 명단을 불러오지 못했습니다."; } draw(); }
+  function draw() {
+    let h = '<div class="w"><div class="fl" style="margin-top:26px"><h1 style="margin:0;font-size:23px">입시 자료실 관리</h1><span style="flex:1"></span><a class="m" href="counsel.html">수강 상담 기록</a> · <a class="m" href="teacher.html">출석부</a></div>';
+    if (gate) { $.innerHTML = h + `<div class="box">${E(gate)} <a href="teacher.html">출석부에서 로그인</a></div></div>`; return; }
+    h += `<nav class="tabs2"><div class="in"><button type="button" class="tab ${tab === "mem" ? "s" : ""}" data-t="mem">회원 허가</button><button type="button" class="tab ${tab === "act" ? "s" : ""}" data-t="act">활동 관리</button><button type="button" class="tab ${tab === "promo" ? "s" : ""}" data-t="promo">홍보 문자</button></div></nav><div class="msg" role="status">${E(msg)}</div>`;
+    $.innerHTML = h + (tab === "mem" ? mem() : tab === "promo" ? promoV() : act()) + "</div>";
+  }
+  const say = t => { msg = t || ""; const m = $.querySelector(".msg"); if (m) m.textContent = msg; };
+  async function load() {
+    try { const [a, b] = await Promise.all([call({ action: "madmin_list" }), call({ action: "madmin_acts" })]); rows = a.rows || []; acts = b.activities || []; msg = ""; draw(); }
+    catch (e) { if (!gate) { msg = "불러오지 못했습니다 — 새로고침해 주세요."; draw(); } }
+  }
+  $.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset, tr = b.closest("tr"), id = tr && tr.dataset.id;
+    if (d.copy) { const t = $.querySelector("#" + d.copy); try { await navigator.clipboard.writeText(t.value); say("복사했습니다."); } catch (err) { t.select(); say("글을 골라 두었습니다 — Ctrl+C(⌘+C)로 복사하세요."); } return; }
+    if (d.t) { tab = d.t; edit = null; draw(); if (tab === "promo" && !promo) loadPromo(); return; }
+    if (d.a === "sync") { try { say("맞추는 중…(시트 셋을 다시 읽어 30초쯤 걸릴 수 있음)"); const r = await call({ action: "madmin_db_sync" }); synced = r.synced; promo = null; msg = "학원 운영 DB 를 맞췄습니다."; await loadPromo(); } catch (err) { say("맞추지 못했습니다(" + err.message + ")."); } return; }
+    if (d.a === "poff") { if (sure !== "p" + id) { sure = "p" + id; draw(); say("한 번 더 누르면 이 번호를 수신 거부 명단으로 옮깁니다(이름·학년은 지움)."); return; }
+      try { await call({ action: "madmin_promo_off", id }); sure = ""; promo = null; msg = "수신 거부 명단으로 옮겼습니다."; await loadPromo(); } catch (err) { say("옮기지 못했습니다(" + err.message + ")."); } return; }
+    if (d.a === "psend") { const st = pState(); if (st.why) { say(st.why); return; }
+      try { say("보내는 중…"); const r = await call({ action: "madmin_promo_send", text: pbody.trim(), confirm: true }); pok = false; msg = (r.sent ? r.sent + "명에게 보냈습니다." : "보냈습니다."); draw(); }
+      catch (err) { say(err.message === "not_ready" ? "아직 솔라피 홍보 발송이 켜지지 않았습니다(서버 연결 뒤 켬) — 글과 받는 사람만 확인했습니다." : err.message === "night" ? "밤 9시~아침 8시에는 보낼 수 없습니다." : "보내지 못했습니다(" + err.message + ")."); }
+      return; }
+    if (d.f) { filt = d.f; sure = ""; draw(); return; }
+    if (d.do) {
+      if ((d.do === "보관" || d.do === "동의거둠") && sure !== id + d.do) { sure = id + d.do; draw(); say(d.do === "보관" ? "한 번 더 누르면 이 신청을 시트 「회원보관」 탭으로 옮깁니다(지우지 않음)." : "한 번 더 누르면 탈퇴로 적고 「회원보관」 탭으로 옮깁니다(지우지 않음)."); return; }
+      try { say("처리하는 중…"); const r = await call({ action: "madmin_update", id, do: d.do }); rows = r.rows || rows; sure = ""; msg = ({ 소식끄기: "소식 받기를 껐습니다(바로 멈춤).", 소식알림: "동의 알림을 보낸 날로 적었습니다(2년 뒤 다시).", 동의거둠: "탈퇴로 적고 「회원보관」 탭으로 옮겼습니다(열람 막힘 · 지우지 않음). 홍보 문자 동의는 따로라 그대로 남습니다(그것도 거두시면 「소식 끄기」).", 보관: "「회원보관」 탭으로 옮겼습니다(지우지 않음)." })[d.do] || d.do + " 했습니다."; draw(); } catch (err) { say(({ no_channel: "채널 추가가 확인되지 않아 허가할 수 없습니다(보호자가 채널 추가 뒤 다시 로그인하면 바뀜).", not_student: "재원생(학생 탭, 퇴원 아님)으로 확인되지 않아 허가할 수 없습니다.", quit: "탈퇴(동의 거둠)한 신청은 허가할 수 없습니다 — 다시 가입 신청을 받아 주세요.", not_found: "이미 보관으로 옮긴 신청입니다 — 새로고침해 주세요." })[err.message] || "처리하지 못했습니다(" + err.message + ")."); }
+      return;
+    }
+    if (d.a === "new") { edit = { 공개: true }; draw(); return; }
+    if (d.a === "close") { edit = null; draw(); return; }
+    if (d.a === "edit") { edit = Object.assign({}, acts.find(a => a.id === id)); draw(); scrollTo(0, 0); return; }
+    if (d.a === "hide") { const a = acts.find(x => x.id === id); try { const r = await call({ action: "madmin_act_save", doc: Object.assign({}, a, { 공개: a.공개 === false }) }); acts = r.activities || acts; msg = "바꿨습니다."; draw(); } catch (err) { say("바꾸지 못했습니다."); } return; }
+    if (d.a === "prog") { const u = String($.querySelector("#pu").value || "").trim();
+      if (!/^https:\/\/use\.go\.kr\/booking\/user\/reservation\/(Edu|Tour)\/BD_selectReservationMng\.do\?q_rsvtRegSn=\d+$/.test(u)) { say("통합예약 안내창 주소(…q_rsvtRegSn=번호)를 붙여 넣어 주세요."); return; }
+      try { const r = await call({ action: "madmin_prog_add", url: u, 활동id: $.querySelector("#pa").value }), g = r.prog || {}; say((g.읽음 ? "더했습니다 — 안내창에서 「" + g.상태 + "」을 읽었습니다." : "더했습니다 — 안내창을 읽지 못해 번호만 넣었습니다.") + (g.제목있음 ? "" : " 제목·신청 기간은 시트 「자료실_프로그램」 탭에 적어 주세요(제목이 빈 줄은 홈페이지에 안 보임).")); } catch (err) { say("더하지 못했습니다(" + err.message + ")."); } }
+  });
+  $.addEventListener("input", e => {
+    if (e.target.id === "pb" || e.target.id === "pok") { if (e.target.id === "pb") pbody = e.target.value; else pok = e.target.checked;
+      const st = pState(), pv = $.querySelector("#pv"), bt = $.querySelector('[data-a="psend"]');
+      pv.textContent = pText(); $.querySelector("#pk").textContent = st.kind + " · " + st.b + "바이트"; $.querySelector("#pw").textContent = st.why;
+      bt.disabled = !!st.why; bt.title = st.why; return; } if (e.target.id === "aq") { aq = e.target.value.trim(); const p = e.target.selectionStart; draw(); const n = $.querySelector("#aq"); n.focus(); n.setSelectionRange(p, p); } });
+  $.addEventListener("submit", async e => {
+    if (e.target.id !== "ed") return; e.preventDefault(); const f = e.target, v = k => String(f.elements[k].value || "").trim();
+    const doc = Object.assign({}, edit, { 이름: v("이름"), 갈래: v("갈래"), 대상: v("대상"), 달: v("달").split(/[,\s]+/).map(Number).filter(x => x >= 1 && x <= 12), 신청시작: v("신청시작"), 신청마감: v("신청마감"),
+      행사일: v("행사일").split(/[,\s]+/).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)), 신청방법: v("신청방법"), 생기부: v("생기부"), 링크: v("링크"), 검색주소: v("검색주소"), 찾는말: v("찾는말"), 상태: v("상태"), 지난해이맘때: v("지난해이맘때"), 내용: v("내용"), 공개: f.elements.공개.checked });
+    if (!doc.이름) { say("이름을 적어 주세요."); return; }
+    if ([doc.링크, doc.검색주소].some(u => u && !MZ.U(u))) { say("주소는 https:// 로 시작해야 합니다."); return; }
+    try { const r = await call({ action: "madmin_act_save", doc }); acts = r.activities || acts; edit = null; msg = "저장했습니다."; draw(); } catch (err) { say("저장하지 못했습니다(" + err.message + ")."); }
+  });
+  if (!MZ.demo && (typeof apiReady !== "function" || !apiReady())) { gate = "서버 주소가 없습니다."; draw(); } else load().then(() => { if (tab === "promo") { if (location.hash === "#sync") $.querySelector('[data-a="sync"]').click(); else loadPromo(); } });
+})();
+</script>
+</body>
+</html>
