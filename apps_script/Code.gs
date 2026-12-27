@@ -3025,7 +3025,7 @@ function outOrder_(b, me) {
   if (srcs.some(function (k) { return hv.srcs.indexOf(k) < 0; }) || (old && !hv.old)) return { ok: false, error: 'stale', message: '고른 출처 일부가 지금 색인에 없습니다. 화면을 새로 열어 주세요.' };
   secs = secs.map(function (sec) {                                          // 고른 출처에 문항이 하나도 없는 소주제는 주문에서 뺌
     var t = sec.t.filter(function (y) { return outSum_(outCnt_(y, srcs, old).slice(0, 3)) + outSum_(outCnt_(y, srcs, old).slice(3)) > 0; });
-    return { c: sec.c, s: sec.s, t: t, all: sec.all && t.length === sec.t.length };
+    return { c: sec.c, s: sec.s, t: t, all: sec.all };   // 「(일부)」 는 선생님이 소주제를 골라 뺐을 때만 — 고른 출처에 없어 빠진 것은 말하지 않음
   }).filter(function (sec) { return sec.t.length; });
   if (!secs.length) return { ok: false, error: 'topics' };
   var mx = outMax_(subj, secs, R, srcs, old);
@@ -3038,7 +3038,7 @@ function outOrder_(b, me) {
   var line = '[' + label + '][' + x.n + '] ' + names.slice(0, 2).join(' · ') + (names.length > 2 ? ' 외 ' + (names.length - 2) : '') +
              ' · 객관식' + mc + '+서술형' + sr + (R > 1 ? ' · ' + R + '회' : '') +
              ' · 출처 ' + srcs.map(function (k) { return OUT_SRC_BY[k].n.replace(/\(.*\)/, ''); }).join('·') + (old ? '(2017년 이전 포함)' : '') + ' — 홈페이지 주문(' + me.name + ')';
-  var req = { ver: 1, src: false, layout: layout, line: line, who: '선생님', web: { id: id, role: me.role, subj: subj, kind: kind } };
+  var req = { ver: 1, src: false, layout: layout, line: line, who: '선생님', web: { id: id, role: me.role, name: me.name, subj: subj, kind: kind } };
   if (x.g === '수학') {
     req.tab = 'math';
     req.math = { units: [].concat.apply([], secs.map(function (s) { return s.t.map(function (t) { return x.k + ' > ' + s.s + ' > ' + t.t; }); })),
