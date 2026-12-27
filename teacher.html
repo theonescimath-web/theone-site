@@ -722,7 +722,7 @@
       (x.old ? `<label class="oold"><input type="checkbox" id="o-old"${O.old ? " checked" : ""}>2017년 이전 문항도 넣기 <small>옛 교육과정</small></label>` : "") + `</div>` +
       ((x.srcs || []).length > 1 ? `<p class="onote">여러 출처를 함께 고르면 문항이 많은 출처가 주로 나옵니다. 문항이 적은 출처는 따로 뽑아 주세요.</p>` : "") +
       ((x.srcs || []).length > 1 && x.srcs.some(y => y.k === "X") ? `<p class="onote">EBS는 다른 출처와 함께 고르면 되도록 30%까지만 섞입니다. EBS만 고르면 전부 EBS로 뽑습니다.</p>` : "") +
-      (x.bl ? `<p class="onote">정답이나 그림을 고치는 중이라 뺀 문항 ${x.bl}개</p>` : "");
+      (x.bl ? `<p class="onote">아직 확인이 끝나지 않아 뺀 문항 ${x.bl}개</p>` : "");
     h += `<h3 class="ost">④ 단원 <span style="font-weight:500">(소단원을 누르면 소주제 전부 · 「소주제」로 일부만)</span></h3>`;
     h += x.secs.map(sec => {
       const n = sec.t.filter(t => O.picked.has(t.c)).length, all = n === sec.t.length;
