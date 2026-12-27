@@ -3023,9 +3023,10 @@ function outOrder_(b, me) {
   var srcs = given ? OUT_SRC.map(function (y) { return y.k; }).filter(function (k) { return Array.isArray(o.srcs) && o.srcs.indexOf(k) >= 0; }) : outDefSrc_(x, hv.srcs);
   if (given && (!Array.isArray(o.srcs) || !srcs.length || srcs.length !== o.srcs.length)) return { ok: false, error: 'src' };
   if (srcs.some(function (k) { return hv.srcs.indexOf(k) < 0; }) || (old && !hv.old)) return { ok: false, error: 'stale', message: '고른 출처 일부가 지금 색인에 없습니다. 화면을 새로 열어 주세요.' };
+  var has = function (y) { return outCnt_(y, srcs, old).some(function (n) { return n > 0; }); };
   secs = secs.map(function (sec) {                                          // 고른 출처에 문항이 하나도 없는 소주제는 주문에서 뺌
-    var t = sec.t.filter(function (y) { return outSum_(outCnt_(y, srcs, old).slice(0, 3)) + outSum_(outCnt_(y, srcs, old).slice(3)) > 0; });
-    return { c: sec.c, s: sec.s, t: t, all: sec.all };   // 「(일부)」 는 선생님이 소주제를 골라 뺐을 때만 — 고른 출처에 없어 빠진 것은 말하지 않음
+    var t = sec.t.filter(has), full = secsAll.filter(function (y) { return y.c === sec.c; })[0].t.filter(has);
+    return { c: sec.c, s: sec.s, t: t, all: t.length === full.length };   // 「(일부)」 는 선생님이 소주제를 골라 뺐을 때만(화면도 문항 없는 소주제를 빼고 보냄)
   }).filter(function (sec) { return sec.t.length; });
   if (!secs.length) return { ok: false, error: 'topics' };
   var mx = outMax_(subj, secs, R, srcs, old);
