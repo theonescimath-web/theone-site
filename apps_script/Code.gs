@@ -421,7 +421,7 @@ var PH = {
   정산_기록: ['때', '누가', '무엇', '곳', '요지'],
   // 12-15 선생님 자료 출력 — 주문 한 줄 = 주문 하나(요청 = 감시기 요청 json 글자) · 색인 = PC(mk_out_catalog.py)가 out_catalog_put 으로 덮음(수만, 출처 이름 없음)
   출력주문: ['주문ID', '접수시각', '선생님', '이름', '역할', '과목', '종류', '요청글', '요청', '학생코드들', '상태', '시작', '끝', '걸린초', '결과파일', '문항수', '까닭', '색인시각', '확인'],
-  출력색인: ['과목키', '과목', '과정', '소단원코드', '소단원', '소주제코드', '소주제', '객하', '객중', '객상', '서하', '서중', '서상', '갱신시각']
+  출력색인: ['과목키', '과목', '과정', '소단원코드', '소단원', '소주제코드', '소주제', '객하', '객중', '객상', '서하', '서중', '서상', '갱신시각', '출처', '옛']
 };
 var P_SESSION_SEC = 7200, P_TICKET_SEC = 900;
 var P_FAIL_MAX = 5, P_FAIL_LOCK_SEC = 1800, P_DAY_MAX = 20, P_GLOBAL_HOUR_MAX = 300, P_REG_MAX = 4;
@@ -2838,12 +2838,17 @@ var OUT_SUBJ = [
 ];
 var OUT_BY = {}; OUT_SUBJ.forEach(function (x, i) { x.i = i; if (x.lv === undefined) x.lv = 1; OUT_BY[x.k] = x; });
 var OUT_POOL_SCI = 'JM';                                   // 족보 + 모의고사(학평·수능) — 원장님 Q308 ②
+// 12-27 원장님 「시중 교재랑 EBS 원문 등도 다 나오게 … 굳이 자료 숨기지말고 일단 다 출력되게 하자」 — 출처를 보이고 고름. O = 고른 출처의 2017년 이전 문항도 넣기
+// 옛 14칸 목록(출처 칸 없음)이 올라와 있으면 과학 = JM 한 덩어리, 수학 = G 로 봄(srcs 를 안 보냄 → PC 가 옛 방식으로 만듦)
+var OUT_SRC = [{ k: 'J', n: '족보' }, { k: 'M', n: '모의고사(학평·모평·수능)' }, { k: 'D', n: '시중 교재' }, { k: 'X', n: 'EBS(수특·수완)' }, { k: 'G', n: '학교 기출' }, { k: 'JM', n: '족보 + 모의고사' }];
+var OUT_SRC_BY = {}; OUT_SRC.forEach(function (x) { OUT_SRC_BY[x.k] = x; });
 var OUT_LIM = { wait: 3, rounds: 10, mc: 40, sr: 30, topics: 400 };
 var OUT_FILE_MAX = 20 * 1024 * 1024, OUT_UP_MAX = 34 * 1024 * 1024, OUT_KEEP_DAYS = 30;
 var OUT_BEAT_OFF_MS = 3 * 60000, OUT_OFF_MAIL_MS = 30 * 60000, OUT_LONG_MS = 15 * 60000, OUT_CHECK_MAIL_MS = 24 * 3600000;
 var OUT_LIVE = { '접수': 1, '만드는 중': 1 };             // 한 명 대기 한도에 세는 상태
 var OUT_ST = ['접수', '만드는 중', '원장확인대기', '다 됨', '못 만듦', '되돌림', '취소'];
 var OUT_LAYOUT = { auto: 1, col1: 1, page1: 1 };
+var OUT_CAT_CUT = 30000;
 var OUT_CAT_TTL = 600;                                     // 색인 캐시 10분(out_catalog_put 이 바로 비움)
 
 function outRoute_(action, b) {
@@ -2890,15 +2895,19 @@ function outNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy
 function outInt_(v, lo, hi) { var n = Number(v); return (isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi) ? n : null; }
 
 /* ── 색인 ── 시트 「출력색인」 → { at, subj: { 과목키: [{ c: 소단원코드, s: 소단원, t: [{ c, t, m: [하,중,상], s: [하,중,상] }] }] } }
- * 캐시: 과목마다 'oc_<차례>' + 'oc_at' (CacheService 한 칸 100KB 안 — 과목 하나 수십 KB). */
+ * 캐시: 과목마다 'oc_<과목>_<조각>' + 'oc_at'(과목별 조각 수). 옛 판의 oc_at(ks 가 목록)은 버리고 다시 읽음. */
 function outCatRead_() {
-  var cache = CacheService.getScriptCache(), keys = ['oc_at'].concat(OUT_SUBJ.map(function (x) { return 'oc_' + x.k; }));
-  var got = cache.getAll(keys), head = null;
-  try { head = got['oc_at'] ? JSON.parse(got['oc_at']) : null; } catch (err) { head = null; }
-  if (head && Array.isArray(head.ks)) {                                    // 캐시 열쇠 = 과목 이름 · 들어 있어야 할 과목이 하나라도 밀려났으면 시트에서 다시
-    var subj = {}, miss = false;
-    head.ks.forEach(function (k) { var v = got['oc_' + k]; if (!v) { miss = true; return; } try { subj[k] = JSON.parse(v); } catch (err) { miss = true; } });
-    if (!miss) return { at: head.at || '', subj: subj };
+  var cache = CacheService.getScriptCache(), head = null;
+  try { head = JSON.parse(cache.get('oc_at') || 'null'); } catch (err) { head = null; }
+  if (head && head.ks && !Array.isArray(head.ks)) {                        // ks = { 과목: 조각 수 } · 조각이 하나라도 밀려났으면 시트에서 다시
+    var keys = [], subj = {}, miss = false;
+    Object.keys(head.ks).forEach(function (k) { for (var i = 0; i < head.ks[k]; i++) keys.push('oc_' + k + '_' + i); });
+    var got = keys.length ? cache.getAll(keys) : {};
+    Object.keys(head.ks).forEach(function (k) {
+      var a = []; for (var i = 0; i < head.ks[k]; i++) { var v = got['oc_' + k + '_' + i]; if (!v) { miss = true; return; } a.push(v); }
+      try { subj[k] = JSON.parse(a.join('')); } catch (err) { miss = true; }
+    });
+    if (!miss) return { at: head.at || '', subj: subj, bl: head.bl || {} };
   }
   console.time('read 출력색인');
   var rows = pRows_(pSheet_('출력색인'));
@@ -2913,22 +2922,45 @@ function outCatRead_() {
     if (m[0] + m[1] + m[2] + s[0] + s[1] + s[2] === 0) return;            // 0 인 소주제는 안 보임(창구 결정 4)
     var L = subj[k] = subj[k] || [], key = k + '|' + sc, sec = secAt[key];
     if (!sec) { sec = secAt[key] = { c: sc, s: String(r['소단원'] || '').trim(), t: [] }; L.push(sec); }
-    if (sec.t.some(function (t) { return t.c === tc; })) return;           // 같은 코드 두 번이면 앞 것
-    sec.t.push({ c: tc, t: String(r['소주제'] || '').trim(), m: m, s: s });
+    var src = String(r['출처'] || '').trim() || (OUT_BY[k].g === '수학' ? 'G' : 'JM'); if (!OUT_SRC_BY[src]) return;
+    var xk = src + (Number(r['옛']) === 1 ? 'o' : ''), hit = null;
+    sec.t.forEach(function (t) { if (t.c === tc) hit = t; });
+    if (!hit) { hit = { c: tc, t: String(r['소주제'] || '').trim(), x: {} }; sec.t.push(hit); }
+    if (!hit.x[xk]) hit.x[xk] = m.concat(s);                               // 같은 소주제·출처가 두 번이면 앞 것
     if (!at) at = r['갱신시각'] instanceof Date ? fmt_(r['갱신시각']) : String(r['갱신시각'] || '').trim();
   });
-  var put = { oc_at: JSON.stringify({ at: at || '', ks: Object.keys(subj) }) };
-  Object.keys(subj).forEach(function (k) { put['oc_' + k] = JSON.stringify(subj[k]); });
-  try { cache.putAll(put, OUT_CAT_TTL); } catch (err) { console.error('cat cache'); }
-  return { at: at || '', subj: subj };
+  var bl = {}; try { bl = JSON.parse(prop_('OUT_BLOCKED') || '{}') || {}; } catch (err) { bl = {}; }
+  var ks = {};                                                             // 한 칸 100KB 라 30,000자(한글 3바이트 = 90KB)씩 나눔 · 과목마다 따로 넣고 oc_at 을 마지막에
+  try {
+    Object.keys(subj).forEach(function (k) {
+      var v = JSON.stringify(subj[k]), put = {}, n = 0;
+      for (var i = 0; i < v.length; i += OUT_CAT_CUT) put['oc_' + k + '_' + n++] = v.slice(i, i + OUT_CAT_CUT);
+      ks[k] = n; cache.putAll(put, OUT_CAT_TTL + 60);
+    });
+    cache.put('oc_at', JSON.stringify({ at: at || '', ks: ks, bl: bl }), OUT_CAT_TTL);
+  } catch (err) { console.error('cat cache'); }
+  return { at: at || '', subj: subj, bl: bl };
 }
-function outCatDrop_() { try { CacheService.getScriptCache().removeAll(['oc_at'].concat(OUT_SUBJ.map(function (x) { return 'oc_' + x.k; }))); } catch (err) {} }
+// 고른 출처만 더한 [객하,객중,객상,서하,서중,서상]
+function outCnt_(t, srcs, old) {
+  var a = [0, 0, 0, 0, 0, 0];
+  srcs.forEach(function (k) { [k].concat(old ? [k + 'o'] : []).forEach(function (q) { var v = t.x[q]; if (v) for (var i = 0; i < 6; i++) a[i] += v[i] || 0; }); });
+  return a;
+}
+// 이 과목 색인에 실제로 있는 출처(OUT_SRC 차례)와 옛 문항이 있는지
+function outSrcOf_(secs) {
+  var has = {}, old = false;
+  (secs || []).forEach(function (sec) { sec.t.forEach(function (t) { Object.keys(t.x).forEach(function (q) { if (q.slice(-1) === 'o') old = true; has[q.replace(/o$/, '')] = 1; }); }); });
+  return { srcs: OUT_SRC.filter(function (x) { return has[x.k]; }).map(function (x) { return x.k; }), old: old };
+}
+function outDefSrc_(x, have) { return have.filter(function (k) { return x.g === '수학' ? k === 'G' : (k === 'J' || k === 'M' || k === 'JM'); }); }   // 출처를 안 보낸 옛 화면
+function outCatDrop_() { try { CacheService.getScriptCache().remove('oc_at'); } catch (err) {} }   // 조각 수가 oc_at 에 있어 이것만 비우면 다시 읽음
 function outSum_(a) { return (a[0] || 0) + (a[1] || 0) + (a[2] || 0); }
 // 고른 소주제들 → 회차 R 기준 최대 { mc, sr } (과학 = 소단원마다 내림 합 · 수학 = 합의 내림)
-function outMax_(subj, secs, R) {
+function outMax_(subj, secs, R, srcs, old) {
   var mc = 0, sr = 0, am = 0, as = 0;
   secs.forEach(function (sec) {
-    var m = 0, s = 0; sec.t.forEach(function (t) { m += outSum_(t.m); s += outSum_(t.s); });
+    var m = 0, s = 0; sec.t.forEach(function (t) { var a = outCnt_(t, srcs, old); m += outSum_(a.slice(0, 3)); s += outSum_(a.slice(3)); });
     mc += Math.floor(m / R); sr += Math.floor(s / R); am += m; as += s;
   });
   if (OUT_BY[subj] && OUT_BY[subj].g === '수학') { mc = Math.floor(am / R); sr = Math.floor(as / R); }
@@ -2956,13 +2988,17 @@ function outCatalog_(me) {
   var cat = outCatRead_(), subjects = [];
   mine.forEach(function (x) {
     var secs = cat.subj[x.k]; if (!secs || !secs.length) return;          // 0 인 과목은 안 보임(기하 등)
-    subjects.push({ k: x.k, n: x.n, c: x.c, g: x.g, lv: !!x.lv, check: !!x.check, secs: secs });
+    var hv = outSrcOf_(secs), def = outDefSrc_(x, hv.srcs);
+    subjects.push({ k: x.k, n: x.n, c: x.c, g: x.g, lv: !!x.lv, check: !!x.check, bl: Number(cat.bl[x.k]) || 0, old: hv.old,
+                    srcs: hv.srcs.map(function (k) { return { k: k, n: OUT_SRC_BY[k].n }; }),
+                    secs: secs.map(function (sec) { return { c: sec.c, s: sec.s, t: sec.t.map(function (t) {
+                      var a = outCnt_(t, def, false); return { c: t.c, t: t.t, x: t.x, m: a.slice(0, 3), s: a.slice(3) }; }) }; }) });   // m·s = 옛 화면(출처 칸 없는 판)이 읽는 칸
   });
   return { ok: true, need: false, me: { role: me.role, all: me.all }, subjects: subjects, at: cat.at, lim: OUT_LIM,
            files: outBoss_(me) ? 'all' : 'pdf' };
 }
 
-/* ── 주문 ── o = { subj, kind: 'unit'|'mock', rounds, mc, sr, t: [소주제코드…], layout } */
+/* ── 주문 ── o = { subj, kind: 'unit'|'mock', rounds, mc, sr, t: [소주제코드…], layout, srcs: ['J','M','D','X','G'…], old: true|false }  (srcs 없으면 옛 화면 = 족보+모의고사 / 학교 기출) */
 function outOrder_(b, me) {
   var o = b.o || {}, subj = str_(o.subj, 30), x = OUT_BY[subj];
   if (!x) return { ok: false, error: 'bad' };
@@ -2982,7 +3018,17 @@ function outOrder_(b, me) {
   var picked = secs.reduce(function (n, s) { return n + s.t.length; }, 0);
   if (picked !== Object.keys(want).length) return { ok: false, error: 'stale', message: '고른 단원 일부가 지금 색인에 없습니다. 화면을 새로 열어 주세요.' };
   if (!picked) return { ok: false, error: 'topics' };
-  var mx = outMax_(subj, secs, R);
+  // 출처: 이 과목 색인에 있는 것만. 옛 14칸 색인의 'JM' 은 PC 에 srcs 를 안 보내 옛 방식으로
+  var hv = outSrcOf_(secsAll), given = o.srcs !== undefined && o.srcs !== null, old = given && o.old === true;
+  var srcs = given ? OUT_SRC.map(function (y) { return y.k; }).filter(function (k) { return Array.isArray(o.srcs) && o.srcs.indexOf(k) >= 0; }) : outDefSrc_(x, hv.srcs);
+  if (given && (!Array.isArray(o.srcs) || !srcs.length || srcs.length !== o.srcs.length)) return { ok: false, error: 'src' };
+  if (srcs.some(function (k) { return hv.srcs.indexOf(k) < 0; }) || (old && !hv.old)) return { ok: false, error: 'stale', message: '고른 출처 일부가 지금 색인에 없습니다. 화면을 새로 열어 주세요.' };
+  secs = secs.map(function (sec) {                                          // 고른 출처에 문항이 하나도 없는 소주제는 주문에서 뺌
+    var t = sec.t.filter(function (y) { return outSum_(outCnt_(y, srcs, old).slice(0, 3)) + outSum_(outCnt_(y, srcs, old).slice(3)) > 0; });
+    return { c: sec.c, s: sec.s, t: t, all: sec.all && t.length === sec.t.length };
+  }).filter(function (sec) { return sec.t.length; });
+  if (!secs.length) return { ok: false, error: 'topics' };
+  var mx = outMax_(subj, secs, R, srcs, old);
   if (mc > mx.mc || sr > mx.sr) return { ok: false, error: 'too_many', max: mx };
   // 한 명 대기 한도
   var rows = pRowsT_('출력주문'), who = me.k.slice(0, 16);
@@ -2990,7 +3036,8 @@ function outOrder_(b, me) {
   var id = sId_('o'), label = kind === 'unit' ? '단원평가' : '모의고사 ' + R + '회';
   var names = secs.map(function (s) { return x.g === '수학' ? s.t.map(function (t) { return t.t.replace(/^\d+\s*/, ''); }).join('·') : s.s.replace(/^\d+-\d+\s*/, '') + (s.all ? '' : '(일부)'); });
   var line = '[' + label + '][' + x.n + '] ' + names.slice(0, 2).join(' · ') + (names.length > 2 ? ' 외 ' + (names.length - 2) : '') +
-             ' · 객관식' + mc + '+서술형' + sr + (R > 1 ? ' · ' + R + '회' : '') + ' — 홈페이지 주문(' + me.name + ')';
+             ' · 객관식' + mc + '+서술형' + sr + (R > 1 ? ' · ' + R + '회' : '') +
+             ' · 출처 ' + srcs.map(function (k) { return OUT_SRC_BY[k].n.replace(/\(.*\)/, ''); }).join('·') + (old ? '(2017년 이전 포함)' : '') + ' — 홈페이지 주문(' + me.name + ')';
   var req = { ver: 1, src: false, layout: layout, line: line, who: '선생님', web: { id: id, role: me.role, subj: subj, kind: kind } };
   if (x.g === '수학') {
     req.tab = 'math';
@@ -3001,6 +3048,7 @@ function outOrder_(b, me) {
     req.db = { subj: x.k, name: x.n, mode: 'exam', pool: OUT_POOL_SCI, keys: null, legacy: false, rounds: R, mc: mc, sr: sr,
                secs: secs.map(function (s) { return { code: s.c, sec: s.s, topics: s.t.map(function (t) { return t.t; }) }; }) };
   }
+  if (given && srcs.indexOf('JM') < 0) (req.db || req.math).srcs = srcs.concat(old ? ['O'] : []);   // 작업②와 맞춘 칸(12-27 주고받는꼴.md)
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
   try {
@@ -3058,7 +3106,8 @@ function outReqBack_(raw) {
     var q = JSON.parse(String(raw || '')), w = q.web || {}, d = q.db || q.math || {};
     var t = q.db ? [].concat.apply([], (d.secs || []).map(function (s) { return (s.topics || []).map(function (x) { return s.sec + ' > ' + x; }); }))
                  : (d.units || []).map(function (u) { return u.split(' > ').slice(1).join(' > '); });
-    return { subj: w.subj || d.subj || '', kind: w.kind || (Number(d.rounds) > 1 ? 'mock' : 'unit'), rounds: Number(d.rounds) || 1, mc: Number(d.mc) || 0, sr: Number(d.sr) || 0, t: t, layout: q.layout || 'auto' };
+    return { subj: w.subj || d.subj || '', kind: w.kind || (Number(d.rounds) > 1 ? 'mock' : 'unit'), rounds: Number(d.rounds) || 1, mc: Number(d.mc) || 0, sr: Number(d.sr) || 0, t: t, layout: q.layout || 'auto',
+             srcs: Array.isArray(d.srcs) ? d.srcs.filter(function (k) { return k !== 'O'; }) : null, old: Array.isArray(d.srcs) && d.srcs.indexOf('O') >= 0 };
   } catch (err) { return null; }
 }
 function outFind_(id) {
@@ -3216,20 +3265,25 @@ function outDone_(b) {
   pLog_(ok ? 'o_done' : 'o_fail');
   return { ok: true, st: st, files: saved.length };
 }
-/* 색인 덮기: { at, head(14칸 그대로), rows: [[…14칸]], part, parts } — part 1 이 비우고 씀, 나머지는 이어 붙임, 마지막에 캐시 비움 */
+/* 색인 덮기: { at, head(16칸 · 옛 14칸도 받음), rows, part, parts, blocked: { 과목키: 고치는 중이라 뺀 수 }(part 1 에만) } — part 1 이 비우고 씀, 나머지는 이어 붙임, 마지막에 캐시 비움 */
 function outCatPut_(b) {
   var H = PH['출력색인'], head = Array.isArray(b.head) ? b.head.map(String) : [];
-  if (head.join('\t') !== H.join('\t')) return { ok: false, error: 'head' };
+  var W = head.length;
+  if ((W !== H.length && W !== H.length - 2) || head.join('\t') !== H.slice(0, W).join('\t')) return { ok: false, error: 'head' };
   var part = outInt_(b.part, 1, 200), parts = outInt_(b.parts, 1, 200), at = str_(b.at, 20);
   if (part === null || parts === null || part > parts || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at)) return { ok: false, error: 'bad' };
   var rows = Array.isArray(b.rows) ? b.rows : [];
   if (rows.length > 2000) return { ok: false, error: 'too_many' };
   var out = [];
   for (var i = 0; i < rows.length; i++) {
-    var r = rows[i]; if (!Array.isArray(r) || r.length !== H.length) return { ok: false, error: 'row', at: i };
+    var r = rows[i]; if (!Array.isArray(r) || r.length !== W) return { ok: false, error: 'row', at: i };
     if (!OUT_BY[String(r[0])]) return { ok: false, error: 'subj', at: i };
     var line = [];
+    var src = W > 14 ? String(r[14]) : '';
+    if (W > 14 && (!OUT_SRC_BY[src] || src === 'JM' || (Number(r[15]) !== 0 && Number(r[15]) !== 1))) return { ok: false, error: 'src', at: i };
     for (var j = 0; j < H.length; j++) {
+      if (j >= W) { line.push(''); continue; }
+      if (j === 15) { line.push(Number(r[15])); continue; }
       if (j >= 7 && j <= 12) { var n = outInt_(r[j], 0, 1000000); if (n === null) return { ok: false, error: 'num', at: i }; line.push(n); }
       else line.push(cTxt_(str_(r[j], 200)));                               // 글자 칸은 ' 붙여(「04」가 4 로 바뀌지 않게)
     }
@@ -3243,6 +3297,11 @@ function outCatPut_(b) {
     if (part === 1 && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(H.length, sh.getLastColumn())).clearContent();
     if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, H.length).setValues(out);
   } finally { lock.releaseLock(); }
+  if (part === 1) {
+    var bl = {}, B = b.blocked && typeof b.blocked === 'object' ? b.blocked : {};
+    OUT_SUBJ.forEach(function (x) { var n = outInt_(B[x.k], 0, 1000000); if (n) bl[x.k] = n; });
+    PropertiesService.getScriptProperties().setProperty('OUT_BLOCKED', JSON.stringify(bl));
+  }
   if (part === parts) { outCatDrop_(); pLog_('o_catalog'); }
   return { ok: true, part: part, rows: out.length };
 }
