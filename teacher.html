@@ -112,6 +112,8 @@
   .tp .onum{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
   .tp .onum label{display:flex;align-items:center;gap:6px;font-size:14.5px}
   .tp .onum input{width:76px}
+  .tp .oban{margin:0 0 6px;font-weight:700;font-size:14px;color:#b42318}.tp .onote{margin:6px 0 0;font-size:13px;color:var(--sub,#6b7280)}
+  .tp .osrc{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.tp .osrc .oold{grid-column:1/-1}.tp .osrc small{color:var(--sub,#6b7280)}
   .tp .omax{font-size:13.5px;color:var(--sub,#6b7280);margin:8px 0 0}
   .tp .omax b{color:var(--ink,#111827)}
   .tp .omax.over{color:#b42318}.tp .omax.over b{color:#b42318}
@@ -210,7 +212,8 @@
       <p class="opc" id="o-pc" hidden></p>
       <section class="box" id="o-pick">
         <h2>자료 출력 <small>단원평가 · 모의고사 (PDF)</small></h2>
-        <p class="sub">검증을 마친 문항만 셉니다(족보·모의고사 · 수학은 학교 기출). 정답·해설은 끝에 붙습니다.</p>
+        <p class="oban">학원 수업용 · 외부 배포 금지</p>
+        <p class="sub">정답·해설은 끝에 붙고, 문항마다 출처가 적힙니다. 받은 자료는 우리 학원 수업에만 써 주세요.</p>
         <div id="o-body" class="empty">불러오는 중…</div>
       </section>
       <section class="box" id="o-mine">
@@ -661,20 +664,25 @@
    * 원장님 12-05 「자료는 각 파트별 선생님이 본인 수업 영역 자료만」 · 12-15 「선생님용 자료 출력 시스템 반영해서 시작하자」
    * 흐름: out_catalog(내 과목의 단원 + 검증된 문항 수) → 고르기 → out_order → out_list(상태·받기, 열어 두면 30초마다) → out_file(PDF).
    * 셈: 최대 = 소단원마다 내림(수 ÷ 회차)의 합(수학은 합의 내림) — 서버 outMax_ 와 같음. 서버가 권한·수·한도를 다시 검사.
-   * 화면엔 출처 이름·파일 고르기 없음. 학생 이름 없음. */
+   * 출처(족보·모의고사·시중 교재·EBS·학교 기출)를 보이고 고름 — 12-27 원장님 「굳이 자료 숨기지말고 일단 다 출력되게 하자」. 파일 고르기·학생 이름 없음. */
   const OERR = { forbidden: "이 과목은 뽑을 수 없습니다(원장님이 정한 출력 과목만).", range: "회차·문항 수를 다시 확인해 주세요.",
-                 empty: "문항 수를 1개 이상 넣어 주세요.", topics: "단원을 하나 이상 골라 주세요.", stale: "고른 단원 일부가 바뀌었습니다. 새로고침해 주세요.",
+                 empty: "문항 수를 1개 이상 넣어 주세요.", topics: "단원을 하나 이상 골라 주세요.", src: "출처를 하나 이상 골라 주세요.", stale: "고른 단원 일부가 바뀌었습니다. 새로고침해 주세요.",
                  too_many: "고른 범위에서 뽑을 수 있는 수를 넘었습니다.", limit: "기다리는 주문이 3건입니다. 하나가 끝난 뒤 다시 주문해 주세요.",
                  started: "이미 만들기 시작해 취소할 수 없습니다.", not_ready: "아직 받을 수 없습니다.", gone: "보관 기간(30일)이 지나 파일이 없습니다.",
                  big: "파일이 20MB 넘어 홈페이지로 받을 수 없습니다 — 원장님께 말씀해 주세요.", missing: "되돌리는 까닭을 적어 주세요.",
                  state: "상태가 바뀌었습니다. 새로고침해 주세요.", "not found": "주문을 찾지 못했습니다. 새로고침해 주세요.",
                  busy: "잠시 뒤 다시 시도해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", session: "로그인이 끝났습니다. 다시 로그인해 주세요." };
   const oesc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const O = { cat: null, subj: "", picked: new Set(), kind: "unit", rounds: 3, mc: 20, sr: 5, layout: "auto", list: null, all: true, timer: 0, busy: false };   // all: 원장·실장은 처음부터 모든 주문(서버가 선생님이면 무시)
+  const O = { cat: null, subj: "", picked: new Set(), kind: "unit", rounds: 3, mc: 20, sr: 5, layout: "auto", src: null, old: false, list: null, all: true, timer: 0, busy: false };   // all: 원장·실장은 처음부터 모든 주문(서버가 선생님이면 무시)
   const osum = a => (a || []).reduce((s, x) => s + (Number(x) || 0), 0);
+  /* 출처: O.src = null 이면 그 과목에 있는 출처 모두. x 칸 = { 출처(옛은 뒤에 o): [객하,객중,객상,서하,서중,서상] } */
+  const oSrcs = x => (x.srcs || []).map(y => y.k).filter(k => !O.src || O.src.has(k));
+  const oCnt = t => { const x = oSubj(), a = [0, 0]; oSrcs(x).forEach(k => (O.old ? [k, k + "o"] : [k]).forEach(q => { const v = (t.x || {})[q]; if (v) { a[0] += v[0] + v[1] + v[2]; a[1] += v[3] + v[4] + v[5]; } })); return { m: a[0], s: a[1] }; };
+  const oCntA = ts => ts.reduce((a, t) => { const c = oCnt(t); a.m += c.m; a.s += c.s; return a; }, { m: 0, s: 0 });
+  const oCntTx = c => c.m + c.s ? `객 ${c.m}${c.s ? " · 서 " + c.s : ""}` : "이 출처엔 없음";
   const oSubj = () => O.cat && (O.cat.subjects || []).find(x => x.k === O.subj);
   const oR = () => O.kind === "unit" ? 1 : O.rounds;
-  function outReset() { outMode(false); O.cat = null; O.list = null; O.subj = ""; O.picked = new Set(); $("t-outbtn").hidden = true; $("o-list").textContent = ""; $("o-checks").textContent = ""; }   // 로그아웃·세션 끝: 앞 사람 자료를 남기지 않음
+  function outReset() { outMode(false); O.cat = null; O.list = null; O.subj = ""; O.picked = new Set(); O.src = null; O.old = false; $("t-outbtn").hidden = true; $("o-list").textContent = ""; $("o-checks").textContent = ""; }   // 로그아웃·세션 끝: 앞 사람 자료를 남기지 않음
   function outMode(on) {
     OUTON = on; $("t-att").hidden = on; $("t-outv").hidden = !on;
     $("t-outbtn").textContent = on ? "출석부" : "자료 출력";
@@ -694,10 +702,10 @@
     try { O.cat = await outCall({ action: "out_catalog" }); }
     catch (e) { $("o-body").textContent = (OERR[e.message] || "불러오지 못했습니다.") + " 「새로고침」을 눌러 주세요."; return; }
     const L = O.cat.subjects || [];
-    if (!L.some(x => x.k === O.subj)) { O.subj = L.length ? L[0].k : ""; O.picked = new Set(); }
+    if (!L.some(x => x.k === O.subj)) { O.subj = L.length ? L[0].k : ""; O.picked = new Set(); O.src = null; O.old = false; }
     outDraw();
   }
-  /* 고르는 화면 ① 과목 ② 학년/과정 ③ 단원(소단원 체크 = 소주제 전부) ④ 무엇을 ⑤ 문항 수 · 고급(쪽 배치) */
+  /* 고르는 화면 ① 과목 ② 학년/과정 ③ 출처 ④ 단원(소단원 체크 = 소주제 전부) ⑤ 무엇을 ⑥ 문항 수 · 고급(쪽 배치) */
   function outDraw() {
     const box = $("o-body"), C = O.cat;
     if (!C) return;
@@ -709,19 +717,24 @@
     let h = `<h3 class="ost">① 과목</h3><div class="osj" role="group" aria-label="과목">` +
       L.map(y => `<button type="button" data-subj="${oesc(y.k)}" aria-pressed="${y.k === O.subj}">${oesc(y.n)}${y.check ? "<small>확인 거침</small>" : ""}</button>`).join("") + `</div>`;
     h += `<p class="ocrs">② 학년·과정: <b>${oesc(x.c)}</b> · ${oesc(x.n)}${x.check ? " — 수학 자료는 원장님·실장님 확인 뒤 받을 수 있어요" : ""}</p>`;
-    h += `<h3 class="ost">③ 단원 <span style="font-weight:500">(소단원을 누르면 소주제 전부 · 「소주제」로 일부만)</span></h3>`;
+    h += `<h3 class="ost">③ 출처 <span style="font-weight:500">(여러 개 고를 수 있어요)</span></h3><div class="okind osrc">` +
+      (x.srcs || []).map(y => `<label><input type="checkbox" data-src="${oesc(y.k)}"${!O.src || O.src.has(y.k) ? " checked" : ""}>${oesc(y.n)}</label>`).join("") +
+      (x.old ? `<label class="oold"><input type="checkbox" id="o-old"${O.old ? " checked" : ""}>2017년 이전 문항도 넣기 <small>옛 교육과정</small></label>` : "") + `</div>` +
+      ((x.srcs || []).length > 1 && x.srcs.some(y => y.k === "X") ? `<p class="onote">EBS는 다른 출처와 함께 고르면 되도록 30%까지만 섞입니다. EBS만 고르면 전부 EBS로 뽑습니다.</p>` : "") +
+      (x.bl ? `<p class="onote">정답이나 그림을 고치는 중이라 뺀 문항 ${x.bl}개</p>` : "");
+    h += `<h3 class="ost">④ 단원 <span style="font-weight:500">(소단원을 누르면 소주제 전부 · 「소주제」로 일부만)</span></h3>`;
     h += x.secs.map(sec => {
-      const n = sec.t.filter(t => O.picked.has(t.c)).length, all = n === sec.t.length, m = osum(sec.t.map(t => osum(t.m))), s = osum(sec.t.map(t => osum(t.s)));
+      const n = sec.t.filter(t => O.picked.has(t.c)).length, all = n === sec.t.length;
       return `<div class="osec${n ? " on" : ""}" data-sec="${oesc(sec.c)}"><div class="osh"><label><input type="checkbox" data-secbox${all ? " checked" : ""}>` +
-        `<b>${oesc(sec.s)}</b></label><span class="cn">객 ${m}${s ? " · 서 " + s : ""}${n && !all ? ` · ${n}/${sec.t.length}` : ""}</span>` +
+        `<b>${oesc(sec.s)}</b></label><span class="cn"><span data-cs>${oCntTx(oCntA(sec.t))}</span><span data-cp>${n && !all ? ` · ${n}/${sec.t.length}` : ""}</span></span>` +
         `<button type="button" class="ox" aria-expanded="false">소주제 ${sec.t.length}</button></div><div class="otp" hidden>` +
-        sec.t.map(t => `<label><input type="checkbox" data-t="${oesc(t.c)}"${O.picked.has(t.c) ? " checked" : ""}><span>${oesc(t.t)}</span><span class="cn">객 ${osum(t.m)}${osum(t.s) ? " · 서 " + osum(t.s) : ""}</span></label>`).join("") +
+        sec.t.map(t => `<label><input type="checkbox" data-t="${oesc(t.c)}"${O.picked.has(t.c) ? " checked" : ""}><span>${t.t === "(단원 전체)" ? "학교 기출 <small>소주제 구분 없이 이 단원 전체</small>" : oesc(t.t)}</span><span class="cn" data-ct="${oesc(t.c)}">${oCntTx(oCnt(t))}</span></label>`).join("") +
         `</div></div>`;
     }).join("");
-    h += `<h3 class="ost">④ 무엇을</h3><div class="okind">
+    h += `<h3 class="ost">⑤ 무엇을</h3><div class="okind">
       <label><input type="radio" name="okind" value="unit"${O.kind === "unit" ? " checked" : ""}>단원평가 한 장</label>
       <label><input type="radio" name="okind" value="mock"${O.kind === "mock" ? " checked" : ""}>모의고사 <select id="o-rounds" aria-label="회차">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option${n === O.rounds ? " selected" : ""}>${n}</option>`).join("")}</select>회</label></div>`;
-    h += `<h3 class="ost">⑤ 문항 수 <span style="font-weight:500">(한 회에)</span></h3><div class="onum">
+    h += `<h3 class="ost">⑥ 문항 수 <span style="font-weight:500">(한 회에)</span></h3><div class="onum">
       <label>객관식 <input type="number" id="o-mc" min="0" max="${C.lim.mc}" inputmode="numeric" value="${O.mc}"></label>
       <label>서술형 <input type="number" id="o-sr" min="0" max="${C.lim.sr}" inputmode="numeric" value="${O.sr}"></label></div><p class="omax" id="o-max"></p>`;
     h += `<details class="oadv"><summary>고급 — 쪽 배치</summary><div class="okind" style="margin-top:6px">` +
@@ -732,12 +745,12 @@
   }
   function outPicked() {
     const x = oSubj(); if (!x) return [];
-    return x.secs.map(sec => ({ c: sec.c, s: sec.s, t: sec.t.filter(t => O.picked.has(t.c)) })).filter(s => s.t.length);
+    return x.secs.map(sec => ({ c: sec.c, s: sec.s, t: sec.t.filter(t => { if (!O.picked.has(t.c)) return false; const c = oCnt(t); return c.m + c.s > 0; }) })).filter(s => s.t.length);   // 고른 출처에 문항이 없는 소주제는 안 셈(서버도 뺌)
   }
   function outMax(secs, R) {
     const x = oSubj(); let mc = 0, sr = 0, am = 0, as = 0;
     if (!O.cat || !x) return { mc: 0, sr: 0 };
-    secs.forEach(sec => { const m = osum(sec.t.map(t => osum(t.m))), s = osum(sec.t.map(t => osum(t.s))); mc += Math.floor(m / R); sr += Math.floor(s / R); am += m; as += s; });
+    secs.forEach(sec => { const { m, s } = oCntA(sec.t); mc += Math.floor(m / R); sr += Math.floor(s / R); am += m; as += s; });
     if (x && x.g === "수학") { mc = Math.floor(am / R); sr = Math.floor(as / R); }
     return { mc: Math.min(mc, O.cat.lim.mc), sr: Math.min(sr, O.cat.lim.sr) };
   }
@@ -750,24 +763,29 @@
     srI.disabled = !!secs.length && mx.sr === 0; if (srI.disabled) { srI.value = 0; O.sr = 0; }
     const over = secs.length && (O.mc > mx.mc || O.sr > mx.sr), mp = $("o-max");
     mp.className = "omax" + (over ? " over" : "");
-    mp.innerHTML = !secs.length ? "단원을 고르면 뽑을 수 있는 최대가 보입니다." :
+    mp.innerHTML = !oSrcs(x).length ? "출처를 하나 이상 골라 주세요." : !secs.length ? "단원을 고르면 뽑을 수 있는 최대가 보입니다." :
       `이 범위 최대: 객관식 <b>${mx.mc}</b> · 서술형 <b>${mx.sr}</b> (${R}회 기준${R > 1 ? " — 회차끼리 안 겹치게" : ""})` +
       (over ? ` — ${O.mc > mx.mc ? "객관식은 " + mx.mc + "개" : "서술형은 " + mx.sr + "개"}까지 돼요` : "");
     const n = secs.reduce((a, s) => a + s.t.length, 0);
-    $("o-sum").innerHTML = secs.length ? `<b>${oesc(x.n)}</b> · ${secs.length}개 소단원(소주제 ${n}개) · ${O.kind === "unit" ? "단원평가 한 장" : "모의고사 " + R + "회"} · 객관식 ${O.mc} + 서술형 ${O.sr}` +
+    $("o-sum").innerHTML = secs.length ? `<b>${oesc(x.n)}</b> · ${secs.length}개 소단원(소주제 ${n}개) · ${O.kind === "unit" ? "단원평가 한 장" : "모의고사 " + R + "회"} · 출처 ${oesc(x.srcs.filter(y => !O.src || O.src.has(y.k)).map(y => y.n).join("·"))}${O.old ? "(2017년 이전 포함)" : ""} · 객관식 ${O.mc} + 서술형 ${O.sr}` +
       `${R > 1 ? " × " + R + "회" : ""} → PDF${x.check ? " (원장님 확인 뒤 받기)" : ""}` : "고른 단원이 없습니다.";
     go.disabled = O.busy || !secs.length || over || O.mc + O.sr < 1;
   }
   $("o-body").addEventListener("click", e => {
     const sj = e.target.closest("button[data-subj]");
-    if (sj) { if (sj.dataset.subj !== O.subj) { O.subj = sj.dataset.subj; O.picked = new Set(); outDraw(); } return; }
+    if (sj) { if (sj.dataset.subj !== O.subj) { O.subj = sj.dataset.subj; O.picked = new Set(); O.src = null; O.old = false; outDraw(); } return; }
     const ox = e.target.closest(".ox");
     if (ox) { const tp = ox.closest(".osec").querySelector(".otp"), open = tp.hidden; tp.hidden = !open; ox.setAttribute("aria-expanded", String(open)); return; }
     if (e.target.id === "o-go") outOrder();
   });
   $("o-body").addEventListener("change", e => {
     const t = e.target, sec = t.closest(".osec");
-    if (t.hasAttribute("data-secbox")) {
+    if (t.dataset.src || t.id === "o-old") {                     // 출처를 바꾸면 수만 다시 씀(펼친 소주제·고른 단원은 그대로)
+      if (t.id === "o-old") O.old = t.checked;
+      else { const x = oSubj(), on = new Set(oSrcs(x)); on[t.checked ? "add" : "delete"](t.dataset.src); O.src = on.size === x.srcs.length ? null : on; }
+      oSubj().secs.forEach(sc => { const d = [...$("o-body").querySelectorAll(".osec")].find(q => q.dataset.sec === sc.c); d.querySelector("[data-cs]").textContent = oCntTx(oCntA(sc.t));
+        sc.t.forEach((q, i) => { d.querySelectorAll("[data-ct]")[i].textContent = oCntTx(oCnt(q)); }); });
+    } else if (t.hasAttribute("data-secbox")) {
       sec.querySelectorAll("input[data-t]").forEach(i => { i.checked = t.checked; O.picked[t.checked ? "add" : "delete"](i.dataset.t); });
     } else if (t.dataset.t) { O.picked[t.checked ? "add" : "delete"](t.dataset.t); }
     else if (t.name === "okind") O.kind = t.value;
@@ -776,7 +794,7 @@
     if (sec) {                                                  // 소단원 줄 표시(체크·몇 개 골랐는지)
       const all = [...sec.querySelectorAll("input[data-t]")], n = all.filter(i => i.checked).length;
       sec.classList.toggle("on", n > 0); const sb = sec.querySelector("[data-secbox]"); sb.checked = n === all.length; sb.indeterminate = n > 0 && n < all.length;
-      const cn = sec.querySelector(".osh .cn"); cn.textContent = cn.textContent.replace(/ · \d+\/\d+$/, "") + (n && n < all.length ? ` · ${n}/${all.length}` : "");
+      sec.querySelector("[data-cp]").textContent = n && n < all.length ? ` · ${n}/${all.length}` : "";
     }
     outCalc();
   });
@@ -785,7 +803,7 @@
     const secs = outPicked(); if (!secs.length || O.busy) return;
     O.busy = true; outCalc(); say("o-msg", "보내는 중…");
     try {
-      const r = await outCall({ action: "out_order", o: { subj: O.subj, kind: O.kind, rounds: oR(), mc: O.mc, sr: O.sr, layout: O.layout, t: secs.flatMap(s => s.t.map(t => t.c)) } });
+      const r = await outCall({ action: "out_order", o: { subj: O.subj, kind: O.kind, rounds: oR(), mc: O.mc, sr: O.sr, layout: O.layout, srcs: oSrcs(oSubj()), old: O.old, t: secs.flatMap(s => s.t.map(t => t.c)) } });
       say("o-msg", "주문했습니다 — 대기 " + r.pos + "번째. 아래 「내 주문」에서 상태를 볼 수 있어요.");
       outList();
     } catch (e) {
@@ -853,6 +871,7 @@
       const want = new Set(q.t), got = new Set();
       x.secs.forEach(sec => sec.t.forEach(t => { if (want.has(sec.s + " > " + t.t)) got.add(t.c); }));
       O.subj = x.k; O.picked = got; O.kind = q.kind; O.rounds = q.kind === "mock" ? q.rounds : O.rounds; O.mc = q.mc; O.sr = q.sr; O.layout = q.layout || "auto";
+      const sv = q.srcs && x.srcs.map(y => y.k).filter(k => q.srcs.includes(k)); O.src = sv && sv.length && sv.length < x.srcs.length ? new Set(sv) : null; O.old = !!(q.old && x.old);
       outDraw(); $("o-pick").scrollIntoView({ block: "start" });
       if (got.size < want.size) say("o-msg", `지난 주문의 소주제 ${want.size - got.size}개는 지금 색인에 없어 뺐습니다.`);
     };
