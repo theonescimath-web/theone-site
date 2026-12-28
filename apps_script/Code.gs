@@ -1372,7 +1372,7 @@ function consultImport() {
  * 로그: console.time 이름표·건수만(이름·번호·금액 없음). 「정산_기록」 탭 = 때·누가(선생님 이름)·무엇·곳(탭/ID)·요지. */
 var F_TABS = { plan: '정산_요금표', enroll: '정산_등록', pay: '정산_청구', cal: '정산_달력', run: '정산_회차', tpay: '정산_강사', close: '정산_마감', stu: '정산_학생', gs: '정산_결제선생', alias: '정산_별칭' };
 var F_SAVE_OK = { plan: 1, enroll: 1, cal: 1, run: 1, tpay: 1, stu: 1 };      // fee_save 로 덮어쓰는 탭(원장만). pay 는 fee_bill·fee_pay·fee_refund·fee_adjust 로만, close 는 fee_close 로만
-var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows', 'views', 'gs_up'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
+var F_FEAT = ['close', 'adjust', 'pay_many', 'tpay', 'stu', 'gs', 'alias', 'pay_undo', 'rows', 'views', 'gs_up', 'absent'];   // 12-05 rows = 수강료표 값 줄·등록 적용 단가(4단계)     // 12-04 이 서버가 하는 새 일 — 화면이 보고 켬
 var F_ID = /^[A-Za-z0-9_.~-]{1,180}$/;
 var F_DOC_MAX = 45000, F_PAY_WAYS = ['카드', '현금', '이체', '결제선생', '기타'];
 
@@ -1398,6 +1398,7 @@ function fDo_(action, b, me, boss) {
     if (action === 'fee_gs_save') return fGsSave_(b, me);          // 12-05 결제선생 파일 줄 저장(요약 카드) — 실장도
     if (action === 'fee_alias_save') return fAliasSave_(b, me);    // 12-05 입금자 별칭 — 실장도
     if (action === 'fee_pay_undo') return fPayUndo_(b, me);        // 12-05 결제선생에서 취소된 수납 표시 — 실장도
+    if (action === 'fee_absent') return fAbsent_(b, me);           // 12-28 결석 ↔ 보강(영상) — 실장도
     if (!boss) return { ok: false, error: 'forbidden' };          // Q304 ② 실장은 수납 입력만
     if (action === 'fee_save') return fSave_(b, me);
     if (action === 'fee_bill') return fBill_(b, me);
@@ -1494,6 +1495,7 @@ function fLoad_(boss) {
   rows.gs = fRows_('gs').filter(function (x) { return String(x.doc.때 || '') >= since; });
   rows.alias = fRows_('alias');
   var res = { ok: true, role: boss ? '원장' : '실장', rows: rows, feat: F_FEAT, gsSalt: pHash_('fee-gs-salt').slice(0, 32) };
+  res.abs = fAbs_(boss);
   if (boss) res.students = pRowsT_('학생').filter(function (r) { return r['학생코드'] && r['상태'] !== '퇴원'; }).map(function (r) {
     return { c: String(r['학생코드']), n: String(r['표시이름'] || ''), s: String(r['학교'] || ''), g: pGradeLabel_(r['학교'], r['학년']) }; });
   return res;
@@ -1545,7 +1547,7 @@ function fBill_(b, me) {
   if (!F_ID.test(runId) || !runDoc || !list.length) return { ok: false, error: 'bad' };
   for (var i = 0; i < list.length; i++) {
     var x = list[i] || {}, id = str_(x.id, 180), doc = fClean_(x.doc);
-    if (!F_ID.test(id) || !doc || doc.갈 !== '청구' || !(Number(doc.청구) > 0)) return { ok: false, error: 'bad' };
+    if (!F_ID.test(id) || !doc || doc.갈 !== '청구' || !(Number(doc.청구) > 0 || (Number(doc.청구) === 0 && Number(doc.이월) > 0))) return { ok: false, error: 'bad' };
     pays.push({ id: id, doc: doc });
   }
   var res = fLocked_(function () {
@@ -1571,6 +1573,7 @@ function fBill_(b, me) {
   if (b.notify) {
     console.time('fee bill alim');
     res.docs.forEach(function (x) {
+      if (!(Number(x.doc.청구) > 0)) return;                       // 이월로 0원이 된 청구는 알림 없음
       var code = fCode_(x.doc);
       if (code && alimtalkBill(code, x.doc.청구, atDayLabel_(x.doc.기한))) sent++; else nocode++;
     });
@@ -1852,8 +1855,8 @@ function fViewTxt_(v) { return cTxt_(Array.isArray(v) ? v.join(', ') : (v == nul
 function fViewDocs_(t) { var T = fOpen_(t), out = []; Object.keys(T.at).forEach(function (id) { var d = fDocAt_(T, id); if (d) out.push({ id: id, doc: d }); }); return out; }
 function fViewSort_(a, b) { for (var i = 0; i < a.length; i++) { var x = String(a[i]), y = String(b[i]); if (x !== y) return x < y ? -1 : 1; } return 0; }
 function fViewPay_(docs, today) {
-  var head = ['월', '갈', '학생코드', '이름', '학교', '반들', '회수합', '청구', '할인', '이월', '받은 돈', '환불', '남은 돈', '상태', '기한', '마지막 받은 날', '청구ID'];
-  var rows = [], keys = [], by = {};
+  var head = ['월', '갈', '학생코드', '이름', '학교', '반들', '회수합', '청구', '할인', '이월', '받은 돈', '환불', '남은 돈', '상태', '기한', '마지막 받은 날', '청구ID', '결석으로 뺀 돈'];
+  var rows = [], keys = [], by = {}, cut = fAbsCut_(docs);
   docs.forEach(function (x) { by[x.id] = x.doc; });
   docs.forEach(function (x) {
     var d = x.doc, 줄 = Array.isArray(d.줄) ? d.줄 : [], 갈 = String(d.갈 || '청구'), src = d.원청구 ? by[d.원청구] || {} : {}, code = d.학생코드 || src.학생코드 || '';   // 환불 줄은 원청구의 학생코드
@@ -1863,14 +1866,14 @@ function fViewPay_(docs, today) {
     var 청 = fViewNum_(d.청구), 회 = 줄.reduce(function (a, z) { return a + fViewNum_(z && z.회); }, 0);
     var 할 = d.할인합 !== undefined ? fViewNum_(d.할인합) : 줄.reduce(function (a, z) { return a + fViewNum_(z && z.회) * fViewNum_(z && z.할인); }, 0) + fViewNum_(d.월할인);
     var 반들 = 줄.length ? 줄.map(function (z) { return z && z.반; }).filter(Boolean).join(', ') : String(d.반 || '');
-    var 기한 = String(d.기한 || (d.월 ? d.월 + '-10' : '')), 남 = 갈 === '환불' ? 0 : Math.max(0, 청 - paid), st;
+    var 기한 = String(d.기한 || (d.월 ? d.월 + '-10' : '')), 뺌 = cut[x.id] || 0, 남 = 갈 === '환불' ? 0 : Math.max(0, 청 - 뺌 - paid), st;
     if (d.취소) st = '취소';
     else if (갈 === '환불') st = '환불';
     else if (갈 === '조정' && fViewNum_(d.크레딧) > 0) st = '돌려줄 돈 ' + fViewNum_(d.크레딧);
-    else if (paid >= 청) st = '완납';
+    else if (paid >= 청 - 뺌) st = '완납';
     else st = (기한 && today > 기한) ? '연체' : (paid > 0 ? '부분' : '미납');
     rows.push([fViewTxt_(d.월), fViewTxt_(갈), fViewTxt_(code), fViewTxt_(d.이름), fViewTxt_(d.학교), fViewTxt_(반들), 회, 갈 === '환불' ? -fViewNum_(d.환불액) : 청, 할, fViewNum_(d.이월),
-               paid, 환, 남, fViewTxt_(st), fViewTxt_(기한), fViewTxt_(last), fViewTxt_(x.id)]);
+               paid, 환, 남, fViewTxt_(st), fViewTxt_(기한), fViewTxt_(last), fViewTxt_(x.id), 뺌]);
     keys.push([String(d.월 || ''), String(d.이름 || ''), x.id]);
   });
   return fViewOrder_(head, rows, keys, function (a, b) { return a[0] !== b[0] ? (a[0] < b[0] ? 1 : -1) : fViewSort_(a.slice(1), b.slice(1)); });   // 달은 최근 먼저
@@ -1944,7 +1947,7 @@ function fViews_(want) {
   console.timeEnd('fee views');
   return n;
 }
-var F_VIEW_ON = { fee_bill: 'pay', fee_pay: 'pay', fee_pay_many: 'pay', fee_refund: 'pay', fee_adjust: 'pay', fee_pay_undo: 'pay' };
+var F_VIEW_ON = { fee_bill: 'pay', fee_pay: 'pay', fee_pay_many: 'pay', fee_refund: 'pay', fee_adjust: 'pay', fee_pay_undo: 'pay', fee_absent: 'pay' };
 function fViewsAfter_(action, b, res) {
   var t = action === 'fee_save' ? String(b.t || '') : F_VIEW_ON[action];
   if (t !== 'pay' && t !== 'enroll' && t !== 'plan') return;
@@ -1962,6 +1965,178 @@ function feeViews_run() {
   if (r && r.ok === false) { console.log('잠금 못 잡음 — 잠시 뒤 다시'); return r; }
   Object.keys(r).forEach(function (k) { console.log(k + ' ' + r[k] + '줄'); });
   return r;
+}
+
+/* ══ 결석 이월 — 12-28 원장님 「영상을 누르면 이월이 안되고, 결석만 누르면 이월처리」 ═════════════════════════════
+ * 돈 줄을 따로 쓰지 않음: 출결 탭의 「결석」(F_ABS_FROM 수업부터)을 fee_load 가 같이 주고, 화면 정산셈(결석셈)이 청구 줄의 수업 날과 견줘 1회 값을 뺌.
+ * 그래서 결석을 영상 · 출석으로 고치면 이월도 저절로 없어지고, 저장하지 않은 날은 아무 일도 없음. 되돌리기 = F_FEAT 에서 'absent' 를 빼고 fLoad_ 의 res.abs 줄을 지움.
+ * F_ABS_BAN = 출석부 반 → 정산 반(수강료표 코드). 새 반은 요금표 줄의 「화면반」(화면 「결석 이월」 아래에서 이음)이 이 표보다 먼저. */
+var F_ABS_FROM = '2027-01-01', F_ABS_MARKS = ['결석', '보강(영상)'];
+var F_ABS_BAN = [
+  '20기 물리(김창옥T)=SHS3-물리 내신A',
+  '20기 생명-금(최유하T)=SHS3-생명 내신A',
+  '20기 수학(편창호T)=SHS3-수학 내신A',
+  '21기 물리(김창옥T)=SHS2-물리 내신A',
+  '21기 생명(최유하T)=SHS2-생명 내신A',
+  '21기 수학(편창호T)=SHS2-수학 내신A',
+  '21기 화학(김유진T)=SHS2-화학 내신A',
+  '22기 기하(편창호T)=SHS1-기하 기본A 특강',
+  '22기 대수기본(임승택T)=SHS1-대수 기본A 특강',
+  '22기 대수심화(편창호T)=SHS1-대수 심화A 특강',
+  '22기 물리(김창옥T)=SHS1-물리·지구 내신A|SHS1-물리·지구 내신A 특강',
+  '22기 미적기본(임승택T)=SHS1-미적2 기본A 특강',
+  '22기 미적심화(편창호T)=SHS1-미적2 심화A 특강',
+  '22기 생명(최유하T)=SHS1-생명 내신A',
+  '22기 수학(추T+편)=SHS1-수학 내신A|SHS1-공수 심화A 특강',
+  '22기 지구(김창옥T)=SHS1-지구 내신A',
+  '22기 화학(김유진T)=SHS1-화학 내신A|SHS1-화학 내신A 특강',
+  '22기 확통(편창호T)=SHS1-확통 내신A 특강',
+  '금 통합과학(김T+최T)=HIG1-통과 내신A 물지|HIG1-통과 내신A 화생',
+  '금토 특목반 대수기본(이기탁T)=SPC-대수 기본A',
+  '금토 특목반 미적분1기본(이기탁T)=SPC-미적1 기본A',
+  '목 고등물리기본(김창옥T)=MID-물리 기본A',
+  '목 특목반 기하(편창호T)=SPC-기하 기본A',
+  '목 특목반 확통(편창호T)=SPC-확통 기본A',
+  '목 한과영 물리(김창옥T)=KSA-물리 내신A',
+  '수 고2 물리(김창옥T)=HIG2-물리 내신A',
+  '수 고3 물리(김창옥T)=HIG3-전자기양자 내신A',
+  '수 고등물리심화(김창옥T)=MID-물리 심화A',
+  '월 특목반 미적분2기본(편창호T)=SPC-미적2 기본A',
+  '월 특목반생명(최유하T)=SPC-생명 심화A',
+  '월금 중등3-1기본(채소원T)=MID-중3-2 기본A',
+  '월수 공수심화(김장표T)=HIG1-수학 심화A 공수2',
+  '월수 공수준심화(김장표T)=HIG1-수학 준심화A 공수2',
+  '월수 미적분1응용(채소원T)=MID-미적1 응용A',
+  '일 고2 물리(김창옥T)=HIG2-물리 내신C',
+  '일 고3 생명(최유하T)=HIG3-세포대사 내신B',
+  '일 고3 화학(최유하T)=HIG3-물질에너지 내신A',
+  '일 중등물리(손성희T)=MID-중등물리 기본A',
+  '일 중등물화심화(손성희T)=MID-중등물화 심화A',
+  '일 중등화학(손성희T)=MID-중등화학 기본A',
+  '일 통합과학(최유하T)=HIG1-통과 내신B 물지|HIG1-통과 내신B 화생',
+  '토 고2 물리(김창옥T)=HIG2-물리 내신B',
+  '토 고2생명(최유하T)=HIG2-생명 내신B',
+  '토 고2화학(최유하T)=HIG2-화학 내신A',
+  '토 고3 물리(김창옥T)=HIG3-전자기양자 내신B',
+  '토 고3 생명(최유하T)=HIG3-생명유전 내신B',
+  '토 고3 화학(최유하T)=HIG3-화학반응 내신B',
+  '토 고등물리기본(김창옥T)=MID-물리 기본B',
+  '토 고등물리심화(김창옥T)=MID-물리 심화B',
+  '토 고등화학심화(최유하T)=MID-화학 심화A',
+  '토 공수응용(이기탁T)=HIG1-수학 심화E 공수1',
+  '토 중등물화심화(손성희T)=MID-중등물화 심화B',
+  '토일 특목반 공수1심화(편창호T)=SPC-공수1 심화A',
+  '토일 특목반 대수심화(편창호T)=SPC-대수 심화A',
+  '화 특목반물리(김창옥T)=SPC-물리 심화A',
+  '화 특목반화학(김유진T)=SPC-화학 심화A',
+  '화 한과영 생명(최유하T)=KSA-생명 내신A',
+  '화목 공수1기본(김장표T)=MID-공수1·2 준심화A',
+  '화목 공수1기본(채소원T)=MID-공수1 기본B',
+  '화목 공수심화(김장표T)=HIG1-수학 심화B 공수1',
+  '화목 대수기본(이기탁T)=MID-미적2 기본C',
+  '화목 미적분1기본(이기탁T)=MID-대수 기본B'
+];
+function fAbsBan_(plans) {                                            // {tBanKey: [정산 반 코드]} — 요금표에 있는 코드만
+  var have = {}, own = {}, m = {};
+  plans.forEach(function (x) { var c = String(x.doc.코드 || x.id); have[c] = 1; if (x.doc.화면반) own[c] = tBanKey_(x.doc.화면반); });
+  F_ABS_BAN.forEach(function (l) { var i = l.indexOf('='), k = tBanKey_(l.slice(0, i)); m[k] = l.slice(i + 1).split('|').filter(function (c) { return have[c] && !own[c]; }); });
+  Object.keys(own).forEach(function (c) { (m[own[c]] = m[own[c]] || []).push(c); });
+  return m;
+}
+function fAbsRows_() {                                                // 기준일부터의 출결 — 같은 학생·반·날은 마지막 줄 하나
+  var by = {};
+  pRowsT_('출결').forEach(function (r) {
+    var d = pDay_(r['날짜']), c = String(r['학생코드'] || '').trim(), b = String(r['반'] || '').trim();
+    if (!c || !b || !(d >= F_ABS_FROM)) return;
+    by[c + '|' + tBanKey_(b) + '|' + d] = { c: c, b: b, d: d, s: String(r['상태'] || '').trim(), w: String(r['적은사람'] || ''), t: r['적은시각'] instanceof Date ? fmt_(r['적은시각']) : String(r['적은시각'] || '') };
+  });
+  return Object.keys(by).map(function (k) { return by[k]; });
+}
+function fAbs_(boss) {
+  var all = fAbsRows_(), key = fAbsBan_(fRows_('plan')), stu = pRowsT_('학생'), name = {}, 반 = {}, 이름 = {}, 저장날 = {}, 들은 = {}, 휴강 = {}, 명단반 = {};
+  stu.forEach(function (r) { var c = String(r['학생코드'] || ''); if (c) name[c] = [String(r['표시이름'] || ''), String(r['학교'] || '')];
+    if (r['상태'] !== '퇴원') tBans_(r['반들']).forEach(function (b) { 명단반[b] = 1; }); });
+  function 잇(b) { if (!반[b]) 반[b] = key[tBanKey_(b)] || []; }
+  Object.keys(명단반).forEach(잇);
+  var rows = all.filter(function (x) { 잇(x.b); return F_ABS_MARKS.indexOf(x.s) >= 0; });
+  rows.forEach(function (x) { if (name[x.c]) 이름[x.c] = name[x.c]; });
+  fRows_('cal').forEach(function (x) { if (x.id >= F_ABS_FROM.slice(0, 7) && Array.isArray(x.doc.휴강일)) 휴강[x.id] = x.doc.휴강일.map(function (q) { return { 날: q.날, 반들: q.반들 || [] }; }); });
+  var res = { from: F_ABS_FROM, rows: rows, 반: 반, 이름: 이름, 휴강: 휴강 };
+  if (boss) {
+    all.forEach(function (x) {
+      var a = 저장날[x.b] = 저장날[x.b] || []; if (a.indexOf(x.d) < 0) a.push(x.d);
+      if (x.s === '결석') return;
+      var m = 들은[x.d.slice(0, 7)] = 들은[x.d.slice(0, 7)] || {}, l = m[x.b] = m[x.b] || [];
+      if (l.indexOf(x.c) < 0) { l.push(x.c); if (name[x.c]) 이름[x.c] = name[x.c]; }
+    });
+    res.저장날 = 저장날; res.들은 = 들은; res.명단반 = Object.keys(명단반);
+  }
+  return res;
+}
+// 「영상으로 바꾸기」 · 「결석(이월)으로 바꾸기」: 출결 탭의 그 줄 상태만 바꿈(원장·실장). 알림톡은 보내지 않음
+function fAbsent_(b, me) {
+  var code = str_(b.code, 40), key = tBanKey_(str_(b.ban, 60)), day = str_(b.date, 10), to = str_(b.to, 10);
+  if (!code || !key || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < F_ABS_FROM || F_ABS_MARKS.indexOf(to) < 0) return { ok: false, error: 'bad' };
+  var res = fLocked_(function () {
+    var sh = pSheet_('출결'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow(), hit = [];
+    if (['학생코드', '날짜', '반', '상태', '적은사람', '적은시각'].some(function (h) { return col[h] === undefined; })) return { ok: false, error: 'server' };
+    (n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : []).forEach(function (v, i) {
+      if (String(v[col['학생코드']]).trim() === code && pDay_(v[col['날짜']]) === day && tBanKey_(v[col['반']]) === key) hit.push([i + 2, String(v[col['상태']]).trim()]); });
+    if (!hit.length || F_ABS_MARKS.indexOf(hit[hit.length - 1][1]) < 0) return { ok: false, error: 'not found' };   // 그사이 출석 등으로 바뀜 — 새로고침
+    if (hit[hit.length - 1][1] === to) return { ok: true };
+    hit.forEach(function (h) {
+      sh.getRange(h[0], col['상태'] + 1).setValue(to);
+      sh.getRange(h[0], col['적은사람'] + 1).setValue(cell_(me.name));
+      sh.getRange(h[0], col['적은시각'] + 1).setValue(new Date());
+    });
+    fAudit_(me, '결석 이월', '출결/' + code + ' ' + day, hit[hit.length - 1][1] + ' → ' + to);
+    return { ok: true };
+  });
+  if (!res.ok) return res;
+  P_REQ.rows['출결'] = null;
+  res.abs = fAbs_(me.role === '원장');
+  pLog_('f_absent');
+  return res;
+}
+// 「보기_청구」 탭용: 청구 줄마다 결석으로 뺀 돈 — fee.html 정산셈.결석셈 의 「뺌」과 같은 셈
+function fAbsCut_(docs) {
+  var out = {}, key = fAbsBan_(fRows_('plan')), abs = {}, off = {};
+  fAbsRows_().forEach(function (x) { if (x.s === '결석') (key[tBanKey_(x.b)] || []).forEach(function (c) { abs[x.c + '|' + c + '|' + x.d] = 1; }); });
+  if (!Object.keys(abs).length) return out;
+  fRows_('cal').forEach(function (x) { off[x.id] = Array.isArray(x.doc.휴강일) ? x.doc.휴강일 : []; });
+  docs.forEach(function (x) {
+    var d = x.doc, 줄 = Array.isArray(d.줄) ? d.줄 : []; if (d.취소 || String(d.갈 || '청구') !== '청구') return;
+    var 합 = 줄.reduce(function (a, z) { return a + fViewNum_(z.회) * (fViewNum_(z.단가) - fViewNum_(z.할인)); }, 0), 비 = 합 > 0 ? 1 - Math.min(합, Math.max(0, fViewNum_(d.월할인))) / 합 : 1, cut = 0;
+    줄.forEach(function (z) {
+      var n = (Array.isArray(z.날) ? z.날 : []).filter(function (q) { var g = d.월 + '-' + ('0' + q).slice(-2);
+        return abs[d.학생 + '|' + z.반 + '|' + g] && !(off[d.월] || []).some(function (h) { return h && h.날 === g && (!h.반들 || !h.반들.length || h.반들.indexOf(z.반) >= 0); }); }).length;
+      cut += Math.min(n, fViewNum_(z.회)) * Math.round(Math.max(0, fViewNum_(z.단가) - fViewNum_(z.할인)) * 비);
+    });
+    if (cut) out[x.id] = cut;
+  });
+  return out;
+}
+/* 12-28 정산 학생 번호 맞추기(편집기에서 한 번): 옛 번호(학생 탭에 없는 열쇠)로 된 정산_등록 · 정산_청구 줄을 학생 탭의 번호로. 이름 + 학교가 딱 한 명이고, 그 번호로 된 정산 줄이 아직 없을 때만.
+ *   feeKeyFix('check') = 셈만 · feeKeyFix('go') = 바꿈. 줄 ID 는 그대로 두고 자료의 학생 · 학생코드만 바꿈(금액 · 반은 안 건드림). 로그엔 수만. */
+function feeKeyFixCheck() { return feeKeyFix('check'); }
+function feeKeyFixGo() { return feeKeyFix('go'); }
+function feeKeyFix(mode) {
+  P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [], fa: [] };
+  try {
+    return fLocked_(function () {
+      var live = {}, by = {}, map = {}, no = 0, cnt = {}, E = fOpen_('enroll'), P = fOpen_('pay'), used = {}, now = new Date(), iso = now.toISOString();
+      pRowsT_('학생').forEach(function (r) { var c = String(r['학생코드'] || ''); if (!c) return; live[c] = 1; var k = pName_(r['표시이름']) + '|' + pSchool_(r['학교']); (by[k] = by[k] || []).push(c); });
+      [E, P].forEach(function (T) { Object.keys(T.at).forEach(function (id) { var d = fDocAt_(T, id); if (d && !d.옛등록 && live[d.학생]) used[d.학생] = 1; }); });
+      [E, P].forEach(function (T) { Object.keys(T.at).forEach(function (id) { var d = fDocAt_(T, id); if (!d || d.옛등록 || !d.학생 || live[d.학생] || map[d.학생] !== undefined) return;
+        var h = by[pName_(d.이름) + '|' + pSchool_(d.학교)] || []; map[d.학생] = h.length === 1 && !used[h[0]] ? h[0] : ''; if (!map[d.학생]) no++; }); });
+      [E, P].forEach(function (T) { var n = 0; Object.keys(T.at).forEach(function (id) { var d = fDocAt_(T, id); if (!d || d.옛등록 || !map[d.학생]) return;
+        n++; d.학생 = map[d.학생]; d.학생코드 = d.학생; d.고친때 = iso; if (mode === 'go') fPut_(T, id, d, '번호 맞춤', now); }); cnt[T.t] = n; if (mode === 'go' && n) fWrite_(T); });
+      var m = Object.keys(map).filter(function (k) { return map[k]; }).length;
+      if (mode === 'go') fAudit_({ name: '번호 맞춤' }, '번호 맞춤', 'enroll · pay', m + '명 · 등록 ' + cnt.enroll + '줄 · 청구 ' + cnt.pay + '줄');
+      console.log((mode === 'go' ? '바꿈' : '셈만') + ': 맞는 학생 ' + m + '명 · 못 정한 학생 ' + no + '명 · 등록 ' + cnt.enroll + '줄 · 청구 ' + cnt.pay + '줄');
+      return { ok: true, m: m, no: no, n: cnt };
+    });
+  } finally { fAuditFlush_(); P_REQ.on = false; }
 }
 
 // 12-04 ⑦ 월 마감(Q12 ①): 끝난 달만. 요약 = 화면이 셈한 숫자들(이름 없음). 그 뒤 그달 고침은 서버가 거절 → 다음 달 「조정」 줄
@@ -1993,6 +2168,8 @@ function fAdjust_(b, me) {
     var doc = { id: id, 학생: key, 학생코드: str_(d.학생코드, 40), 이름: str_(d.이름, 40), 학교: str_(d.학교, 40), 갈: '조정', 월: mon, 대상월: str_(d.대상월, 7), 반: str_(d.반, 120),
                 조정액: amt, 청구: amt > 0 ? amt : 0, 크레딧: amt < 0 ? -amt : 0, 사유: why, 원청구: src, 기한: /^\d{4}-\d{2}-\d{2}$/.test(str_(d.기한, 10)) ? str_(d.기한, 10) : mon + '-10',
                 수납내역: [], 만든때: iso, 고친때: iso, 누가: me.name };
+    var ak = str_(d.결석키, 160);                                    // 12-28 「결석 이월」에서 금액을 적은 줄: 같은 결석에 두 번 못 넣음
+    if (ak) { if (Object.keys(P.at).some(function (q) { var o = fDocAt_(P, q); return o && o.결석키 === ak && !o.취소; })) return { ok: false, error: 'bad' }; doc.결석키 = ak; }
     fPut_(P, id, doc, me.name, now); fWrite_(P);
     fAudit_(me, '조정', 'pay/' + id, mon + ' ' + amt + '원 (대상 ' + doc.대상월 + ')');
     return { ok: true, docs: [{ id: id, doc: doc }] };
@@ -2636,7 +2813,7 @@ function attendCompact() {
  *   codeRemap('back') = 새 → 옛(되돌리기). 같은 방향으로 두 번 돌려도 이미 바뀐 칸은 그대로(두 번째는 0개).
  *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
 var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
-  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1,
+  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1, fee_absent: 1,
   notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1,
   member_login: 1, member_apply: 1, madmin_update: 1, madmin_act_save: 1, madmin_prog_add: 1, madmin_db_sync: 1, madmin_promo_off: 1, madmin_promo_send: 1,   // 12-22 입시 자료실
   out_order: 1, out_cancel: 1, out_review: 1, out_pull: 1, out_done: 1, out_catalog_put: 1 };   // 12-15 자료 출력(out_beat·읽기는 그대로)
