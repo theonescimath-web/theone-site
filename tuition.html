@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1228">
   <link rel="canonical" href="https://theonemathsci.com/tuition.html">
   <meta property="og:url" content="https://theonemathsci.com/tuition.html">
   <meta property="og:type" content="website">
@@ -25,7 +26,7 @@
 <body data-page="tuition">
 <div id="site-header"></div>
 
-<section class="ph"><div class="wrap">
+<section class="ph tx-plain"><div class="wrap">
   <div class="crumb"><a href="index.html">홈</a> › 시간표·교습비</div>
   <h1>시간표 · 교습비</h1>
   <p>울산 캠퍼스 겨울 학기 반별 시간표와 교육청에 등록한 교습비 게시표입니다.</p>
@@ -36,15 +37,18 @@
 </div></nav>
 
 <main>
-<section class="sec" id="timetable">
-  <div class="wrap">
+<section class="sec tx-tt" id="timetable">
+  <div class="tx-tth"><div class="wrap">
     <div class="sh">
       <h2>이번 달 <em>반별 시간표</em></h2>
       <div class="tabs" role="group" aria-label="캠퍼스"><button aria-pressed="true" data-t="us">울산</button><button aria-pressed="false" data-t="bs">부산 본원</button></div>
     </div>
+    <div class="tx-gg" role="group" aria-label="반 묶음" id="gtabs" data-tt="us"></div>
+  </div></div>
+  <div class="wrap tx-ttb">
     <div data-tt="us">
-      <div class="tabs" role="group" aria-label="반 묶음" id="gtabs" style="margin-bottom:18px"></div>
-      <div id="groups"></div>
+      <div class="tx-subj" role="group" aria-label="과목" id="stabs"></div>
+      <div id="groups" class="tx-list"></div>
       <div class="notice" style="margin-top:20px">
         <ul style="margin:0">
           <li>일부 수학반은 입반 테스트 뒤 반을 정합니다.</li>
@@ -121,37 +125,54 @@
 </main>
 
 <div id="site-footer"></div>
-<script src="js/data.js"></script>
-<script src="js/site.js"></script>
+<script src="js/data.js?v=1228"></script>
+<script src="js/site.js?v=1228"></script>
 <script>
 /* 캠퍼스 전환 */
-document.querySelectorAll("#timetable > .wrap > .sh .tabs button").forEach(b=>b.onclick=()=>{
+document.querySelectorAll("#timetable .sh .tabs button").forEach(b=>b.onclick=()=>{
   b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
   document.querySelectorAll("[data-tt]").forEach(t=>t.hidden=t.dataset.tt!==b.dataset.t);
 });
 
-/* 반 묶음별 표 */
-const gbox=document.getElementById("groups"),gt=document.getElementById("gtabs");
+/* 반별 시간표: 반 묶음(위 단추) → 과목(알약) → 과목마다 표. 자료는 js/data.js GROUPS · CLASSES · TEACHERS
+   주소에 남김: tuition.html?s=물리#h1 (묶음 = #, 과목 = ?s=) — 새로고침 · 공유해도 그대로 */
+const gbox=document.getElementById("groups"),gt=document.getElementById("gtabs"),st=document.getElementById("stabs");
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-gt.innerHTML='<button aria-pressed="true" data-g="all">전체</button>'+GROUPS.map(g=>`<button aria-pressed="false" data-g="${g.id}">${g.name}</button>`).join("");
-const tcs=r=>(r.tcn||r.tc.map(n=>n+"T")).map(esc).join("<br>");
 const per=r=>!/^\d/.test(r.s||"")?"상담 시 안내":r.e?`${esc(r.s)} ~ ${esc(r.e)}`:`${esc(r.s)} ~`;   /* 날짜 없는 반(재학생 특강·한과영·청운고 등) */
-const tm=t=>esc(t).replace(/\n/g,"<br>");
-GROUPS.forEach(g=>{
-  const rows=CLASSES.filter(c=>c.g===g.id);
-  const sec=document.createElement("section");sec.className="cgroup";sec.id=g.id;sec.dataset.g=g.id;
-  sec.innerHTML=`<div class="cg-h"><small class="cg-k">${esc(g.kick||"")}</small><h3>${esc(g.name)}</h3><span>${esc(g.sub)}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>
-  <div class="tbl-wrap"><table class="tbl tt2"><thead><tr><th>수업</th><th>요일</th><th>시간</th><th>개강 ~ 종강</th><th>강사</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><span class="cl-tag">${esc([r.f,r.st].filter(Boolean).concat(r.sp?["방학 특강"]:[]).join(" · "))}</span><b class="cl-n">${esc(r.n)}</b>${r.n2?`<small>${esc(r.n2)}</small>`:""}</td><td class="nw">${esc(r.d)}${r.d2?`<small>${esc(r.d2)}</small>`:""}</td><td class="nw">${r.cl?`<span class="cl-k">수업</span> ${esc(r.t)}<br><span class="cl-k">클리닉</span> ${esc(r.cl)}`:tm(r.t)}</td><td class="nw">${per(r)}${r.cnt?`<small>총 ${r.cnt}회</small>`:""}</td><td class="nw">${tcs(r)}</td></tr>`).join("")}
-  </tbody></table></div>${g.foot?`<p class="cg-foot">${g.foot}</p>`:""}`;
-  gbox.appendChild(sec);
-});
-gt.querySelectorAll("button").forEach(b=>b.onclick=()=>{
-  gt.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
-  document.querySelectorAll(".cgroup").forEach(s=>s.hidden=!(b.dataset.g==="all"||s.dataset.g===b.dataset.g));
-});
-/* tuition.html#hsci 처럼 들어오면 그 묶음으로 */
-const h=location.hash.slice(1);if(GROUPS.some(g=>g.id===h)){gt.querySelector(`[data-g="${h}"]`).click();}
+/* 과목 글(sj) → 알약에 쓸 낱말. 「대수·미적분1」 은 두 과목, 「공통수학1·2」 는 공통수학1 과 공통수학2 */
+const subjOf=r=>{let head="";return [...new Set(String(r.sj||r.f).split("·").map(x=>{x=x.trim();if(/^\d$/.test(x)&&head)return head+x;head=x.replace(/\d+$/,"");return x==="지구"?"지구과학":x}))]};
+/* 선생님 자리: TEACHERS 에 ph: 1 이 있으면 사진(img/teachers/<id>.jpg), 없거나 못 열면 과목 육각형 */
+const face=(n,label,r)=>{const t=TEACHERS.find(x=>x.n===n),s=esc(t?t.s:r.f);return `<div class="tx-tf"><span class="tx-hx ${r.f==="과학"?"sci":r.f==="수학"?"":"sp"}" data-l="${s}">${t&&t.ph?`<img src="img/teachers/${t.id}.jpg" alt="" loading="lazy" width="86" height="98" onerror="this.parentNode.textContent=this.parentNode.dataset.l">`:s}</span><span>${esc(label)}</span></div>`};
+const names=r=>r.tcn||r.tc.map(n=>n+"T");
+const time=r=>`${esc(r.d)}${r.d2?` <small style="display:inline">${esc(r.d2)}</small>`:""}<div>${r.cl?`<span class="cl-k">수업</span> ${esc(r.t)}<br><span class="cl-k">클리닉</span> ${esc(r.cl)}`:esc(r.t).replace(/\n/g,"<br>")}</div>`;
+const rowHTML=(r,i)=>{const id="d"+CLASSES.indexOf(r),two=r.tc.length>1,L=r.tc.map(n=>TEACHERS.find(t=>t.n===n)).filter(Boolean);
+  const dl=[["과목",r.sj],["구분",[r.f,r.st].filter(Boolean).concat(r.sp?["방학 특강"]:[]).join(" · ")],["교재",r.bk||"상담 시 안내"],["기간",per(r),1],["회차",r.cnt?`총 ${r.cnt}회`:""],["클리닉",r.cl]].filter(x=>x[1]);
+  return `<tr data-c="${CLASSES.indexOf(r)}" style="animation-delay:${Math.min(i,8)*35}ms"><td><div class="tx-tc${two?" two":""}">${r.tc.map((n,k)=>face(n,names(r)[k]||n+"T",r)).join("")}</div></td>
+  <td><b>${esc(r.n)}</b><small>${[r.f,r.st].filter(Boolean).concat(r.sp?["방학 특강"]:[]).map(esc).join(" · ")}</small>${r.n2?`<small>${esc(r.n2)}</small>`:""}
+    <div class="tx-mini"><button type="button" aria-expanded="false" aria-controls="${id}">자세히</button>${L.map(t=>`<a href="about.html#${t.id}">${two?t.n+"T":"선생님"} 소개</a>`).join("")}${/^https:\/\//.test(r.v||"")?`<a href="${esc(r.v)}" target="_blank" rel="noopener">수업 맛보기</a>`:""}</div>
+    <dl class="tx-dt" id="${id}" hidden>${dl.map(x=>`<dt>${x[0]}</dt><dd>${x[2]?x[1]:esc(x[1])}</dd>`).join("")}</dl></td>
+  <td class="nw">${time(r)}</td><td class="nw">${per(r)}${r.cnt?`<small>총 ${r.cnt}회</small>`:""}</td><td><a class="btn pri" href="consult.html">상담 신청</a></td></tr>`};
+let curG="all",curS="";
+function drawTT(){
+  const G=GROUPS.filter(g=>curG==="all"||g.id===curG),all=CLASSES.filter(c=>G.some(g=>g.id===c.g)),S=[...new Set(all.flatMap(subjOf))];
+  if(curS&&!S.includes(curS))curS="";
+  gt.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.g===curG)));
+  st.innerHTML=["",...S].map(s=>`<button type="button" data-s="${esc(s)}" aria-pressed="${s===curS}">#${esc(s||"전체")}</button>`).join("");
+  gbox.innerHTML=G.map(g=>{const rows=CLASSES.filter(c=>c.g===g.id&&(!curS||subjOf(c).includes(curS)));if(!rows.length)return "";
+    return `<section class="cgroup" data-g="${g.id}"><div class="cg-h"><small class="cg-k">${esc(g.kick||"")}</small><h3>${esc(g.name)}</h3><span>${txSep(esc(g.sub))}</span>${g.src?`<a href="${BLOG+g.src}" target="_blank" rel="noopener">블로그 원문 ›</a>`:""}</div>`+
+      [...new Set(rows.map(r=>r.sj))].map(sj=>`<h4>${esc(sj)}</h4><table class="tx-ttt"><thead><tr><th>선생님</th><th>강의</th><th>요일 · 시간</th><th>개강 ~ 종강</th><th>신청</th></tr></thead><tbody>${rows.filter(r=>r.sj===sj).map(rowHTML).join("")}</tbody></table>`).join("")+
+      (g.foot?`<p class="cg-foot">${g.foot}</p>`:"")+"</section>"}).join("");
+  const p=st.querySelector("[aria-pressed=true]");st.scrollLeft=p.offsetLeft-st.offsetLeft-(st.clientWidth-p.offsetWidth)/2;
+}
+const keep=()=>history.replaceState(null,"",location.pathname+(curS?"?s="+encodeURIComponent(curS):"")+(curG==="all"?"#timetable":"#"+curG));
+gt.innerHTML='<button type="button" data-g="all">전체</button>'+GROUPS.map(g=>`<button type="button" data-g="${g.id}">${esc(g.name)}</button>`).join("");
+gt.onclick=e=>{const b=e.target.closest("button");if(!b)return;curG=b.dataset.g;curS="";drawTT();keep()};
+st.onclick=e=>{const b=e.target.closest("button");if(!b)return;curS=b.dataset.s;drawTT();keep();st.querySelector("[aria-pressed=true]").focus({preventScroll:true});if(gbox.getBoundingClientRect().top<100)gbox.scrollIntoView({block:"start"})};
+gbox.onclick=e=>{const b=e.target.closest("button[aria-controls]");if(!b)return;const d=document.getElementById(b.getAttribute("aria-controls"));d.hidden=!d.hidden;b.setAttribute("aria-expanded",String(!d.hidden))};
+/* tuition.html#hsci 처럼 들어오면 그 묶음으로. #timetable · #fee · #refund 는 그 자리로 */
+function fromHash(first){const h=location.hash.slice(1);if(GROUPS.some(g=>g.id===h)){if(!first&&h===curG)return;curG=h;if(!first)curS="";drawTT();document.getElementById("timetable").scrollIntoView({block:"start",behavior:"instant"})}else if(first)drawTT()}
+curS=new URLSearchParams(location.search).get("s")||"";fromHash(true);addEventListener("hashchange",()=>fromHash());
+if(location.hash&&!GROUPS.some(g=>"#"+g.id===location.hash)){const t=document.getElementById(location.hash.slice(1));if(t)requestAnimationFrame(()=>t.scrollIntoView({block:"start",behavior:"instant"}))}
 
 /* 교육청 등록 교습비 */
 const fb=document.getElementById("feeBody");

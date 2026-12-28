@@ -39,22 +39,21 @@ async function apiGet(action, timeoutMs = 15000) {
   } finally { clearTimeout(t); }
 }
 
-const NAV = [
-  { href: "about.html", label: "학원 소개", key: "about" },
-  { href: "courses.html", label: "강좌 안내", key: "courses" },
-  { href: "schools.html", label: "학교별 내신", key: "schools" },
-  { href: "results.html", label: "합격·성과", key: "results" },
-  { href: "reviews.html", label: "수강 후기", key: "reviews" },
-  { href: "tuition.html", label: "시간표·교습비", key: "tuition" },
-  { href: "calendar.html", label: "입시 일정", key: "calendar" },
-  { href: "news.html", label: "공지·입시정보", key: "board" }
+/* 위 메뉴: 네 묶음. 올리거나 누르면 하위 메뉴가 한 번에 펼쳐짐 (12-28 원장님). [글, 주소, 지금 쪽 표시] */
+const MENU = [
+  ["강좌 · 시간표", [["강좌 안내", "courses.html", "courses"], ["시간표 · 교습비", "tuition.html", "tuition"], ["학교별 내신", "schools.html", "schools"], ["교재 안내", "index.html#books"]]],
+  ["입시 정보", [["입시 일정", "calendar.html", "calendar"], ["공지 · 입시정보", "news.html", "board"], ["설명회 예약", "consult.html#seminar"]]],
+  ["합격 · 후기", [["합격 · 성과", "results.html", "results"], ["수강 후기", "reviews.html", "reviews"]]],
+  ["학원 소개", [["교육 방식", "about.html", "about"], ["강사진", "about.html#teachers"], ["수강 절차", "consult.html#steps"], ["오시는 길", "index.html#campus"]]]
 ];
 
 /* 학부모 화면 — 새 창으로. 이미 그 화면이면 그 자리에서 */
 const PARENT_A = c => `<a${c ? ` class="${c}"` : ""} href="parent.html"${/\/parent(\.html)?$/.test(location.pathname) ? "" : ' target="_blank" rel="noopener"'}>학부모 화면</a>`;
 
 function headerHTML(page) {
-  const nav = NAV.map(n => `<a href="${n.href}"${n.key === page ? ' class="on" aria-current="page"' : ""}>${n.label}</a>`).join("");
+  const li = x => `<a href="${x[1]}"${x[2] === page ? ' class="on" aria-current="page"' : ""}>${x[0]}</a>`;
+  const nav = MENU.map(m => `<div class="tx-m1"><button type="button" aria-expanded="false"${m[1].some(x => x[2] === page) ? ' class="on"' : ""}>${m[0]}</button><div class="tx-m2">${m[1].map(li).join("")}</div></div>`).join("");
+  const navM = MENU.map(m => `<div class="tx-mg"><b>${m[0]}</b>${m[1].map(li).join("")}</div>`).join("");
   const kakao = SITE.kakao || "consult.html#kakao";
   return `
 <div class="util"><div class="wrap">
@@ -67,30 +66,32 @@ function headerHTML(page) {
       <img src="img/logo_h80.png" alt="THE ONE" width="186" height="38">
       <span class="wm-ko">수학·과학학원</span>
     </a>
-    <nav class="gnb" aria-label="주 메뉴">${nav}</nav>
+    <nav class="tx-gnb" aria-label="주 메뉴">${nav}</nav>
     <div class="hd-right">
-      ${PARENT_A("btn line pa")}
+      <a class="btn line pa tx-me" href="login.html">로그인</a>
       <a class="btn pri" href="consult.html">상담 신청</a>
       <button class="burger" id="burger" aria-label="메뉴 열기" aria-expanded="false" aria-controls="drawer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </div>
-  <div class="drawer" id="drawer" hidden><div class="wrap">${nav}${PARENT_A()}<a href="consult.html">상담 신청</a></div></div>
+  <div class="drawer" id="drawer" hidden><div class="wrap">${navM}<div class="tx-mg"><b>바로가기</b><a class="tx-me" href="login.html">로그인</a><a href="consult.html">상담 신청</a></div></div></div>
 </header>`;
 }
 
 function footerHTML() {
   return `
-<footer><div class="wrap">
-  <img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38" style="height:34px;width:auto">
-  <div class="fl"><a href="about.html">학원 소개</a><a href="index.html#campus">오시는 길</a><a href="tuition.html">교습비 안내</a>${PARENT_A()}<a href="privacy.html"><u>개인정보처리방침</u></a><a href="consult.html#faq">고객센터</a></div>
-  <div class="fl fl2"><a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 대비</a></div>
-  <div class="ci">
-    ${SITE.campus.map(c => `<p><b>${SITE.name} ${c.label}</b> · ${c.addr} · ${c.tel}</p>`).join("")}
-    <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
-    <p>울산: 상호 주식회사 더원수학과학 · 대표자 최유하 · 사업자등록번호 669-86-03571 · 울산광역시 남구 문수로 346, 2층 1호(옥동)</p>
-  </div>
-  <p class="cp-r">© THE ONE Math &amp; Science Academy · theonemathsci.com</p>
-</div></footer>
+<footer class="tx-ft">
+  <div class="tx-f1"><div class="wrap"><a class="k" href="privacy.html">개인정보처리방침</a><a href="tuition.html">교습비 안내</a><a href="index.html#campus">오시는 길</a><a href="consult.html#faq">고객센터</a></div></div>
+  <div class="tx-f2"><div class="wrap">
+    <div class="lg"><img src="img/logo_h80_white.png" alt="THE ONE" width="186" height="38"><span>${SITE.name}</span></div>
+    <div class="tl">${SITE.campus.map(c => `<div><span class="p">${c.label}</span><a class="n" href="tel:${c.tel.replace(/-/g, "")}">${c.tel}</a><span class="ad">${c.addr}</span></div>`).join("")}</div>
+    <div class="ci">
+      <p>울산: 상호 주식회사 더원수학과학 · 대표자 최유하 · 사업자등록번호 669-86-03571 · 울산광역시 남구 문수로 346, 2층 1호(옥동)</p>
+      <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
+    </div>
+    <div class="lk"><a href="about.html">학원 소개</a>${PARENT_A()}<a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 대비</a></div>
+  </div></div>
+  <div class="tx-f3"><div class="wrap">© THE ONE Math &amp; Science Academy · theonemathsci.com</div></div>
+</footer>
 <div class="float">
   <a class="f1" href="consult.html">상담<br>신청</a>
   <a class="f2" href="${SITE.kakao || "consult.html#kakao"}"${SITE.kakao ? ' target="_blank" rel="noopener"' : ""}>카톡<br>상담</a>
@@ -276,3 +277,39 @@ function reviewFormHTML() {
   </form>
 </div>`;
 }
+
+/* 「가 · 나 · 다」 를 낱말 묶음으로 끊기게 (강좌 카드 · 시간표) */
+const txSep = t => String(t).split(" · ").map((x, i, a) => `<span class="tx-nw">${x}${i < a.length - 1 ? " ·" : ""}</span>`).join(" ");
+
+/* 위 메뉴 움직임 */
+(() => {
+  const init = () => { const h = document.querySelector("header"), g = h && h.querySelector(".tx-gnb"); if (!g) return;
+    const bs = [...g.querySelectorAll("button")]; let t = 0, byKey = false;
+    const set = v => { clearTimeout(t); h.classList.toggle("tx-mo", v); bs.forEach(b => b.setAttribute("aria-expanded", String(v))); };
+    g.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { clearTimeout(t); t = setTimeout(() => set(true), 90); } });
+    h.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { clearTimeout(t); t = setTimeout(() => set(false), 180); } });
+    g.addEventListener("pointerdown", e => { byKey = e.pointerType !== "mouse"; });
+    bs.forEach(b => b.addEventListener("click", e => { if (e.detail === 0 || byKey) set(!h.classList.contains("tx-mo")); else set(true); }));
+    g.addEventListener("click", e => { if (e.target.closest(".tx-m2 a")) set(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && h.classList.contains("tx-mo")) { const i = g.contains(document.activeElement); set(false); if (i) document.activeElement.closest(".tx-m1").querySelector("button").focus(); } });
+    document.addEventListener("pointerdown", e => { if (!h.contains(e.target)) set(false); });
+    h.addEventListener("focusout", e => { if (e.relatedTarget && !h.contains(e.relatedTarget)) set(false); });
+  };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
+})();
+
+/* 오른쪽 빠른 메뉴: 접기 · 열기. 화면이 좁아 본문을 가릴 때는 접힌 채로 시작 */
+(() => {
+  const f = document.querySelector(".float"); if (!f) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "tx-fold";
+  const set = v => { f.classList.toggle("tx-shut", v); b.textContent = v ? "열기" : "접기"; b.setAttribute("aria-label", v ? "빠른 메뉴 열기" : "빠른 메뉴 접기"); b.setAttribute("aria-expanded", String(!v)); };
+  b.onclick = () => set(!f.classList.contains("tx-shut")); f.append(b); set(innerWidth < (document.body.dataset.page === "home" ? 1420 : 1340));
+})();
+
+/* 머리의 「로그인」: 이 탭(학부모) · 이 기기(선생님, 8시간)에 로그인되어 있으면 「내 화면」 */
+function txMe() {
+  let to = "";
+  try { if (sessionStorage.getItem("p_token")) to = "parent.html"; else if (localStorage.getItem("t_token") && Number(localStorage.getItem("t_exp") || 0) > Date.now()) to = "teacher.html"; } catch (e) {}
+  document.querySelectorAll("a.tx-me").forEach(a => { a.href = to || "login.html"; a.textContent = to ? "내 화면" : "로그인"; });
+}
+txMe(); addEventListener("pageshow", txMe);

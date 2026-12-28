@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1228">
 <!-- 선생님 전용 전자 출석부 (12-03). 메뉴·sitemap 에 넣지 않음, 분석 도구 없음, robots.txt Disallow.
      학생 자료는 이 파일에 없음 — 승인된 선생님이 로그인한 뒤 앱스 스크립트(teacher_*)에서 담당 반 것만 받아 그림.
      js/data.js 는 반 요일·시간(정렬용)에만 씀. 권한은 서버(「선생님」 탭 담당반)가 정함. -->
@@ -136,19 +137,148 @@
   .chip.s-못,.chip.s-되돌림{background:#fef3f2;color:#b42318}.chip.s-원장확인대기{background:#f4f3ff;color:#5925dc}
   .tp .ochk{background:#f4f3ff;border-radius:12px;padding:10px 12px;margin:0 0 12px}
   .tp .ochk h3{color:#5925dc;margin:0 0 4px}
+
+/* 12-28 새 디자인 — 위의 옛 꾸밈을 덮어씀 */
+body{background:var(--tx-ground)}
+/* 업무용 머리 */
+.tx-work{background:var(--tx-navy);color:#fff;position:sticky;top:0;z-index:20}
+.tx-work .in{max-width:1376px;margin:0 auto;padding:0 24px;min-height:64px;display:flex;align-items:center;gap:20px}
+.tx-work img{height:28px;width:auto;display:block}
+.tx-work .ti{font-size:15px;color:#c3cfe4;padding-left:18px;border-left:1px solid rgba(255,255,255,.22);white-space:nowrap}
+.tx-seg{display:flex;gap:4px;align-self:stretch;margin-left:12px}
+.tx-seg button{background:none;border:0;color:#c3cfe4;font:inherit;font-size:16px;font-weight:600;padding:0 16px;cursor:pointer;position:relative;transition:color var(--tx-lift),background-color var(--tx-lift)}
+.tx-seg button::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;background:var(--tx-sky);transform:scaleX(0);transition:transform var(--tx-lift)}
+.tx-seg button:hover{color:#fff;background:rgba(255,255,255,.07)}.tx-seg button:active{background:rgba(0,0,0,.25)}
+.tx-seg button[aria-pressed=true]{color:#fff;font-weight:700}.tx-seg button[aria-pressed=true]::after{transform:none}
+.tx-work .me{margin-left:auto;display:flex;align-items:center;gap:14px;min-width:0}
+.tx-work .who{display:block;font-weight:700;font-size:15px;white-space:nowrap}.tx-work .who small{font-weight:500;color:#c3cfe4;font-size:13px;margin-left:8px}
+.tx-work .out{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:var(--tx-r1);min-height:38px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;transition:background-color var(--tx-lift),transform var(--tx-press);white-space:nowrap}
+.tx-work .out:hover{background:rgba(255,255,255,.14)}.tx-work .out:active{transform:translateY(1px)}
+/* 틀 */
+.tp{max-width:1376px;padding:28px 24px 64px}
+.tp .box{border-color:var(--tx-line);border-radius:var(--tx-r2);box-shadow:var(--tx-sh1);padding:22px}
+.tp .pri,.tp .lnk{transition:transform var(--tx-press),box-shadow var(--tx-lift),border-color var(--tx-lift),background-color var(--tx-lift);min-height:42px;border-radius:var(--tx-r1)}
+.tp .lnk{background:#fff;border-color:var(--tx-line-2);box-shadow:0 2px 0 var(--tx-line);font-weight:600}.tp .lnk:hover{border-color:var(--tx-blue);color:var(--tx-blue-d)}.tp .lnk:active{transform:translateY(2px);box-shadow:inset 0 2px 4px rgba(13,27,61,.16)}
+.tp .pri{border-color:#0f4798;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 0 #0b3777}.tp .pri:hover:not(:disabled){background:#1a5fc6;transform:translateY(-1px)}.tp .pri:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 2px 5px rgba(4,18,48,.45)}
+#t-att{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:20px;align-items:start}
+.tx-open #t-att{grid-template-columns:312px minmax(0,1fr) 256px}
+.tx-solo:not(.tx-open) #t-att{grid-template-columns:minmax(0,1fr)}
+#t-att>*{margin:0;min-width:0}
+/* 반 목록 */
+.tx-day{display:flex;gap:8px 12px;align-items:center;margin-bottom:20px;flex-wrap:wrap}.tx-day h1{font-size:24px;font-weight:900;letter-spacing:-.04em;margin-right:auto}
+.tx-day input{min-height:42px;border-radius:var(--tx-r1);border-color:var(--tx-line-2);background:#fff;font-size:15px!important}
+.tx-open .tx-day h1{width:100%;font-size:20px}.tx-open .tx-day input{flex:1}
+.tp h3{font-size:14px;color:var(--tx-sub);margin:24px 0 10px;font-weight:700}
+.tp .cls{grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px;border:0;border-radius:0;overflow:visible;background:none}
+.tp .cls button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-content:start;border-color:var(--tx-line-2);border-radius:10px;padding:12px 14px;box-shadow:0 2px 0 var(--tx-line);transition:transform var(--tx-press),box-shadow var(--tx-lift),border-color var(--tx-lift),background-color var(--tx-lift)}
+.tp .cls button:hover{border-color:var(--tx-blue);background:#fafcff}
+.tp .cls button:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(13,27,61,.18);background:var(--tx-tint)}
+.tp .cls button b{font-size:16px;font-weight:700;letter-spacing:-.025em;line-height:1.35}
+.tp .cls button small{font-size:13.5px;color:var(--tx-sub)}.tp .cls .n{font-size:14px;color:var(--tx-sub);white-space:nowrap;align-self:center}
+.tp .cls .tm{grid-column:1/-1;font:700 15px var(--f-num);color:var(--tx-blue);font-variant-numeric:tabular-nums}
+.tp .cls .ls{grid-column:1/-1;font-size:13.5px;margin-top:6px;padding-top:8px;border-top:1px solid var(--tx-line);color:var(--tx-warn);font-weight:700}
+.tp .cls .ls.ok{color:var(--tx-ok)}
+.tp .cls button .q{grid-column:1/-1;font-size:13px}
+.tp .cls button.today{box-shadow:0 2px 0 var(--tx-line);border-color:var(--tx-line-2)}
+.tp .cls button.today:hover{border-color:var(--tx-blue);box-shadow:var(--tx-sh2)}
+.tx-app:not(.tx-open) .cls button.today{padding:18px 20px}.tx-app:not(.tx-open) .cls button.today b{font-size:20px}.tx-app:not(.tx-open) .cls button.today .tm{font-size:22px;margin-bottom:4px}
+.tx-app:not(.tx-open) .cls.now{grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:14px}
+.tp .cls button[aria-pressed=true]{background:var(--tx-navy);border-color:var(--tx-navy);color:#fff;box-shadow:inset 0 2px 6px rgba(0,0,0,.45);transform:none}
+.tp .cls button[aria-pressed=true] :is(small,.n,.tm){color:#cfe0f6}.tp .cls button[aria-pressed=true] .ls{color:#ffd9a8;border-color:rgba(255,255,255,.2)}.tp .cls button[aria-pressed=true] .q.fail{color:#ffb9b1}.tp .cls button[aria-pressed=true] .q.sending{color:#cfe0f6}.tp .cls button[aria-pressed=true] .ls.ok{color:#9fe3c0}
+.tx-open .tp .cls,.tp.tx-open .cls{grid-template-columns:minmax(0,1fr);gap:8px}
+/* 명단 */
+.tp #t-sheet{padding:0;overflow:clip}
+.tx-sh{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;padding:20px 22px 14px}
+.tx-sh h2{font-size:22px;letter-spacing:-.035em;margin:0;width:auto}.tx-sh h2 small{font-size:15px;font-weight:500;color:var(--tx-sub);margin-left:10px;letter-spacing:-.01em;white-space:nowrap}
+.tx-sh .meta{margin:0;width:100%;font-size:14px;color:var(--tx-sub)}
+.tx-back{display:none}
+.tp .hint{margin:0;padding:10px 22px;background:var(--tx-tint);color:#27406b;font-size:14px;border-block:1px solid var(--tx-tint-2)}
+.tp .ro{margin:12px 22px}
+.tp .st{display:flow-root;padding:0 22px;border-color:var(--tx-line);position:relative;transition:background-color var(--tx-lift)}
+.tp .st .ln{min-height:58px;gap:14px}
+.tp .st .nm{flex:0 1 130px;font-size:17px}.tp .st .nm small{font-size:12.5px;margin-top:2px}
+.tp .chips{gap:6px;flex:1 1 auto}
+.tp .chips button{flex:1 1 0;min-width:0;height:42px;border-radius:8px;border-color:var(--tx-line-2);background:#fff;font-size:15px;font-weight:600;color:var(--tx-sub);padding:0 2px;box-shadow:0 3px 0 var(--tx-line);transition:transform .09s ease-out,box-shadow .09s ease-out,background-color var(--tx-press),color var(--tx-press),border-color var(--tx-press)}
+.tp .chips button:hover:not(:disabled):not([aria-pressed=true]){border-color:#7f9ccb;color:var(--tx-ink);background:#fafcff}
+.tp .chips button:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 2px 5px rgba(13,27,61,.25)}
+.tp .chips button[aria-pressed=true]{transform:translateY(3px)}
+.tp .chips button[aria-pressed=true]::before{content:"";display:inline-block;width:5px;height:10px;border:solid currentColor;border-width:0 2.2px 2.2px 0;transform:rotate(42deg);margin-right:8px;vertical-align:1px}
+.tp .chips button[aria-pressed=true][data-s=출석]{background:var(--tx-ok-bg);border-color:var(--tx-ok-ln);color:var(--tx-ok);box-shadow:inset 0 2px 4px rgba(6,118,71,.28)}
+.tp .chips button[aria-pressed=true]:not([data-s=출석]){box-shadow:inset 0 3px 6px rgba(0,0,0,.38)}
+.tp .chips button[aria-pressed=true][data-s=지각]{background:var(--tx-warn);border-color:var(--tx-warn)}.tp .chips button[aria-pressed=true][data-s=조퇴]{background:var(--tx-vio);border-color:var(--tx-vio)}
+.tp .st:has(button[data-s=결석][aria-pressed=true]){background:var(--tx-bad-bg)}.tp .st:has(button[data-s=지각][aria-pressed=true]){background:var(--tx-warn-bg)}.tp .st:has(button[data-s=조퇴][aria-pressed=true]){background:#f4f0fd}.tp .st:has(button[data-s="보강(영상)"][aria-pressed=true]){background:var(--tx-tint)}
+.tp .st.ch::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tx-blue)}
+.tp .st .mb{height:42px;flex:0 0 64px;border-radius:8px;border-color:transparent;background:none;font-size:14px;transition:background-color var(--tx-lift)}.tp .st .mb:hover{background:rgba(13,27,61,.06)}.tp .st .mb:active{background:rgba(13,27,61,.13)}
+.tp .st .mb.has{font-weight:700;color:var(--tx-warn);border-color:#e9bd8b;background:#fff}
+.tp .st input.memo{margin:0 0 12px;min-height:42px;border-radius:8px;border-color:var(--tx-line-2)}
+#t-list .empty{padding:28px 22px}
+/* 옆 칸: 셈 + 저장 · 원장 업무 */
+.tx-side{display:grid;gap:16px;position:sticky;top:84px}
+.savebar{position:static;border:1px solid var(--tx-line);border-radius:var(--tx-r2);padding:18px;box-shadow:var(--tx-sh1)}
+.savebar .in{display:grid;gap:14px}
+.tx-cnt{display:grid;gap:0}
+.tx-cnt span{display:flex;justify-content:space-between;align-items:baseline;padding:7px 2px;border-top:1px solid var(--tx-line);font-size:15px;color:var(--tx-sub)}
+.tx-cnt span:first-child{border:0;padding-top:0}.tx-cnt b{font:700 19px var(--f-num);color:var(--tx-ink);font-variant-numeric:tabular-nums}
+.tx-cnt .z{color:var(--tx-mute)}.tx-cnt .z b{color:#5f6a7f;font-weight:500}
+.tx-cnt [data-m=출석] b{color:var(--tx-ok);font-size:28px}.tx-cnt [data-m=결석]:not(.z) b{color:var(--tx-bad)}.tx-cnt [data-m=지각]:not(.z) b{color:var(--tx-warn)}.tx-cnt [data-m=조퇴]:not(.z) b{color:var(--tx-vio)}.tx-cnt [data-m="보강(영상)"]:not(.z) b{color:var(--tx-blue)}
+.savebar .tx-btn{width:100%;min-height:52px;font-size:17px}
+.savebar .sync{font-size:14px;line-height:1.5;margin:0;min-height:21px}.sync.sending{color:var(--tx-sub)}
+.sync button,.qline button{min-height:34px}
+.tp .tx-boss{padding:16px 8px 8px}.tx-boss h2{font-size:15px!important;margin:0 12px 8px!important}
+.tx-boss :is(a,button){display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:0 12px;border:0;border-radius:8px;background:none;box-shadow:none;font:inherit;font-size:15px;font-weight:600;color:var(--tx-ink);text-align:left;cursor:pointer;transition:background-color var(--tx-lift),transform var(--tx-press)}
+.tx-boss :is(a,button)::after{content:"›";color:var(--tx-mute);font-size:19px;line-height:1}
+.tx-boss :is(a,button):hover{background:var(--tx-tint);color:var(--tx-blue-d);transform:none}.tx-boss :is(a,button):active{background:var(--tx-tint-2);transform:none;box-shadow:none}
+.tx-boss button[aria-expanded=true]{background:var(--tx-tint)}
+.tx-boss .wait{color:var(--tx-warn)}
+.alk li a{border-color:var(--tx-line);padding:11px 14px;transition:border-color var(--tx-lift),background-color var(--tx-lift)}.alk li a:hover{background:var(--tx-tint)}
+/* 자료 출력 */
+#t-outv{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;align-items:start}#t-outv .opc{grid-column:1/-1;margin:0}#t-outv .box{margin:0}
+.opc{padding:11px 16px;font-size:15px}
+.tp #o-pick h2,.tp #o-mine h2{font-size:20px;letter-spacing:-.03em}
+.tp .ost{color:var(--tx-ink);font-size:15px;margin:24px 0 10px}
+.tp .osj button{border-radius:8px;min-height:44px;padding:0 18px;border-color:var(--tx-line-2);box-shadow:0 2px 0 var(--tx-line);transition:transform var(--tx-press),box-shadow var(--tx-lift)}.tp .osj button:active{transform:translateY(2px)}
+.tp .osj button[aria-pressed=true]{transform:translateY(2px);box-shadow:inset 0 2px 5px rgba(4,18,48,.45)}
+.tp .osec .osh{padding:12px 14px}.tp .osec{border-color:var(--tx-line)}.tp .osec.on{background:var(--tx-tint)}.tp .osec .ox{min-height:34px;padding:0 10px}
+.tp .orow{padding:14px 0}.tp .orow .a button{min-height:38px;padding:0 12px;box-shadow:0 2px 0 var(--tx-line);transition:transform var(--tx-press)}.tp .orow .a button:active{transform:translateY(2px);box-shadow:none}
+.tx-foot{color:var(--tx-mute);font-size:13px;text-align:center;padding:0 16px 32px}
+@media (max-width:1239px){
+  .tx-open #t-att{grid-template-columns:260px minmax(0,1fr)}.tx-open #t-att .tx-side{position:static;grid-column:2}
+  #t-outv{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:860px){
+  .tx-work .in{padding:0 16px;gap:0 12px;flex-wrap:wrap;min-height:0;padding-block:10px 0}.tx-work .in::after{content:"";width:100%;height:4px;order:4}.tx-work .who{line-height:1.3;text-align:right}.tx-work .who small{display:block;margin:0;font-size:12.5px}.tx-work .ti{display:none}.tx-work img{height:24px}
+  .tx-seg{order:3;width:100%;margin:6px 0 0;height:44px}.tx-seg button{flex:1}.tx-work .out{min-height:34px;padding:0 10px}
+  .tp{padding:18px 12px 48px}.tp .box{padding:16px}
+  #t-att,.tx-open #t-att,.tx-solo:not(.tx-open) #t-att{grid-template-columns:minmax(0,1fr);gap:14px}
+  .tx-open #t-days,.tx-open .tx-boss{display:none}.tx-open #t-att .tx-side{grid-column:auto;display:block}
+  .tp .cls,.tx-app:not(.tx-open) .cls.now{grid-template-columns:minmax(0,1fr)}
+  .tx-back{display:inline-flex;width:100%;border:0;background:none;color:var(--tx-blue-d);font:inherit;font-weight:700;font-size:15px;padding:4px 0;min-height:34px;align-items:center;cursor:pointer}
+  .tx-sh{padding:10px 14px 12px}.tx-sh h2{font-size:20px}.tp .hint{padding:9px 14px;font-size:13.5px}
+  .tp .st{padding:0 10px}.tp .st .ln{min-height:50px;gap:6px}.tp .st .nm{flex:0 0 58px;font-size:15px}.tp .st .nm small{font-size:11.5px;white-space:normal}
+  .tp .chips{gap:4px}.tp .chips button{height:38px;font-size:14px;letter-spacing:-.04em}.tp .chips button[aria-pressed=true]::before{display:none}
+  .tp .st .mb{flex:0 0 36px;padding:0;font-size:13px;height:38px}
+  .savebar{position:fixed;border-width:1px 0 0;border-radius:14px 14px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px -10px rgba(13,27,61,.3);z-index:25}
+  .savebar .in{grid-template-columns:minmax(0,1fr) 116px;gap:2px 12px;align-items:center;max-width:none}
+  .tx-cnt{display:flex;flex-wrap:wrap;gap:0 10px}.tx-cnt span,.tx-cnt span:first-child{border:0;padding:0;font-size:13.5px;gap:4px}.tx-cnt b,.tx-cnt [data-m=출석] b{font-size:16px}.tx-cnt .z{display:none}
+  .savebar .tx-btn{grid-column:2;grid-row:1/3;min-height:50px}.savebar .sync{grid-column:1;font-size:13px}
+  .tp.tx-open{padding-bottom:120px}
+}
+@media (max-width:860px){.tx-work .in:has(.tx-seg[hidden]){padding-block:14px 10px}}
 </style>
 </head>
 <body data-page="" class="tpage">
-<div id="site-header"></div>
-<section class="ph"><div class="wrap">
-  <div class="crumb"><a href="index.html">홈</a> › 선생님 출석부</div>
-  <h1>선생님 출석부</h1>
-  <p>더원 선생님 전용입니다. 카카오 계정으로 로그인하고, 원장님 승인 뒤 담당 반 출석을 적습니다.</p>
-</div></section>
-
-<main class="tp">
+<div class="tx-work"><div class="in">
+  <a href="index.html" aria-label="더원 수학·과학학원 홈"><img src="img/logo_h80_white.png" alt="THE ONE" width="137" height="28"></a>
+  <span class="ti">선생님 업무</span>
+  <nav class="tx-seg" id="t-seg" aria-label="업무 고르기" hidden>
+    <button type="button" id="t-attbtn" aria-pressed="true">출석부</button>
+    <button type="button" id="t-outbtn" aria-pressed="false" hidden>자료 출력</button>
+  </nav>
+  <div class="me" id="t-me" hidden><span class="who" id="t-who"></span><button type="button" class="out" id="t-out">로그아웃</button></div>
+</div></div>
+<main class="tp tx-app">
   <!-- 1. 로그인 -->
-  <section class="box" id="t-login">
+  <section class="box tx-lg" id="t-login">
     <h2>로그인</h2>
     <p class="sub">처음이면 카카오 로그인 뒤 이름과 담당 과목을 한 번 넣고, 원장님 승인을 기다립니다. 승인되면 담당 반이 보입니다. 한 번 로그인하면 8시간 동안 이어집니다.</p>
     <button type="button" class="kk" id="t-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
@@ -156,7 +286,7 @@
   </section>
 
   <!-- 2. 처음 한 번: 신청 -->
-  <section class="box" id="t-apply" hidden>
+  <section class="box tx-lg" id="t-apply" hidden>
     <h2>선생님 계정 신청</h2>
     <p class="sub">이름과 담당 과목을 넣어 주세요. 원장님이 확인해 승인하면 담당 반 출석부가 열립니다.</p>
     <form id="t-apply-form" autocomplete="off" novalidate>
@@ -168,44 +298,41 @@
   </section>
 
   <!-- 3. 승인 대기 -->
-  <section class="box" id="t-wait" hidden>
+  <section class="box tx-lg" id="t-wait" hidden>
     <h2>승인 대기</h2>
     <p class="sub" id="t-wait-text">신청을 받았습니다. 원장님이 승인하면 다시 「카카오로 로그인」을 눌러 주세요.</p>
     <button type="button" class="lnk" id="t-wait-back">처음으로</button>
   </section>
-
-  <!-- 4. 출석부 -->
   <section id="t-main" hidden>
-    <div class="top">
-      <span class="who" id="t-who"></span>
-      <span class="sp"></span>
-      <a class="lnk" id="t-papply" href="member-admin.html" hidden>학부모 신청 확인</a>
-      <a class="lnk" id="t-fee" href="fee.html" hidden>수강료 정산</a>
-      <a class="lnk" id="t-counsel" href="counsel.html" hidden>수강 상담</a>
-      <a class="lnk" id="t-notice" href="notice.html" hidden>학부모 공지</a>
-      <button type="button" class="lnk" id="t-admin" hidden>관리 바로가기</button>
-      <button type="button" class="lnk" id="t-outbtn" hidden>자료 출력</button>
-      <button type="button" class="lnk" id="t-out">로그아웃</button>
-    </div>
-    <section class="box" id="t-admin-panel" hidden></section>   <!-- 12-04 관리 바로가기(원장·실장) — js/adminlinks.js, 시트·스크립트 주소는 서버 admin_links 가 세션 확인 뒤 -->
+    <section class="box" id="t-admin-panel" hidden></section>
     <p class="qline" id="t-q" hidden></p>
     <div id="t-att">
-    <section class="box">
-      <div class="row" style="margin-bottom:10px">
-        <label class="f" style="margin:0">날짜<input type="date" id="t-date"></label>
-        <span class="sp"></span>
-        <button type="button" class="lnk" id="t-reload">새로고침</button>
-      </div>
-      <div id="t-classes" class="empty">불러오는 중…</div>
-      <p class="msg" id="t-home-msg" role="status"></p>
-    </section>
-    <section class="box" id="t-sheet" hidden>
-      <h2 id="t-sheet-h"></h2>
-      <p class="meta" id="t-last"></p>
-      <p class="hint">출석이 기본(옅은 초록)입니다. 결석·지각·조퇴·보강(영상)만 누르세요. 메모는 「메모」.</p>
-      <p class="ro" id="t-ro" hidden></p>
-      <div id="t-list"></div>
-    </section>
+      <section id="t-days">
+        <div class="tx-day"><h1 id="t-dayh">출석부</h1><input type="date" id="t-date" aria-label="날짜"><button type="button" class="lnk" id="t-reload">새로고침</button></div>
+        <div id="t-classes" class="empty">불러오는 중…</div>
+        <p class="msg" id="t-home-msg" role="status"></p>
+      </section>
+      <section class="box" id="t-sheet" hidden>
+        <div class="tx-sh"><button type="button" class="tx-back" id="t-back">‹ 반 목록</button><h2 id="t-sheet-h"></h2><p class="meta" id="t-last"></p></div>
+        <p class="hint">출석이 기본(옅은 초록)입니다. 결석·지각·조퇴·보강(영상)만 누르세요. 메모는 「메모」.</p>
+        <p class="ro" id="t-ro" hidden></p>
+        <div id="t-list"></div>
+      </section>
+      <aside class="tx-side">
+        <div class="savebar" id="t-bar" hidden><div class="in">
+          <div class="tx-cnt" id="t-cnt"></div>
+          <button type="button" class="tx-btn tx-pri" id="t-save">저장</button>
+          <span class="sync" id="t-sync" role="status" aria-live="polite"></span>
+        </div></div>
+        <section class="box tx-boss" id="t-boss" hidden>
+          <h2>원장 · 실장 업무</h2>
+          <a id="t-papply" href="member-admin.html" hidden>학부모 신청 확인</a>
+          <a id="t-fee" href="fee.html" hidden>수강료 정산</a>
+          <a id="t-counsel" href="counsel.html" hidden>수강 상담</a>
+          <a id="t-notice" href="notice.html" hidden>학부모 공지</a>
+          <button type="button" id="t-admin" hidden>관리 바로가기</button>
+        </section>
+      </aside>
     </div>
     <!-- 12-15 자료 출력: 내 출력 과목의 단원 → 단원평가·모의고사 주문 → WIN PC 가 만든 PDF 받기. 12-27 출처 고르기 -->
     <div id="t-outv" hidden>
@@ -226,15 +353,9 @@
     </div>
   </section>
 </main>
-
-<div class="savebar" id="t-bar" hidden><div class="in">
-  <span class="cnt"><span id="t-cnt"></span><span class="sync" id="t-sync" role="status" aria-live="polite"></span></span>
-  <button type="button" class="pri" id="t-save">저장</button>
-</div></div>
-
-<div id="site-footer"></div>
-<script src="js/site.js"></script>
-<script src="js/data.js"></script>
+<p class="tx-foot">더원 선생님 전용입니다. © THE ONE Math &amp; Science Academy · <a href="privacy.html" style="text-decoration:underline">개인정보처리방침</a></p>
+<script src="js/site.js?v=1228"></script>
+<script src="js/data.js?v=1228"></script>
 <script src="js/adminlinks.js"></script>
 <script>
 (function () {
@@ -272,7 +393,9 @@
   }
   const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
   let OUTON = false;                                        // 12-15 자료 출력 보기면 저장 줄 숨김
-  function show(which) { ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban || OUTON; }
+  const APP = document.querySelector("main.tp");
+  function openView(on) { $("t-sheet").hidden = !on; APP.classList.toggle("tx-open", on); }   // 반을 열면: 왼쪽 반 목록 · 가운데 명단 · 오른쪽 저장
+  function show(which) { $("t-seg").hidden = $("t-me").hidden = which !== "main"; ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban || OUTON; }
 
   $("t-kakao").onclick = async () => {
     const c = await loadCfg();
@@ -403,6 +526,7 @@
     $("t-outbtn").hidden = !r.me.out;                       // 12-15 자료 출력 — 출력 과목이 붙은 사람만(서버가 다시 확인)
     if (!r.me.out && OUTON) outMode(false);
     else if (OUTON) { O.cat = null; O.list = null; outLoad(); outList(); }   // 다시 로그인(다른 계정일 수 있음) → 자료 출력 새로
+    $("t-boss").hidden = $("t-admin").hidden; APP.classList.toggle("tx-solo", $("t-admin").hidden);
     $("t-papply").hidden = $("t-admin").hidden;               // 12-23 학부모 신청 확인(member-admin.html) — 원장·실장만, 서버도 역할 확인
     if (!$("t-admin").hidden && ADM.prefetch) ADM.prefetch();   // 대기중 수
     if ($("t-admin").hidden) ADM.reset();   // 12-04 학부모 공지·면접 피드백(notice.html) — 서버도 역할 확인   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
@@ -414,7 +538,7 @@
     // 받은 자료 위에 아직 안 보낸 저장을 다시 얹음(화면이 내가 누른 값을 보이게)
     Object.values(Q).forEach(q => { const rows = q.next || q.failed || q.sending; if (rows) applyLocal(q.ban, q.date, rows); });
     drawClasses();
-    if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; $("t-sheet").hidden = true; $("t-bar").hidden = true; }
+    if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; openView(false); $("t-bar").hidden = true; }
     syncUI();
     Object.keys(Q).forEach(k => { const q = Q[k]; if (q.state === "fail" && q.err === "session") retry(k); });   // 다시 로그인했으면 이어 보냄
     loadRest(S.gen);
@@ -456,17 +580,16 @@
     box.replaceChildren(); box.className = "";
     if (!list.length) { box.className = "empty"; box.textContent = "담당 반이 아직 없습니다. 원장님께 담당 반을 정해 달라고 말씀해 주세요."; return; }
     const day = DAYS[new Date(S.date + "T00:00:00").getDay()], isToday = S.date === S.boot.today;
-    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
     const items = list.map(c => Object.assign({ ban: c.ban, n: c.s ? c.s.length : (c.n || 0) }, sched(c.ban, day)));
     const on = items.filter(c => c.days.includes(day)), off = items.filter(c => !c.days.includes(day));
-    on.sort((a, b) => { const x = mins(a.t), y = mins(b.t);
-      if (x == null || y == null) return (x == null) - (y == null) || a.ban.localeCompare(b.ban, "ko");
-      return isToday ? Math.abs(x - nowMin) - Math.abs(y - nowMin) : x - y; });
-    const grid = arr => { const g = el("div", null, "cls"); arr.forEach(c => {
-      const b = el("button", null, on.includes(c) ? "today" : ""); b.type = "button"; b.dataset.ban = c.ban; b.setAttribute("aria-pressed", String(c.ban === S.ban));
-      b.append(el("b", c.ban), el("small", [c.t, c.days.length ? c.days.join("") : "", c.n + "명"].filter(Boolean).join(" · ")));
+    on.sort((a, b) => { const x = mins(a.t), y = mins(b.t); if (x == null || y == null) return (x == null) - (y == null) || a.ban.localeCompare(b.ban, "ko"); return x - y || a.ban.localeCompare(b.ban, "ko"); });
+    $("t-dayh").textContent = (isToday ? "오늘 " : "") + (+S.date.slice(5, 7)) + "월 " + (+S.date.slice(8)) + "일 " + day + "요일";
+    const grid = (arr, now) => { const g = el("div", null, "cls" + (now ? " now" : "")); arr.forEach(c => {
+      const b = el("button", null, on.includes(c) ? "today" : ""), p = banParts(c.ban); b.type = "button"; b.dataset.ban = c.ban; b.setAttribute("aria-pressed", String(c.ban === S.ban)); b.title = c.ban;
+      if (c.t) b.append(el("span", c.t.replace("~", " ~ "), "tm"));
+      b.append(el("b", p.base || c.ban), el("span", c.n + "명", "n"), el("small", [c.days.join(" "), p.tc.map(x => x + "T").join(" + ")].filter(Boolean).join(" · ")));
       b.onclick = () => openBan(c.ban); g.appendChild(b); }); return g; };
-    if (on.length) box.append(el("h3", (isToday ? "오늘" : S.date.slice(5).replace("-", "/")) + "(" + day + ") 수업"), grid(on));
+    if (on.length) box.append(el("h3", (isToday ? "오늘" : S.date.slice(5).replace("-", "/")) + "(" + day + ") 수업 " + on.length + "개"), grid(on, 1));
     if (off.length) box.append(el("h3", on.length ? "다른 반" : "반"), grid(off));
     drawClassesMarks();
   }
@@ -478,11 +601,11 @@
     const c = S.by[key(ban)]; if (!c) return;
     S.ban = ban; S.dirty = false; S.view = null; S.marks = {};
     $("t-classes").querySelectorAll("button[data-ban]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ban === ban)));
-    $("t-sheet").hidden = false; $("t-bar").hidden = false;
+    openView(true); $("t-bar").hidden = false;
     const d = S.date;
-    if (!keep) requestAnimationFrame(() => $("t-sheet").scrollIntoView({ block: "start" }));   // 명단이 화면 위로
+    if (!keep) window.scrollTo(0, 0);   // 명단이 화면 위로
     if (inBoot(d) ? ready(c, d) : (c.got[d] && c.s)) return drawRoster(c, d);
-    say("t-sheet-h", ban + " · " + d); say("t-last", ""); $("t-ro").hidden = true;
+    sheetHead(ban, d); say("t-last", ""); $("t-ro").hidden = true;
     $("t-list").replaceChildren(el("p", inBoot(d) ? "이 반 불러오는 중…" : "지난 기록 불러오는 중…", "empty")); counts(); syncUI();
     const t = token(); if (!t) { show("login"); say("t-msg", ERR.session); return; }
     const want = qk(ban, d); S.loading = want;
@@ -505,6 +628,7 @@
       if (S.ban === ban && S.date === d) drawRoster(c, d);
     } catch (e) { if (S.loading === want) $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
   }
+  function sheetHead(ban, d) { const p = banParts(ban), h = $("t-sheet-h"); h.title = ban; h.replaceChildren(document.createTextNode(p.base || ban)); h.append(el("small", [d.slice(0, 4) !== S.boot.today.slice(0, 4) ? d : d.slice(5).replace("-", "/") + "(" + DAYS[new Date(d + "T00:00:00").getDay()] + ")", p.days.join(" "), p.tc.map(x => x + "T").join(" + ")].filter(Boolean).join(" · "))); }
   function drawRoster(c, d) {
     const recs = c.r[d] || {}, codes = c.s.slice();
     Object.keys(recs).forEach(k => { if (codes.indexOf(k) < 0) codes.push(k); });
@@ -512,7 +636,7 @@
     S.view = { ban: c.ban, date: d, canEdit: edit, codes };
     S.marks = {};
     codes.forEach(k => { const v = recs[k]; const s = v && v[0] === "보강" ? "보강(영상)" : (v && MARKS.includes(v[0]) ? v[0] : "출석"); S.marks[k] = { s, m: v ? v[1] || "" : "" }; });
-    say("t-sheet-h", c.ban + " · " + d);
+    sheetHead(c.ban, d);
     const l = c.l[d];
     say("t-last", l ? "마지막 저장: " + l[0] + " · " + l[1] : "이 날 아직 저장한 기록이 없습니다. 모두 「출석」으로 놓여 있습니다.");
     $("t-ro").hidden = edit; if (!edit) say("t-ro", "읽기만 — " + ERR.locked_day);
@@ -556,7 +680,7 @@
     Object.values(S.marks).forEach(v => { n[v.s] = (n[v.s] || 0) + 1; });
     const c = $("t-cnt"); c.replaceChildren();
     if (!S.view) { c.textContent = S.ban ? "불러오는 중…" : ""; $("t-save").disabled = true; return; }
-    MARKS.filter(m => n[m] || m === "출석").forEach((m, i) => { if (i) c.appendChild(document.createTextNode(" · ")); c.appendChild(document.createTextNode(m + " ")); c.appendChild(el("b", n[m])); });
+    MARKS.forEach(m => { const s = el("span", m, n[m] ? "" : "z"); s.dataset.m = m; s.append(el("b", n[m])); c.appendChild(s); });
     $("t-save").disabled = !S.view.canEdit || !S.view.codes.length;
   }
 
@@ -608,8 +732,11 @@
       s.textContent = "저장 못 함 (" + (QERR[q.err] || ERR[q.err] || q.err) + ")"; s.classList.add("fail");
       if (["net", "busy", "bad", "maint"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
     }
+    const sv = $("t-save"), sq = S.dirty ? "" : q ? q.state : "";     // 저장 단추: 평소 · 처리 중 · 끝남 · 실패(누르면 전처럼 그대로 저장)
+    sv.className = "tx-btn tx-pri" + (sq === "ok" ? " tx-done" : sq === "fail" ? " tx-fail" : ""); if (sq === "sending") sv.setAttribute("aria-busy", "true"); else sv.removeAttribute("aria-busy");
+    sv.textContent = sq === "sending" ? "보내는 중" : sq === "ok" ? "저장됨" : sq === "fail" ? "저장 못 함" : "저장";
     // 위 줄: 다른 반·날짜까지 모아서
-    const all = Object.keys(Q).map(k => Q[k]), fail = all.filter(x => x.state === "fail"), sending = all.filter(x => x.state === "sending");
+    const all = Object.keys(Q).map(k => Q[k]), fail = all.filter(x => x.state === "fail"), sending = all.filter(x => x.state === "sending" && x !== q);   // 지금 연 반은 저장 단추가 보여 주므로 뺌(명단이 밀리지 않게)
     const ql = $("t-q"); ql.replaceChildren(); ql.className = "qline";
     if (fail.length) {
       ql.textContent = "보내지 못한 저장 " + fail.length + "건: " + fail.map(x => x.ban + " " + x.date.slice(5)).join(", ");
@@ -623,10 +750,11 @@
   function drawClassesMarks() {                              // 반 단추 꼬리: 「불러오는 중」(아직 못 받은 반) · 「보내는 중/저장 못 함」
     if (!S.boot) return;
     $("t-classes").querySelectorAll("button[data-ban]").forEach(b => {
-      b.querySelectorAll(".q").forEach(x => x.remove());
+      b.querySelectorAll(".q,.ls").forEach(x => x.remove());
       const q = Q[qk(b.dataset.ban, S.date)], c = S.by[key(b.dataset.ban)];
       if (q && (q.state === "sending" || q.state === "fail")) b.appendChild(el("span", q.state === "fail" ? "저장 못 함" : "보내는 중…", "q " + q.state));
       else if (c && inBoot(S.date) && !ready(c, S.date)) b.appendChild(el("span", "불러오는 중", "q sending"));
+      else if (c && b.classList.contains("today") && inBoot(S.date) && ready(c, S.date)) { const l = c.l[S.date]; b.appendChild(el("span", l ? "저장됨 · " + l[0] + " " + String(l[1] || "").slice(-5) : Object.keys(c.r[S.date] || {}).length ? "기록 있음" : "아직 저장하지 않음", "ls" + (l || Object.keys(c.r[S.date] || {}).length ? " ok" : ""))); }
     });
   }
   /* 안 보낸 저장은 이 기기에만 잠시(다시 로그인해도 이어 보내게). 보내면 지움. 학생코드·출결·메모만, 이름 없음 */
@@ -654,7 +782,7 @@
     if (unsent() && !confirm("아직 보내지 못한 저장이 있습니다. 이 기기에 남겨 두고 다음 로그인 때 이어 보냅니다. 로그아웃할까요?")) return;
     if (!leaveOk()) return;
     const t = token(); dropToken(); S.gen = (S.gen || 0) + 1; S.ban = ""; S.dirty = false; S.view = null; S.marks = {};
-    $("t-sheet").hidden = true; $("t-admin").hidden = $("t-papply").hidden = true; ADM.reset(); outReset();
+    openView(false); $("t-admin").hidden = $("t-papply").hidden = true; ADM.reset(); outReset();
     show("login"); say("t-msg", "로그아웃했습니다.");
     if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
   };
@@ -685,12 +813,14 @@
   function outReset() { outMode(false); O.cat = null; O.list = null; O.subj = ""; O.picked = new Set(); O.src = null; O.old = false; $("t-outbtn").hidden = true; $("o-list").textContent = ""; $("o-checks").textContent = ""; }   // 로그아웃·세션 끝: 앞 사람 자료를 남기지 않음
   function outMode(on) {
     OUTON = on; $("t-att").hidden = on; $("t-outv").hidden = !on;
-    $("t-outbtn").textContent = on ? "출석부" : "자료 출력";
+    $("t-outbtn").setAttribute("aria-pressed", String(on)); $("t-attbtn").setAttribute("aria-pressed", String(!on));
     $("t-bar").hidden = on || !S.ban;
     clearTimeout(O.timer);
     if (on) { if (!O.cat) outLoad(); else outDraw(); outList(); }
   }
-  $("t-outbtn").onclick = () => { if (!OUTON && !leaveOk()) return; outMode(!OUTON); window.scrollTo(0, 0); };
+  $("t-outbtn").onclick = () => { if (OUTON || !leaveOk()) return; outMode(true); window.scrollTo(0, 0); };
+  $("t-attbtn").onclick = () => { if (!OUTON) return; outMode(false); window.scrollTo(0, 0); };
+  $("t-back").onclick = () => { if (!leaveOk()) return; S.ban = ""; S.dirty = false; S.view = null; S.marks = {}; openView(false); $("t-bar").hidden = true; drawClasses(); syncUI(); window.scrollTo(0, 0); };   // 휴대폰: 반 목록으로
   async function outCall(data) {
     const t = token(); if (!t) { bad({ error: "session" }); throw new Error("session"); }
     const r = await apiPost(Object.assign({ token: t }, data), 40000);
@@ -900,8 +1030,11 @@
   S.date = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 오늘(서울) — 날짜 칸이 「연도. 월. 일.」로 비어 보이지 않게
   $("t-date").value = S.date; $("t-date").max = S.date;
   const q = new URLSearchParams(location.search);
+  const viaLogin = q.get("login") === "1" && !q.get("code") && !q.get("error");      // login.html 에서 옴
+  if (viaLogin) history.replaceState(null, "", location.pathname);                 // 주소에서 바로 지움 → 뒤로 · 새로고침에 다시 안 보냄
+  window.addEventListener("pageshow", e => { if (e.persisted) say("t-msg", ""); });
   $("t-kakao").disabled = true;
-  loadCfg().then(c => { if (kakaoReady(c)) $("t-kakao").disabled = false; else say("t-msg", ERR.not_ready); });
+  loadCfg().then(c => { if (kakaoReady(c)) { $("t-kakao").disabled = false; if (viaLogin && !$("t-login").hidden) { say("t-msg", "카카오로 이동하는 중…"); $("t-kakao").click(); } } else say("t-msg", ERR.not_ready); });
   if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
   else if (token()) home();
   else show("login");

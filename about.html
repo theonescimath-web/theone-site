@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1228">
   <link rel="canonical" href="https://theonemathsci.com/about.html">
   <meta property="og:url" content="https://theonemathsci.com/about.html">
   <meta property="og:type" content="website">
@@ -64,7 +65,7 @@
         </ul>
       </div>
     </div>
-    <div class="prof nophoto" style="margin-top:40px;padding-top:40px;border-top:1px solid var(--line)">
+    <div class="prof tx-dir" style="margin-top:40px;padding-top:40px;border-top:1px solid var(--line)">
       <div>
         <span class="role">울산 원장</span>
         <h3>최유하 과학원장</h3>
@@ -77,6 +78,7 @@
           <li>울산 캠퍼스 통합과학·화학·생명과학 수업 (생명2·화학2·통합과학1 등)</li>
         </ul>
       </div>
+      <div class="tx-face" data-photo="t10" data-n="최유하"></div>
     </div>
   </div>
 </section>
@@ -113,8 +115,8 @@
 </main>
 
 <div id="site-footer"></div>
-<script src="js/data.js"></script>
-<script src="js/site.js"></script>
+<script src="js/data.js?v=1228"></script>
+<script src="js/site.js?v=1228"></script>
 <dialog id="tDlg" class="tdlg" aria-labelledby="tdName">
   <button class="x" id="tdClose" aria-label="닫기">×</button>
   <div class="tdg">
@@ -123,10 +125,20 @@
       <span class="rl" id="tdRole"></span>
       <h3 id="tdName"></h3>
       <span class="sj" id="tdSubj"></span>
+      <div class="tx-gal" id="tdLec" hidden>
+        <h4>강의 모습 <small id="tdLn"></small></h4>
+        <div class="tx-gt" id="tdLt" aria-label="강의 사진"></div>
+        <div class="tx-gc"><button type="button" id="tdLp" aria-label="앞 사진">‹</button><span id="tdLc" aria-live="polite"></span><button type="button" id="tdLx" aria-label="다음 사진">›</button></div>
+      </div>
       <h4>이력</h4><ul id="tdCareer"></ul>
       <h4>겨울 학기 담당 반</h4><ul id="tdClasses" class="cl"></ul>
     </div>
   </div>
+</dialog>
+<dialog id="tLb" class="tx-lb" aria-label="강의 사진 크게 보기">
+  <button type="button" class="cl" id="lbX" aria-label="닫기">×</button>
+  <div class="tr" id="lbT"></div>
+  <div class="bar"><button type="button" class="nav" id="lbP" aria-label="앞 사진">‹</button><span id="lbC" aria-live="polite"></span><button type="button" class="nav" id="lbN" aria-label="다음 사진">›</button></div>
 </dialog>
 <script>
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -147,11 +159,31 @@ function openT(t){
   const wl=(t.w&&t.w[0]!=="—")?t.w.split(" / ").map(x=>`<li>${esc(x)}</li>`).join(""):"";
   const clh=cl.length?cl.filter(c=>{const k=c.n+c.d+c.t;if(seen.has(k))return false;seen.add(k);return true}).map(c=>`<li><b>${esc(c.n)}</b> · ${esc(c.d)} ${esc(c.t).replace(/\n/g," / ")}</li>`).join(""):"";
   document.getElementById("tdClasses").innerHTML=clh||wl||"<li>—</li>";
-  dlg.showModal();
+  dlg.showModal();dlg.scrollTop=0;lecture(t);
 }
+/* 강의 사진첩 — js/data.js TEACHERS 의 lec: 장수. 없으면 칸도 안 나옴. 못 여는 그림은 뺌 */
+const $i=id=>document.getElementById(id),lb=$i("tLb");
+function track(el,prev,next,cap){let n=0,t=0;
+  const list=()=>[...el.children],at=()=>{const L=list();if(!L.length)return 0;const x=el.scrollLeft;if(L.length>1&&x>=el.scrollWidth-el.clientWidth-2)return L.length-1;return L.reduce((m,c,i)=>Math.abs(c.offsetLeft-L[0].offsetLeft-x)<Math.abs(L[m].offsetLeft-L[0].offsetLeft-x)?i:m,0)};
+  const show=()=>{const c=list().length;cap.textContent=c?`${n+1} / ${c}`:"";prev.disabled=n<=0;next.disabled=n>=c-1;prev.hidden=next.hidden=c<2};
+  const go=(i,quick)=>{const L=list();if(!L.length)return;n=Math.max(0,Math.min(L.length-1,i));el.scrollTo({left:L[n].offsetLeft-L[0].offsetLeft,behavior:quick||matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});show()};
+  el.addEventListener("scroll",()=>{clearTimeout(t);t=setTimeout(()=>{n=at();show()},90)});prev.onclick=()=>go(n-1);next.onclick=()=>go(n+1);
+  return{go,step:d=>go(n+d)}}
+const small=track($i("tdLt"),$i("tdLp"),$i("tdLx"),$i("tdLc")),big=track($i("lbT"),$i("lbP"),$i("lbN"),$i("lbC"));
+let lecTok=0;
+function lecture(t){const my=++lecTok,box=$i("tdLec"),tr=$i("tdLt"),N=Math.max(0,Math.min(12,parseInt(t.lec,10)||0));box.hidden=true;tr.replaceChildren();if(!N)return;
+  Promise.all(Array.from({length:N},(_,i)=>new Promise(ok=>{const m=new Image();m.alt=`${t.n} 선생님 강의 모습 ${i+1}`;m.onload=()=>ok(m);m.onerror=()=>ok(null);m.src=`img/teachers/${t.id}_l${i+1}.jpg`}))).then(L=>{L=L.filter(Boolean);if(my!==lecTok||!L.length)return;
+    L.forEach((m,i)=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",m.alt+" 크게 보기");b.append(m);b.onclick=()=>{$i("lbT").replaceChildren(...L.map(x=>{const f=document.createElement("figure"),c=new Image();c.src=x.src;c.alt=x.alt;f.append(c);return f}));lb.showModal();big.go(i,true)};tr.append(b)});
+    $i("tdLn").textContent=L.length+"장";box.hidden=false;small.go(0,true)})}
+const arrow=k=>k==="ArrowRight"?1:k==="ArrowLeft"?-1:0;
+$i("tdLec").addEventListener("keydown",e=>{const d=arrow(e.key);if(d){e.preventDefault();small.step(d)}});
+lb.addEventListener("keydown",e=>{const d=arrow(e.key);if(d){e.preventDefault();big.step(d)}});
+$i("lbX").onclick=()=>lb.close();lb.addEventListener("click",e=>{if(e.target===lb||e.target.tagName==="FIGURE")lb.close()});
 document.querySelectorAll("[data-photo]").forEach(el=>{if(!TEACHERS.some(t=>t.id===el.dataset.photo&&t.ph))return;const i=new Image();i.alt=el.dataset.n+" 원장";i.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:14px";i.onload=()=>{el.textContent="";el.style.padding="0";el.style.borderStyle="solid";el.appendChild(i)};i.src="img/teachers/"+el.dataset.photo+".jpg"});
 box.querySelectorAll(".t").forEach(b=>{const t=TEACHERS[+b.dataset.i];if(!t.ph)return;const i=new Image();i.alt="";i.onload=()=>{const av=b.querySelector(".av");av.textContent="";av.appendChild(i)};i.src="img/teachers/"+t.id+".jpg"});
 box.addEventListener("click",e=>{const b=e.target.closest(".t");if(b)openT(TEACHERS[+b.dataset.i])});
+/* about.html#t10 → 그 선생님 창을 바로 엶(시간표의 「선생님 소개」) */
+const fromT=()=>{const t=TEACHERS.find(x=>"#"+x.id===location.hash);if(t){document.getElementById("teachers").scrollIntoView({behavior:"instant"});if(!dlg.open)openT(t)}};addEventListener("load",fromT);addEventListener("hashchange",fromT);
 document.getElementById("tdClose").onclick=()=>dlg.close();
 dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
 </script>

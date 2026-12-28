@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>로그인 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1228">
+<!-- 로그인 고르기 (12-28 원장님). 메뉴에서만 옴, sitemap 에 넣지 않음, 분석 도구 없음.
+     이 쪽은 로그인 처리를 하지 않음: parent.html?login=1 / teacher.html?login=1 로 보내면 그 쪽의 카카오 로그인 코드가 이어서 함.
+     아이디 · 비밀번호를 받지 않음(카카오 로그인만). -->
+</head>
+<body data-page="" class="tx-lgp">
+<div id="site-header"></div>
+<main class="wrap">
+  <section class="tx-lg">
+    <h1>로그인</h1>
+    <div class="tx-who" role="group" aria-label="누구로 로그인할까요"><button type="button" data-w="parent" aria-pressed="true">학부모</button><button type="button" data-w="teacher" aria-pressed="false">선생님</button></div>
+    <button type="button" class="tx-kk" id="lg-go"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
+    <div class="tx-or">
+      <button type="button" id="lg-new" aria-expanded="false" aria-controls="lg-txt"></button>
+      <p id="lg-txt" hidden></p>
+      <a href="consult.html">로그인이 안 되나요?</a>
+    </div>
+  </section>
+</main>
+<div id="site-footer"></div>
+<script src="js/site.js?v=1228"></script>
+<script>
+/* 안내 글은 parent.html · teacher.html 의 로그인 안내와 같은 글 */
+const W={parent:["처음이신가요? 학부모 확인 신청 안내","학원에 등록된 보호자 휴대폰 번호와 카카오 계정의 번호가 같으면 바로 열립니다. 번호가 다르면 자녀 정보를 적어 주세요. 학원에서 확인한 뒤 열어 드립니다."],
+  teacher:["처음이신가요? 선생님 계정 신청 안내","처음이면 카카오 로그인 뒤 이름과 담당 과목을 한 번 넣고, 원장님 승인을 기다립니다. 승인되면 담당 반이 보입니다. 한 번 로그인하면 8시간 동안 이어집니다."]};
+const $l=id=>document.getElementById(id),bs=document.querySelectorAll(".tx-who button");let who="parent";
+function pick(w){who=w;bs.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.w===w)));$l("lg-new").textContent=W[w][0];$l("lg-txt").textContent=W[w][1]}
+bs.forEach(b=>b.onclick=()=>{pick(b.dataset.w);history.replaceState(null,"",location.pathname+(who==="teacher"?"#teacher":""))});
+$l("lg-new").onclick=()=>{const p=$l("lg-txt");p.hidden=!p.hidden;$l("lg-new").setAttribute("aria-expanded",String(!p.hidden))};
+$l("lg-go").onclick=()=>{location.href=who+".html?login=1"};
+pick(location.hash==="#teacher"?"teacher":"parent");
+</script>
+</body>
+</html>

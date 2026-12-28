@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1228">
   <link rel="canonical" href="https://theonemathsci.com/">
   <meta property="og:url" content="https://theonemathsci.com/">
   <meta property="og:image" content="https://theonemathsci.com/img/og-image.png">
@@ -28,19 +29,16 @@
 <a href="#top" class="sr-only" style="position:absolute;left:-9999px">본문 바로가기</a>
 <div id="site-header"></div>
 
-<div class="lv"><div class="wrap" role="group" aria-label="학년별 강좌 보기">
-  <button aria-pressed="true" data-g="all">전체 학년</button><button aria-pressed="false" data-g="e">초등 고학년</button><button aria-pressed="false" data-g="m12">중1·2</button><button aria-pressed="false" data-g="m3">중3·예비고1</button><button aria-pressed="false" data-g="h1">고1</button><button aria-pressed="false" data-g="h23">고2·3</button>
-</div></div>
 
 <main id="top">
-<section class="top">
+<section class="top tx-stage">
   <div class="wrap">
     <div class="slider" id="slider" aria-roledescription="carousel" aria-label="주요 소식">
       <div class="slide s1 on" aria-roledescription="slide" aria-label="1 / 3">
         <div class="tx">
           <span class="kick">중3 졸업반 · 통합과학1 개강</span>
           <h2>고1 통합과학,<br><span class="hl">자체 교재</span>로 끝낸다</h2>
-          <p>2028학년도 수능부터 통합과학이 수능 과목입니다.<br>더원이 직접 만든 ∫ntegration 통합과학 1·2 전 범위로 내신과 수능을 함께.</p>
+          <p>2028학년도 수능부터 통합과학이 수능 과목입니다. <br>더원이 직접 만든 ∫ntegration 통합과학 1·2 전 범위로 내신과 수능을 함께.</p>
           <a class="go" href="courses.html#int">강좌 보기 →</a>
         </div>
         <div class="art" aria-hidden="true">
@@ -51,8 +49,8 @@
       <div class="slide s2" aria-roledescription="slide" aria-label="2 / 3">
         <div class="tx">
           <span class="kick">과학고 면접 · re:search</span>
-          <h2>면접은 <span class="hl">말로 푸는 시험</span>입니다</h2>
-          <p>15분 구상, 5분 답변. 더원이 직접 만든 236문항·6권 교재로<br>실제 면접처럼 말하고, 채점표로 고쳐 다시 말합니다.</p>
+          <h2>면접은 <br><span class="hl"><span class="tx-nw">말로 푸는</span> <span class="tx-nw">시험</span></span>입니다</h2>
+          <p>15분 구상, 5분 답변. 더원이 직접 만든 <span class="tx-nw">236문항·6권</span> 교재로 <br>실제 면접처럼 말하고, 채점표로 고쳐 다시 말합니다.</p>
           <a class="go" href="courses.html#sci">면접반 보기 →</a>
         </div>
         <div class="art" aria-hidden="true">
@@ -78,10 +76,21 @@
         <button id="pause" aria-label="자동 넘김 멈춤"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg></button>
       </div>
     </div>
-    <aside class="side">
+    <nav class="quick" aria-label="바로가기"><div class="tx-quick">
+      <a class="qk" href="consult.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="m10 9 4 2-4 2z" fill="#0b4a9c"/><path d="M8 21h8"/></svg></span><small>상담 신청</small><b>수강 상담</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="tuition.html#timetable"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span><small>이번 달 반별 시간표</small><b>시간표</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="consult.html#seminar"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 20V8l8-5 8 5v12"/><path d="M9 20v-6h6v6"/></svg></span><small>설명회 신청</small><b>설명회 예약</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="#books"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg></span><small>더원 자체 교재</small><b>교재 안내</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="schools.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-10V3"/><path d="M7.5 14h9"/></svg></span><small>기출과 수업 프린트</small><b>학교별 내신</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="consult.html#steps"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3"/><path d="M10 6h10M10 12h10M10 18h10"/></svg></span><small>전화 · 카카오톡</small><b>수강 절차</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="results.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><small>과학고 · 영재학교</small><b>합격·성과</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+      <a class="qk" href="#campus"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><small>부산 본원 · 울산</small><b>오시는 길</b><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></a>
+    </div></nav>
+  </div>
+  <div class="tx-band"><aside class="side">
       <div class="mybox">
         <h3>재원생 학부모님</h3>
-        <p>카카오로 로그인하시면 자녀의 성적 · 출결과 창체 활동 모음을 보실 수 있습니다.</p>
+        <p>카카오로 로그인하시면 자녀의 <span class="tx-nw">성적 · 출결과</span> 창체 활동 모음을 보실 수 있습니다.</p>
         <a class="btn pri" href="parent.html" target="_blank" rel="noopener">학부모 화면 열기</a>
       </div>
       <div class="callbox">
@@ -89,31 +98,17 @@
         <div class="c"><span>울산</span><b>052-915-1321</b></div>
         <small>울산 카카오톡 채널은 24시간 문의를 받습니다.</small>
       </div>
-    </aside>
-  </div>
+    </aside></div>
 </section>
-
-<nav class="quick" aria-label="바로가기">
-  <div class="wrap">
-    <a class="qk" href="consult.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="m10 9 4 2-4 2z" fill="#0b4a9c"/><path d="M8 21h8"/></svg></span>수강 상담</a>
-    <a class="qk" href="tuition.html#timetable"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span>시간표</a>
-    <a class="qk" href="consult.html#seminar"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 20V8l8-5 8 5v12"/><path d="M9 20v-6h6v6"/></svg></span>설명회 예약</a>
-    <a class="qk" href="#books"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg></span>교재 안내</a>
-    <a class="qk" href="schools.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-10V3"/><path d="M7.5 14h9"/></svg></span>학교별 내신</a>
-    <a class="qk" href="consult.html#steps"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3"/><path d="M10 6h10M10 12h10M10 18h10"/></svg></span>수강 절차</a>
-    <a class="qk" href="results.html"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>합격·성과</a>
-    <a class="qk" href="#campus"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b4a9c" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>오시는 길</a>
-  </div>
-</nav>
 
 <section class="sec gray" id="lec">
   <div class="wrap">
     <div class="sh">
       <h2>겨울 학기 <em>모집 중</em></h2>
-      <div class="tabs" role="group" aria-label="캠퍼스">
-        <button aria-pressed="true" data-c="all">전체</button><button aria-pressed="false" data-c="bs">부산 본원</button><button aria-pressed="false" data-c="us">울산</button>
-      </div>
     </div>
+    <div class="tx-filter"><div class="lv tabs" role="group" aria-label="학년별 강좌 보기"><button aria-pressed="true" data-g="all">전체 학년</button><button aria-pressed="false" data-g="e">초등 고학년</button><button aria-pressed="false" data-g="m12">중1·2</button><button aria-pressed="false" data-g="m3">중3·예비고1</button><button aria-pressed="false" data-g="h1">고1</button><button aria-pressed="false" data-g="h23">고2·3</button></div><div class="tabs" role="group" aria-label="캠퍼스">
+        <button aria-pressed="true" data-c="all">전체</button><button aria-pressed="false" data-c="bs">부산 본원</button><button aria-pressed="false" data-c="us">울산</button>
+      </div></div>
     <div class="lec" id="lecList"></div>
   </div>
 </section>
@@ -121,7 +116,7 @@
 <section class="pass" id="pass">
   <div class="wrap">
     <div class="num">29<small>명</small></div>
-    <div><h3>2027학년도 울산과학고 최종 합격</h3><p>면접반 2차 응시 28명 중 23명(82%) + 단과·직전대비특강 수강생 6명 · 1차 면접반 35명 중 28명(80%) · 면접반 23명은 22기 최종 합격 74명 중 31%</p></div>
+    <div><h3>2027학년도 울산과학고 최종 합격</h3><p data-sep>면접반 2차 응시 28명 중 23명(82%) + 단과·직전대비특강 수강생 6명 · 1차 면접반 35명 중 28명(80%) · 면접반 23명은 22기 최종 합격 74명 중 31%</p></div>
     <div class="slots"><a class="slot" href="https://blog.naver.com/theonemathsciulsan/224398700561" target="_blank" rel="noopener">2027 한국과학영재학교 합격 ›</a><a class="slot" href="https://blog.naver.com/theonemathsciulsan/224436957801" target="_blank" rel="noopener">청운고 2학기 중간 1등급 사례 ›</a><a class="slot" href="results.html" style="background:#fff;color:var(--navy);border-color:#fff;font-weight:700">전체 합격·성과 ›</a></div>
   </div>
 </section>
@@ -202,9 +197,9 @@
 </main>
 
 <div id="site-footer"></div>
-<script src="js/data.js"></script>
+<script src="js/data.js?v=1228"></script>
 <script src="js/posts.js"></script>
-<script src="js/site.js"></script>
+<script src="js/site.js?v=1228"></script>
 <script>
 /* 설명회 배너 — data.js SEMINARS 에서 오늘 이후만, 없으면 배너째 뺌 */
 (function(){const e=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -224,7 +219,7 @@
 })();
 /* 배너 */
 const slides=[...document.querySelectorAll(".slide")];document.getElementById("slN").textContent=slides.length;
-slides.forEach((s,i)=>s.setAttribute("aria-label",`${i+1} / ${slides.length}`));let cur=0,timer=null,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+slides.forEach((s,i)=>s.setAttribute("aria-label",`${i+1} / ${slides.length}`));document.querySelectorAll('[data-sep]').forEach(e=>{e.innerHTML=txSep(e.innerHTML)});let cur=0,timer=null,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
 function show(i){slides[cur].classList.remove("on");cur=(i+slides.length)%slides.length;slides[cur].classList.add("on");document.getElementById("cur").textContent=cur+1}
 function play(){clearInterval(timer);if(playing)timer=setInterval(()=>show(cur+1),5000)}
 document.getElementById("prev").onclick=()=>{show(cur-1);play()};
@@ -232,19 +227,40 @@ document.getElementById("next").onclick=()=>{show(cur+1);play()};
 document.getElementById("pause").onclick=e=>{playing=!playing;e.currentTarget.setAttribute("aria-label",playing?"자동 넘김 멈춤":"자동 넘김 시작");play()};
 play();
 
+/* 강좌 카드 그림 — 실제 함수를 계산해 그림(그림 파일 없음). 320×136 */
+const txFig = (() => {
+  const n = Math, C = (f, a, b, k = 90) => "M" + Array.from({ length: k + 1 }, (_, i) => { const [x, y] = f(a + (b - a) * i / k); return x.toFixed(1) + " " + y.toFixed(1); }).join("L");
+  const p = (d, c) => `<path class="${c}" d="${d}"/>`, o = (x, y, r, c) => `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
+  const grid = () => { let d = ""; for (let x = 20; x < 320; x += 20) d += `M${x} 0V136`; for (let y = 16; y < 136; y += 20) d += `M0 ${y}H320`; return p(d, "g"); };
+  const many = (N, f, c) => Array.from({ length: N }, (_, i) => p(f(i), c)).join("");
+  const F = {
+    shs1: () => many(9, i => { const t = n.PI * (12 + i * 9) / 180, v = 15.2; return C(s => [60 + v * n.cos(t) * s, 124 - v * n.sin(t) * s + .5 * s * s], 0, 2 * v * n.sin(t)); }, "a") + p(C(x => [60 + x, 124 - (115.5 - x * x / 462)], 0, 231), "b"),   // 던진 각도별 포물선과 그 바깥 테두리
+    shs: () => many(6, i => C(x => [x, 76 + 38 * n.cos(i * n.PI / 5) * n.sin(x * n.PI * 4 / 320)], 0, 320, 120), "a") + p(C(x => [x, 76 + 38 * n.sin(x * n.PI * 4 / 320)], 0, 320, 120), "b"),   // 정상파
+    special: () => many(5, i => { const a = 58 + i * 20, b = n.sqrt(a * a - 48 * 48); return C(t => [160 + a * n.cos(t), 72 + b * n.sin(t)], 0, 2 * n.PI); }, "a") + many(4, i => { const s = i % 2 ? 1 : -1, a = 16 + 14 * (i >> 1), b = n.sqrt(48 * 48 - a * a); return C(t => [160 + s * a * n.cosh(t), 72 + b * n.sinh(t)], -1.4, 1.4); }, "b") + o(112, 72, 3.5, "p") + o(208, 72, 3.5, "p"),   // 초점이 같은 타원과 쌍곡선
+    ksa: () => p(C(t => [160 + 92 * n.sin(3 * t + .6), 78 + 44 * n.sin(4 * t)], 0, 2 * n.PI, 260), "b"),   // 3:4 리사주
+    h2: () => { const g = x => 118 - 84 * n.exp(-((x - 160) ** 2) / 3200); return grid() + p(C(x => [x, g(x)], 120, 200) + "L200 118L120 118Z", "f") + p("M20 118H300M160 118V34", "a") + p(C(x => [x, g(x)], 20, 300), "b"); },   // 정규분포
+    h1: () => grid() + p("M22 74H306M74 24V124", "a") + `<circle class="a" cx="74" cy="74" r="38"/>` + p(`M74 74L${74 + 38 * n.cos(.9)} ${74 - 38 * n.sin(.9)}H${132 + .9 * 26}`, "a") + p(C(x => [132 + x * 26, 74 - 38 * n.sin(x)], 0, 6.7), "b") + o(74 + 38 * n.cos(.9), 74 - 38 * n.sin(.9), 3.5, "p") + o(132 + .9 * 26, 74 - 38 * n.sin(.9), 3.5, "p"),   // 단위원과 사인 곡선
+    m3grad: () => { const f = x => 118 - (x - 60) * (x - 60) / 420 - 8; let r = ""; for (let x = 80; x < 260; x += 20) r += `M${x} 118V${f(x + 10).toFixed(1)}h18V118Z`; return grid() + p(r, "f") + p("M30 118H296", "a") + p(C(x => [x, f(x)], 40, 270), "b"); },   // 넓이를 막대로 나눠 재기
+    mid: () => grid() + p("M136 90h40v40h-40ZM176 90v-30h30v30ZM136 90L106 50L146 20L176 60Z", "f") + p("M136 90h40v40h-40ZM176 90v-30h30v30ZM136 90L106 50L146 20L176 60Z", "a") + p("M136 90L176 90L176 60Z", "b"),   // 피타고라스
+    winter: () => many(1, () => C(t => [160 + 4.6 * t * n.cos(t), 72 + 2.7 * t * n.sin(t)], 0, 9 * n.PI, 320), "a") + Array.from({ length: 30 }, (_, i) => { const t = 3 + i * .86; return o((160 + 4.6 * t * n.cos(t)).toFixed(1), (72 + 2.7 * t * n.sin(t)).toFixed(1), 2.8, "p"); }).join(""),   // 나선 위 점 30개(총 30회)
+    hsci: () => [[132, 74], [188, 74]].map(([x, y]) => Array.from({ length: 8 }, (_, i) => `<circle class="a" cx="${x}" cy="${y}" r="${12 + i * 17}"/>`).join("") + o(x, y, 4, "p")).join(""),   // 두 파원의 물결
+    busan: () => many(9, i => { const k = -44 + i * 11; return C(t => [160 + 74 * n.cos(t), 72 + k * n.sin(t)], 0, n.PI); }, "a") + p("M86 72H234", "b") + o(86, 72, 7, "p") + o(234, 72, 7, "p")   // 두 극 사이의 선
+  };
+  return id => `<svg viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linejoin="round" aria-hidden="true">${(F[id] || F.hsci)()}</svg>`;
+})();
 /* 강좌 카드: js/data.js의 GROUPS로 그린다 */
 const TH={"mid-sci":"t-c","mid-math":"t-p","m3grad":"t-m","winter":"t-i","h1":"t-p","h2":"t-i","hsci":"t-c","hmath":"t-p","special":"t-m","shs1":"t-i","shs":"t-c","ksa":"t-p","mid":"t-c"};
 const KICK={"mid-sci":"MIDDLE SCIENCE","mid-math":"MIDDLE MATH","m3grad":"PRE-HIGH","winter":"WINTER INTENSIVE","h1":"GRADE 10","h2":"GRADE 11","hsci":"HIGH SCIENCE","hmath":"HIGH MATH","special":"SPECIAL","shs1":"SCIENCE HS 22","shs":"SCIENCE HS","ksa":"KSA","mid":"MIDDLE"};
 const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
 (function(){const box=document.getElementById("lecList");
   GROUPS.forEach(g=>{const cl=CLASSES.filter(c=>c.g===g.id);
-    const a=document.createElement("a");a.className="lc";a.href="tuition.html#"+g.id;a.dataset.c="us";a.dataset.g=g.g;
-    a.innerHTML=`<div class="th ${TH[g.id]}"><span class="sj">${KICK[g.id]}</span><span class="nm">${g.name.replace(" (","<br>(")}</span><span class="bd">${cl.length}개 반</span></div>
-      <div class="meta"><span class="tag us">울산</span>${g.g.split(" ").map(x=>`<span class="tag">${GL[x]}</span>`).join("")}</div>
-      <h3>${g.sub}</h3><div class="d">${g.note.split(" · ")[0]}</div>`;
+    const a=document.createElement("a");a.className="tx-lc "+TH[g.id];a.href="tuition.html#"+g.id;a.dataset.c="us";a.dataset.g=g.g;
+    a.innerHTML=`<div class="tx-fig">${txFig(g.id)}<span class="bd">${cl.length}개 반</span></div>
+      <div class="in"><span class="sj">${KICK[g.id]}</span><span class="nm">${g.name}</span><div class="meta"><span class="tag us">울산</span> ${g.g.split(" ").map(x=>`<span class="tag">${GL[x]}</span>`).join(" ")}</div>
+      <h3>${txSep(g.sub)}</h3><div class="d">${g.note.split(" · ")[0]}</div></div>`;
     box.appendChild(a)});
-  const b=document.createElement("a");b.className="lc";b.href="courses.html#busan";b.dataset.c="bs";b.dataset.g="m12 m3";
-  b.innerHTML='<div class="th t-m"><span class="sj">SCIENCE HS</span><span class="nm">과학고<br>대비반</span><span class="bd">부산</span></div><div class="meta"><span class="tag bs">부산</span><span class="tag">중2·중3</span></div><h3>부산과고 · 부산일과고 대비</h3><div class="d">부산 본원 블로그 시간표</div>';
+  const b=document.createElement("a");b.className="tx-lc t-m";b.href="courses.html#busan";b.dataset.c="bs";b.dataset.g="m12 m3";
+  b.innerHTML=`<div class="tx-fig">${txFig("busan")}<span class="bd">부산</span></div><div class="in"><span class="sj">SCIENCE HS</span><span class="nm">과학고 대비반</span><div class="meta"><span class="tag bs">부산</span> <span class="tag">중2·중3</span></div><h3>${txSep("부산과고 · 부산일과고 대비")}</h3><div class="d">부산 본원 블로그 시간표</div></div>`;
   box.appendChild(b);
 })();
 /* 자체 교재 책장 */
@@ -282,13 +298,13 @@ const GL={e:"초등",m12:"중1·2",m3:"중3",h1:"고1",h23:"고2·3"};
 /* 강좌: 학년 × 캠퍼스 두 조건으로 거르기 */
 let fG="all",fC="all";
 function filterLec(){
-  const cards=[...document.querySelectorAll("#lecList .lc")];let n=0;
+  const cards=[...document.querySelectorAll("#lecList .tx-lc")];let n=0;
   cards.forEach(c=>{const ok=(fG==="all"||c.dataset.g.split(" ").includes(fG))&&(fC==="all"||c.dataset.c.split(" ").includes(fC));c.hidden=!ok;if(ok)n++});
   let e=document.querySelector("#lecList .lec-empty");
   if(!n){if(!e){e=document.createElement("div");e.className="lec-empty";e.innerHTML='이 조건의 강좌는 지금 모집 중이 아닙니다.<br>원하시는 반이 있으면 상담으로 먼저 알려 주세요.<br><a class="btn pri" href="consult.html">상담 신청</a>';document.getElementById("lecList").appendChild(e)}e.hidden=false}else if(e)e.hidden=true;
 }
 document.querySelectorAll(".lv button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".lv button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));fG=b.dataset.g;filterLec();document.getElementById("lec").scrollIntoView({behavior:"smooth",block:"start"})});
-document.querySelectorAll("#lec .tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#lec .tabs button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));fC=b.dataset.c;filterLec()});
+document.querySelectorAll("#lec .tabs:not(.lv) button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#lec .tabs:not(.lv) button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));fC=b.dataset.c;filterLec()});
 
 /* 게시판 — 목록은 js/data.js의 POSTS. 개설 뒤 네이버 블로그 RSS로 자동 갱신 (HANDOFF.md) */
 const blog={bs:"theonemathsci",us:"theonemathsciulsan"},lab={bs:"부산",us:"울산"};
@@ -308,7 +324,7 @@ document.querySelectorAll("#board .tabs button").forEach(b=>b.onclick=()=>{
 render("all");
 /* 학년 탭: 그 학년 강좌가 하나도 없으면 숨김 (반이 생기면 저절로 보임) */
 document.querySelectorAll(".lv button[data-g]").forEach(b=>{if(b.dataset.g==="all")return;
-  b.hidden=![...document.querySelectorAll("#lecList .lc")].some(c=>(c.dataset.g||"").split(" ").includes(b.dataset.g))});
+  b.hidden=![...document.querySelectorAll("#lecList .tx-lc")].some(c=>(c.dataset.g||"").split(" ").includes(b.dataset.g))});
 /* 블로그 새 글(RSS) 합치기 — 손 글(POSTS)에 없는 글만 더해 날짜순 */
 blogPosts().then(rs=>{if(!rs.length)return;const have=new Set(ALLP.map(p=>p[1]));
   rs.forEach(r=>{if(!have.has(r.id)&&r.d){ALLP.push([r.c,r.id,r.t,r.d]);RSSID.add(r.id)}});
