@@ -2844,7 +2844,7 @@ var OUT_SRC = [{ k: 'J', n: '족보' }, { k: 'M', n: '모의고사(학평·모�
 var OUT_SRC_BY = {}; OUT_SRC.forEach(function (x) { OUT_SRC_BY[x.k] = x; });
 var OUT_LIM = { wait: 3, rounds: 10, mc: 40, sr: 30, topics: 400 };
 var OUT_FILE_MAX = 20 * 1024 * 1024, OUT_UP_MAX = 34 * 1024 * 1024, OUT_KEEP_DAYS = 30;
-var OUT_BEAT_OFF_MS = 3 * 60000, OUT_OFF_MAIL_MS = 30 * 60000, OUT_LONG_MS = 15 * 60000, OUT_CHECK_MAIL_MS = 24 * 3600000;
+var OUT_BEAT_OFF_MS = 3 * 60000, OUT_OFF_MAIL_MS = 30 * 60000, OUT_LONG_MS = 15 * 60000, OUT_LONG_MAX_MS = 40 * 60000, OUT_CHECK_MAIL_MS = 24 * 3600000;
 var OUT_LIVE = { '접수': 1, '만드는 중': 1 };             // 한 명 대기 한도에 세는 상태
 var OUT_ST = ['접수', '만드는 중', '원장확인대기', '다 됨', '못 만듦', '되돌림', '취소'];
 var OUT_LAYOUT = { auto: 1, col1: 1, page1: 1 };
@@ -2967,15 +2967,27 @@ function outMax_(subj, secs, R, srcs, old) {
   return { mc: mc, sr: sr };
 }
 
-/* ── PC 상태 ── out_beat 가 캐시에 { at(ms), doing } · 판정은 화면 말로 */
+/* ── PC 상태 ── out_beat 가 캐시에 { at(ms), doing, sync, sa } · 판정은 화면 말로
+ * 12-27 sync = PC 가 새 문항을 넣는 중(그동안 가져간 주문도 기다림), sa = 마지막으로 sync 였던 때 → 「오래 걸림」은 그 뒤부터 셈 */
+function outBeatRead_() { try { return JSON.parse(CacheService.getScriptCache().get('out_beat') || 'null') || {}; } catch (err) { return {}; } }
+function outBeatPut_(doing, sync) {
+  var now = Date.now(), old = outBeatRead_(), v = { at: now, doing: doing || '', sync: sync ? 1 : 0, sa: sync ? now : Number(old.sa) || 0 };
+  CacheService.getScriptCache().put('out_beat', JSON.stringify(v), 21600);
+}
+function outLong_(start, v, now) {                                         // 15분 넘게 만드는 중인가 — 새 문항 넣느라 기다린 동안은 빼되, 모두 40분을 넘으면 무조건
+  var el = now - start;
+  return el > OUT_LONG_MS && (el > OUT_LONG_MAX_MS || now - Math.max(start, Number(v.sa) || 0) > OUT_LONG_MS);
+}
 function outPc_(rows) {
-  var v = null; try { v = JSON.parse(CacheService.getScriptCache().get('out_beat') || 'null'); } catch (err) { v = null; }
-  var now = Date.now(), last = v && v.at ? Number(v.at) : 0;
+  var v = outBeatRead_(), now = Date.now(), last = Number(v.at) || 0;
+  var sync = !!v.sync && now - last <= OUT_BEAT_OFF_MS;
   var making = (rows || []).filter(function (r) { return r['상태'] === '만드는 중'; });
-  var longest = 0; making.forEach(function (r) { var t = r['시작'] instanceof Date ? r['시작'].getTime() : 0; if (t) longest = Math.max(longest, now - t); });
-  if (making.length && longest > OUT_LONG_MS) return { st: 'long', last: last, msg: '오래 걸리고 있어요 — 원장님께 알렸어요.' };
+  var long = making.some(function (r) { var t = r['시작'] instanceof Date ? r['시작'].getTime() : 0; return t && outLong_(t, v, now); });
+  if (long) return { st: 'long', last: last, msg: '오래 걸리고 있어요 — 원장님께 알렸어요.' };
+  if (making.length && sync) return { st: 'busy', last: last, sync: true, msg: '새 문항을 넣고 있어요. 끝나면 바로 만듭니다(15분쯤 걸릴 수 있어요).' };
   if (making.length) return { st: 'busy', last: last, msg: '만드는 중이에요.' };
   if (!last || now - last > OUT_BEAT_OFF_MS) return { st: 'off', last: last, msg: '출력 PC 가 꺼져 있어요. 주문은 받아 두었고, 켜지면 차례대로 만듭니다.' };
+  if (sync) return { st: 'on', last: last, sync: true, msg: '새 문항을 넣고 있어요. 지금 주문하면 15분쯤 걸릴 수 있어요.' };
   return { st: 'on', last: last, msg: '출력 PC 가 켜져 있어요.' };
 }
 // 주문 하나 걸리는 시간 어림(초): 회차당 20초 + 40초(설계 1-3: 모의고사 평균 82초 · 10회 183초)
@@ -3073,7 +3085,7 @@ function outCanSee_(me, r) { return outBoss_(me) || r['선생님'] === me.k.slic
 function outTime_(v) { return v instanceof Date ? v.getTime() : 0; }
 function outList_(b, me) {
   var rows = pRowsT_('출력주문').filter(function (r) { return String(r['주문ID'] || '').trim(); });
-  var pc = outPc_(rows), boss = outBoss_(me), all = boss && b.all === true, who = me.k.slice(0, 16), now = Date.now();
+  var pc = outPc_(rows), beat = outBeatRead_(), boss = outBoss_(me), all = boss && b.all === true, who = me.k.slice(0, 16), now = Date.now();
   var queue = rows.filter(function (r) { return r['상태'] === '접수'; });
   var making = rows.filter(function (r) { return r['상태'] === '만드는 중'; });
   var base = making.reduce(function (s, r) { return s + Math.max(20, outEta1_(r['요청']) - (now - outTime_(r['시작'])) / 1000); }, 0);
@@ -3090,7 +3102,7 @@ function outList_(b, me) {
               why: boss ? why : why.split('\n')[0], gone: !!(outTime_(r['끝']) && age > OUT_KEEP_DAYS * 86400000) };
     if (all) o.who = String(r['이름'] || '') + ' · ' + String(r['역할'] || '');
     if (etaAt[o.id]) { o.pos = etaAt[o.id].pos; o.eta = etaAt[o.id].eta; }
-    if (st === '만드는 중' && now - outTime_(r['시작']) > OUT_LONG_MS) o.long = true;   // 원장·실장 화면에 「닫기」
+    if (st === '만드는 중' && outLong_(outTime_(r['시작']), beat, now)) o.long = true;   // 원장·실장 화면에 「닫기」
     if (st === '되돌림' && chk) o.why = '원장님이 되돌림: ' + String(chk.why || '');
     if (showFiles && !o.gone) o.files = files.map(function (f, i) { return { i: i, n: f.n, t: f.t, sz: f.sz, big: f.sz > OUT_FILE_MAX }; })
       .filter(function (f) { return boss || outTeacherOk_(f); });   // 선생님 = PDF + 선생님 판 정리표(md) · 한글·원장 판 정리표는 원장·실장만
@@ -3099,7 +3111,7 @@ function outList_(b, me) {
   });
   var checks = boss ? rows.filter(function (r) { return r['상태'] === '원장확인대기'; }).length : 0;
   outWatch_(rows, pc);
-  return { ok: true, pc: { st: pc.st, msg: pc.msg }, rows: list, queue: queue.length, checks: checks, all: all, boss: boss };
+  return { ok: true, pc: { st: pc.st, msg: pc.msg, sync: !!pc.sync }, rows: list, queue: queue.length, checks: checks, all: all, boss: boss };
 }
 // 요청 json → 화면 고름 { subj, kind, rounds, mc, sr, t: [소주제 글…] } (코드는 색인이 바뀌어도 글로 다시 맞춤)
 function outReqBack_(raw) {
@@ -3138,7 +3150,7 @@ function outPatch_(id, want, vals) {
 function outCancel_(b, me) {
   var hit = outFind_(b.id); if (!hit || !outCanSee_(me, hit.r)) return { ok: false, error: 'not found' };
   // 15분 넘게 「만드는 중」에 멈춘 주문(PC 가 죽음 등)은 원장·실장이 「못 만듦」으로 닫음 — 한도가 풀리고 선생님은 「다시」로 새로 주문
-  if (hit.r['상태'] === '만드는 중' && outBoss_(me) && Date.now() - outTime_(hit.r['시작']) > OUT_LONG_MS) {
+  if (hit.r['상태'] === '만드는 중' && outBoss_(me) && outLong_(outTime_(hit.r['시작']), outBeatRead_(), Date.now())) {
     var e0 = outPatch_(hit.r['주문ID'], ['만드는 중'], { 상태: '못 만듦', 끝: new Date(), 까닭: "'" + '오래 멈춰 원장님이 닫았어요 — 「다시」로 새로 주문해 주세요\n닫은 사람: ' + me.name });
     if (e0) return { ok: false, error: e0 };
     pLog_('o_close'); return { ok: true, closed: true };
@@ -3185,13 +3197,12 @@ function outReview_(b, me) {
 
 /* ── PC(다리) ── */
 function outBeat_(b) {
-  var v = { at: Date.now(), doing: str_(b.doing, 40) };
-  CacheService.getScriptCache().put('out_beat', JSON.stringify(v), 21600);
+  outBeatPut_(str_(b.doing, 40), String(b.sync || '') === '1');
   return { ok: true };
 }
 // 「접수」 가장 오래된 것 하나 → 「만드는 중」 + 요청 json. 없으면 order: null
 function outPull_(b) {
-  outBeat_({ doing: '' });
+  outBeat_({ doing: '', sync: b.sync });
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
   try {
@@ -3208,7 +3219,7 @@ function outPull_(b) {
       }
       sh.getRange(i + 2, col['상태'] + 1).setValue('만드는 중');
       if (col['시작'] !== undefined) sh.getRange(i + 2, col['시작'] + 1).setValue(new Date());
-      CacheService.getScriptCache().put('out_beat', JSON.stringify({ at: Date.now(), doing: id }), 21600);
+      outBeatPut_(id, String(b.sync || '') === '1');
       pLog_('o_pull');
       return { ok: true, order: { id: id, req: req } };
     }
@@ -3259,7 +3270,7 @@ function outDone_(b) {
     saved.forEach(function (f) { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (err) {} });
     return { ok: false, error: e };
   }
-  CacheService.getScriptCache().put('out_beat', JSON.stringify({ at: Date.now(), doing: '' }), 21600);
+  outBeatPut_('', false);
   if (big || !ok) outMail_('[자료 출력] ' + (big ? '큰 파일' : '못 만듦') + ' — ' + hit.r['종류'] + ' ' + (x.n || ''),
     '주문 ' + hit.r['주문ID'] + ' (' + String(hit.r['이름'] || '') + ' 선생님)\n' + String(hit.r['요청글'] || '') + '\n\n' + [why, whyAll].filter(String).join('\n') +
     (big ? '\n\n20MB 넘는 PDF 는 홈페이지로 못 받습니다. 결과는 PC 50_제작물 에 있습니다 — 선생님께 전해 주세요.' : ''));
@@ -3317,13 +3328,13 @@ function outOnce_(key) {
   c.put('om_' + key, '1', 21600); return true;
 }
 function outWatch_(rows, pc) {
-  var now = Date.now();
+  var now = Date.now(), beat = outBeatRead_();
   var waiting = rows.filter(function (r) { return r['상태'] === '접수'; }).length;
   if (pc.st === 'off' && waiting && (!pc.last || now - pc.last > OUT_OFF_MAIL_MS) && outOnce_('off_' + (pc.last || 0)))
     outMail_('[자료 출력] 출력 PC 가 30분 넘게 꺼져 있어요', '홈페이지 선생님 주문 ' + waiting + '건이 기다리고 있습니다. WIN PC(출력 감시기)를 켜 주세요.');
   rows.forEach(function (r) {
     var id = String(r['주문ID'] || ''), st = r['상태'];
-    if (st === '만드는 중' && now - outTime_(r['시작']) > OUT_LONG_MS && outOnce_('long_' + id))
+    if (st === '만드는 중' && outLong_(outTime_(r['시작']), beat, now) && outOnce_('long_' + id))
       outMail_('[자료 출력] 15분 넘게 만드는 중', '주문 ' + id + ' (' + String(r['이름'] || '') + ' 선생님)\n' + String(r['요청글'] || '') + '\nPC 감시기를 확인해 주세요.');
     if (st === '원장확인대기' && now - outTime_(r['끝']) > OUT_CHECK_MAIL_MS && outOnce_('chk_' + id))
       outMail_('[자료 출력] 확인할 수학 자료가 하루 넘게 기다려요', '주문 ' + id + ' (' + String(r['이름'] || '') + ' 선생님)\n' + String(r['요청글'] || '') +
