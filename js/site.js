@@ -88,7 +88,7 @@ function footerHTML() {
       <p>울산: 상호 주식회사 더원수학과학 · 대표자 최유하 · 사업자등록번호 669-86-03571 · 울산광역시 남구 문수로 346, 2층 1호(옥동)</p>
       <p>울산: 학원등록번호 제6696호 · 학교교과교습학원(보습) · 교습과목 수학·과학 · 울산광역시강남교육지원청</p>
     </div>
-    <div class="lk"><a href="about.html">학원 소개</a>${PARENT_A()}<a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 대비</a></div>
+    <div class="lk"><a href="about.html">학원 소개</a>${PARENT_A()}<a href="calendar.html">입시 일정</a><a href="ulsan-okdong.html">울산 옥동 수학·과학학원</a><a href="ulsan-science-hs.html">울산과학고 입시·내신</a><a href="ulsan-gifted.html">울산 영재학교 입시</a></div>
   </div></div>
   <div class="tx-f3"><div class="wrap">© THE ONE Math &amp; Science Academy · theonemathsci.com</div></div>
 </footer>
