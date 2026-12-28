@@ -410,9 +410,14 @@ var 정산셈=(function(){
     return r;
   }
   /* 서버가 돌려준 줄을 화면 자료에 넣음 */
+  /* 12-28 원장님 「김창옥은 같은 사람인데」: 강사 이름은 한 꼴로만 — 띄어쓰기 · 「(일)」 같은 꼬리 · 끝의 T/선생님을 맞춰 「김창옥T」. 한 사람이 둘로 갈리지 않게 읽을 때마다 거침 */
+  function 강사이름(n){ var t=String(n==null?'':n).replace(/\s+/g,''); if(!t || t==='(강사없음)') return t?'(강사 없음)':'';
+    t=t.replace(/[（(][^()（）]*[)）]$/,'').replace(/(선생님|쌤|[TtＴ])$/,''); return /^[가-힣]{2,4}$/.test(t) ? t+'T' : String(n).trim(); }
+  function 강사들(a){ var o=[]; a.forEach(function(x){ var n=강사이름(x); if(n && o.indexOf(n)<0) o.push(n); }); return o; }
+  function 강사묶음(m,합){ var o={}; Object.keys(m||{}).forEach(function(k){ var n=강사이름(k)||k; o[n]=(n in o) ? 합(o[n],m[k],k===n,n) : m[k]; }); return JSON.parse(JSON.stringify(o)); }
   function 넣기(t,list){
     (list||[]).forEach(function(x){ if(!x||!x.id) return; var v=x.doc||{};
-      if(t==='plan'){ if(v.코드) S.plan[v.코드]=Object.assign({_id:x.id},v); }
+      if(t==='plan'){ if(v.코드){ S.plan[v.코드]=Object.assign({_id:x.id},v); if(Array.isArray(v.강사)) S.plan[v.코드].강사=강사들(v.강사); } }
       else if(t==='enroll'||t==='pay'){ v.id=v.id||x.id; S[t][v.id]=v; }
       else if(t==='cal') S.cal[x.id]=v;
       else if(t==='run') S.run[x.id]=Object.assign({_id:x.id},v);
@@ -722,7 +727,7 @@ var 정산셈=(function(){
     if(!c){ 말('코드를 넣어 주세요.'); return; } if(S.plan[c]){ 말(c+' 은 이미 있습니다 — 위 표에서 값 줄을 더하세요.'); return; }
     if(!(o.값>0)){ 말('1회 값을 넣어 주세요.'); return; }
     var 요=String(o.때||'').replace(/[0-9].*$/,'').replace(/[^월화수목금토일]/g,''), 시작=o.개강일||오늘();
-    var doc={코드:c,반이름:o.반이름||c,과목:o.과목||'',강사:String(o.강사||'').split(/[,·]/).map(function(x){ return x.trim(); }).filter(Boolean),방식:'회당',값:o.값,구분값:{},옛값:[],
+    var doc={코드:c,반이름:o.반이름||c,과목:o.과목||'',강사:강사들(String(o.강사||'').split(/[,·]/)),방식:'회당',값:o.값,구분값:{},옛값:[],
       요일:요,때:o.때||'',개강일:o.개강일||'',종강일:o.종강일||'',적용부터:시작.slice(0,7),값들:[{부터:시작,값:o.값,대상:'전원',메모:'새 코드',만든때:지금때()}],출처:'홈페이지 정산 새 반 코드'};
     말('저장하는 중…');
     try{ await 저장('plan',[{id:문서id(c),doc:doc,base:'',why:'새 반 코드 '+c+' '+돈(o.값)}]); 반표만들기(); S.nc=null; 말(c+' 만들었습니다.'); 그리기(true); }catch(e){ 말('저장하지 못했습니다 — '+잘못(e)); }
@@ -1830,8 +1835,11 @@ var 정산셈=(function(){
 
   /* ---- ⑥ 강사 정산 (원장만) — ★11 기준 = 그달 날짜로 실제로 받은 돈(수납 − 환불)을 청구 줄의 반별 금액 비율로 나눈 것.
      강사마다 몫 방식(받은 돈의 % · 1회당 · 월 고정)을 원장님이 넣음. 한 반 여러 강사면 강사별 회수로 나눔(안 넣으면 같게) ---- */
-  function 강사설정(){ if(!S.tset) S.tset=JSON.parse(JSON.stringify((S.tpay.set&&S.tpay.set.강사)||{})); return S.tset; }
-  function 강사달(월){ if(!S.tm[월]){ var d=S.tpay[월]||{}; S.tm[월]={나눔:JSON.parse(JSON.stringify(d.나눔||{})),조정:JSON.parse(JSON.stringify(d.조정||{}))}; } return S.tm[월]; }
+  function 강사설정(){ if(!S.tset){ S.t겹=[]; S.tset=강사묶음((S.tpay.set&&S.tpay.set.강사)||{},function(a,b,새것이바른꼴,n){   /* 같은 사람이 두 이름으로 저장돼 있으면 값이 있는 쪽 · 둘 다 있으면 「○○○T」 쪽을 쓰고 알림(더하지 않음) */
+      var 있=function(c){ return !!(c && c.꼴 && 숫(c.값)>0); }; if(!있(a)||!있(b)) return 있(b)?b:a;
+      if((a.꼴!==b.꼴||숫(a.값)!==숫(b.값)) && S.t겹.indexOf(n)<0) S.t겹.push(n); return 새것이바른꼴?b:a; }); } return S.tset; }
+  function 강사달(월){ if(!S.tm[월]){ var d=S.tpay[월]||{}; var 나={}; Object.keys(d.나눔||{}).forEach(function(b){ 나[b]=강사묶음(d.나눔[b],function(x,y){ return 숫(x)+숫(y); }); });
+    S.tm[월]={나눔:나,조정:강사묶음(d.조정||{},function(x,y){ return {액:숫(x.액)+숫(y.액),사유:[x.사유,y.사유].filter(Boolean).join(' · ')}; })}; } return S.tm[월]; }
   function 줄무게(z){ return Math.max(0,숫(z.회)*(숫(z.단가)-숫(z.할인))); }
   function 강사셈(월){
     var 설=강사설정(), tm=강사달(월), 반돈={}, 모름=0, 달=달력(월);
@@ -1888,7 +1896,7 @@ var 정산셈=(function(){
       '<div class="흐림" style="margin-top:8px">기준 = 이 달 날짜로 실제로 받은 돈(수납 − 환불)을 청구 줄의 반별 금액 비율로 나눈 것. 강사마다 몫 방식(받은 돈의 % · 1회당 · 월 고정)을 넣고, 한 반을 여러 강사가 맡으면 강사별 회수로 나눕니다(비우면 같게). 원장 계정만 봅니다.</div>'+
       (ok?'':'<div class="경고" style="margin-top:6px">'+esc(옛서버)+'</div>')+(닫?'<div class="경고" style="margin-top:6px">마감한 달 — 저장된 정산표를 보여 줍니다(고칠 수 없음).</div>':'')+
       '<div class="작" style="margin-top:6px">'+(저?'저장: '+esc(때글(저.고친때))+' · 지급 합 '+돈(저.합계)+'원'+(!닫 && 숫(저.합계)!==R.합?' <span class="경고">(지금 셈 '+돈(R.합)+'원과 다름 — 다시 저장)</span>':''):'이 달 정산표는 아직 저장하지 않았습니다.')+'</div></div>'+
-      '<div class="card"><h3>강사별 몫 방식 (모든 달)</h3><div class="표"><table><thead><tr><th>강사</th><th>방식</th><th>값</th></tr></thead><tbody>'+
+      '<div class="card"><h3>강사별 몫 방식 (모든 달)</h3>'+((S.t겹||[]).length?'<div class="경고" style="margin-bottom:6px">'+esc(S.t겹.join(', '))+' 선생님의 몫이 두 이름에 다르게 저장되어 있었습니다. 아래 값이 맞는지 보고 저장해 주세요.</div>':'')+'<div class="표"><table><thead><tr><th>강사</th><th>방식</th><th>값</th></tr></thead><tbody>'+
         (설몸||'<tr><td colspan="3" class="흐림">요금표에 강사가 없습니다.</td></tr>')+'</tbody></table></div>'+
         '<div class="줄" style="margin-top:8px"><button type="button" data-act="tp-set-save"'+(ok?'':' disabled')+'>몫 방식 저장</button></div></div>'+
       '<div class="card"><h3>반별 — 이 달 받은 돈</h3><div class="표"><table><thead><tr><th>반</th><th>강사</th><th class="n">이 달 회수</th><th>강사별 회수(여러 강사)</th><th class="n">받은 돈</th></tr></thead><tbody>'+
