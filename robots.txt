@@ -7,5 +7,7 @@ Disallow: /counsel.html
 Disallow: /fee.html
 Disallow: /notice.html
 Disallow: /member-admin.html
+Disallow: /vod-admin.html
+Disallow: /watch.html
 
 Sitemap: https://theonemathsci.com/sitemap.xml

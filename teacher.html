@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/tx.css?v=1229a">
+<link rel="stylesheet" href="css/vod.css?v=2">
 <!-- 선생님 전용 전자 출석부 (12-03). 메뉴·sitemap 에 넣지 않음, 분석 도구 없음, robots.txt Disallow.
      학생 자료는 이 파일에 없음 — 승인된 선생님이 로그인한 뒤 앱스 스크립트(teacher_*)에서 담당 반 것만 받아 그림.
      js/data.js 는 반 요일·시간(정렬용)에만 씀. 권한은 서버(「선생님」 탭 담당반)가 정함. -->
@@ -312,6 +313,7 @@ html,body{overscroll-behavior-y:contain}
     <p class="qline" id="t-q" hidden></p>
     <div id="t-att">
       <section id="t-days">
+        <div id="t-vod" hidden></div>
         <div class="tx-day"><h1 id="t-dayh">출석부</h1><input type="date" id="t-date" aria-label="날짜"><button type="button" class="lnk" id="t-reload">새로고침</button></div>
         <div id="t-classes" class="empty">불러오는 중…</div>
         <p class="msg" id="t-home-msg" role="status"></p>
@@ -334,6 +336,7 @@ html,body{overscroll-behavior-y:contain}
           <a id="t-fee" href="fee.html" hidden>수강료 정산</a>
           <a id="t-counsel" href="counsel.html" hidden>수강 상담</a>
           <a id="t-notice" href="notice.html" hidden>학부모 공지</a>
+          <a id="t-vodadm" href="vod-admin.html" hidden>수업 영상</a>
           <button type="button" id="t-admin" hidden>관리 바로가기</button>
         </section>
       </aside>
@@ -360,7 +363,8 @@ html,body{overscroll-behavior-y:contain}
 <p class="tx-foot">더원 선생님 전용입니다. © THE ONE Math &amp; Science Academy · <a href="privacy.html" style="text-decoration:underline">개인정보처리방침</a></p>
 <script src="js/site.js?v=1229a"></script>
 <script src="js/data.js?v=1229a"></script>
-<script src="js/adminlinks.js"></script>
+<script src="js/adminlinks.js?v=1229b"></script>
+<script src="js/vodtodo.js?v=1229b"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -580,6 +584,7 @@ html,body{overscroll-behavior-y:contain}
   const okNow = () => { const o = {}; Object.keys(Q).forEach(k => { if (Q[k].state === "ok") o[k] = Q[k].no; }); return o; };
   function useBoot(r, done) {
     if (!r || !r.ok) return home();
+    if (window.vodTodo) vodTodo(token());
     done = done || okNow();
     Object.keys(done).forEach(k => { if (Q[k] && Q[k].state === "ok" && Q[k].no === done[k]) delete Q[k]; });
     const rolled = !!S.boot && r.today !== S.boot.today && S.date === S.boot.today;     // 켜 둔 채 날이 바뀜 → 오늘 반 목록으로
@@ -592,7 +597,7 @@ html,body{overscroll-behavior-y:contain}
     const who = $("t-who"); who.replaceChildren(document.createTextNode(r.me.name + " 선생님")); who.appendChild(el("small", r.me.role + (r.me.subj ? " · " + r.me.subj : "")));
     $("t-fee").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 수강료 정산(fee.html) — 원장 전부 · 실장 수납만(Q304), 서버도 역할 확인
     $("t-counsel").hidden = !(r.me.role === "원장" || r.me.role === "실장");
-    $("t-notice").hidden = !(r.me.role === "원장" || r.me.role === "실장");
+    $("t-notice").hidden = $("t-vodadm").hidden = !(r.me.role === "원장" || r.me.role === "실장");
     $("t-admin").hidden = !(r.me.role === "원장" || r.me.role === "실장");   // 12-04 관리 바로가기 — 서버(admin_links)도 역할 확인
     $("t-outbtn").hidden = !r.me.out;                       // 12-15 자료 출력 — 출력 과목이 붙은 사람만(서버가 다시 확인)
     if (!r.me.out && OUTON) outMode(false);
@@ -848,6 +853,7 @@ html,body{overscroll-behavior-y:contain}
     if (got || job.redraw) { job.scr = { base: job.base || {}, tried: [], rows: job.rows }; redraw(q, job, fresh); }
     if (err) { q.state = "fail"; q.err = err; q.failed = job; if (err === "session") dropToken(); if (fresh.length) toast("명단에 새 학생이 있어 저장하지 않았습니다. 색이 다른 줄을 확인하고 「저장」 을 눌러 주세요."); }
     else {
+      if (window.vodTodo) vodTodo(token());
       q.state = "ok"; q.failed = null; q.sent = job.rows; q.last = last ? [last.by, last.at] : null;
       const c = S.by[key(q.ban)]; if (c && last) c.l[q.date] = [last.by, last.at];
       if (got) toast(q.note ? "먼저 적은 값이 있는 학생이 있습니다. 화면 위쪽 글을 봐 주세요." : "그 사이 다른 분이 고친 것은 그대로 두고 저장했습니다.");

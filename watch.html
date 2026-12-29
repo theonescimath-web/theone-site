@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>수업 영상 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1229a">
+<link rel="stylesheet" href="css/vod.css?v=2">
+<!-- 이 쪽에서만 상담용 단추를 뺌(12-29 원장님). 홈페이지의 다른 쪽은 그대로 -->
+<style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
+<!-- 수업 영상 보기 — 학생 전용(12-28 셋째 판). 학생 본인 카카오 + 학원 승인. 볼 수 있는지는 모두 서버(vod.gs)가 정하고, 이 쪽은 받은 것만 그림.
+     출석 · 영상으로 처리된 수업만 열림. 결석이면 서버가 주소를 주지 않음. 메뉴 · sitemap 에 넣지 않음, 분석 도구 없음.
+     referrer 를 끄지 말 것: 영상 서비스가 우리 홈페이지에서 연 것인지 그 값으로 봄. -->
+</head>
+<body data-page="">
+<div id="site-header"></div>
+<main class="tx-v">
+  <section class="tx-lg" id="v-login" hidden>
+    <h1>수업 영상</h1>
+    <p class="sub">학생 본인의 카카오 계정으로 들어옵니다. 처음 한 번만 이름을 적으면 학원에서 확인한 뒤 열어 드립니다.</p>
+    <p class="sub" id="v-lmsg" role="status" style="color:var(--tx-bad);font-weight:700"></p>
+    <button type="button" class="tx-kk" id="v-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
+  </section>
+  <section class="tx-lg" id="v-apply" hidden>
+    <h1>처음 오셨네요</h1>
+    <p class="sub">학원에 등록된 학생 이름과 학교를 적어 주세요.</p>
+    <form id="v-form" novalidate>
+      <label class="tx-v-fd">학생 이름<input name="name" autocomplete="name" maxlength="20" required></label>
+      <label class="tx-v-fd">학교<input name="school" maxlength="30" placeholder="예) 더원중" required></label>
+      <label class="tx-v-fd">학년<select name="grade" required><option value="">고르기</option><option>초4</option><option>초5</option><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option></select></label>
+      <p class="sub" id="v-amsg" role="status" style="color:var(--tx-bad);font-weight:700"></p>
+      <button class="tx-btn tx-pri" style="width:100%">신청하기</button>
+    </form>
+  </section>
+  <section class="tx-lg" id="v-wait" hidden>
+    <h1>확인하고 있습니다</h1>
+    <p class="sub" id="v-wtxt"></p>
+    <button type="button" class="tx-btn tx-line" id="v-again" style="width:100%">다시 로그인해 보기</button>
+  </section>
+  <div id="v-main" hidden>
+    <div class="tx-v-top"><h1>수업 영상</h1><span class="tx-v-who" id="v-who"></span><button type="button" class="tx-v-link" id="v-out">로그아웃</button></div>
+    <div class="tx-v-msg" id="v-msg" role="status" hidden></div>
+    <section id="v-play" hidden aria-label="영상"><h2 id="v-title"></h2><div id="v-box"></div>
+      <div class="tx-v-ctl"><button type="button" class="tx-btn tx-pri" id="v-big">크게 보기</button><button type="button" class="tx-btn tx-line" id="v-shut">닫기</button></div>
+      <p class="tx-v-note">화질은 영상 안의 톱니바퀴에서 1080p · 720p · 360p 로 바꿀 수 있습니다. 「자동」 이면 인터넷 빠르기에 맞춰 1080p 까지 올라갑니다.</p>
+      <p class="tx-v-note">화면에 뜨는 이름과 번호는 영상이 밖으로 나갔을 때 찾기 위한 것입니다. 한 번에 한 기기에서만 볼 수 있습니다.</p>
+    </section>
+    <ul class="tx-v-list" id="v-list"></ul>
+    <p class="tx-v-note" id="v-note" hidden></p>
+    <p class="tx-v-help">영상이 열리지 않으면 <a id="v-help" target="_blank" rel="noopener">카카오톡 채널</a>로 학원에 알려 주세요.</p>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script src="js/site.js?v=1229a"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : "", drop = () => { LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { LS.set("v_token", t); LS.set("v_exp", String(Date.now() + s * 1000)); };
+  const TXT = {                                                      // 서버가 준 까닭 → 학생에게 보이는 말
+    absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
+    closed: ["볼 수 있는 기간이 지났습니다", "영상은 수업 뒤 한 달 동안만 볼 수 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
+    other: ["다른 기기에서 영상을 열어 여기서는 멈췄습니다", "한 번에 한 기기에서만 볼 수 있습니다."], mark: ["이름 표시가 보이지 않아 멈췄습니다", "화면을 바꾸는 확장 프로그램을 끄고 다시 열어 주세요."],
+    view: ["영상이 멈췄습니다", "다시 열면 보던 곳부터 이어집니다."], net: ["연결이 끊겨 멈췄습니다", "인터넷을 확인하고 다시 열어 주세요."], load: ["영상을 불러오지 못했습니다", "다시 열어 보고, 계속 안 되면 학원에 말씀해 주세요."], maint: ["잠시 점검 중입니다", "조금 뒤 다시 열어 주세요."] };
+  const LOGIN = { session: "로그인이 끝났습니다. 다시 로그인해 주세요.", blocked: "사용할 수 없는 계정입니다. 학원에 문의해 주세요.", gone: "재원 중인 학생만 볼 수 있습니다. 학원에 문의해 주세요.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.", busy: "지금은 이용하는 분이 많습니다. 잠시 뒤 다시 눌러 주세요.",
+    expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", vod_off: "수업 영상은 준비 중입니다.", not_ready: "수업 영상은 준비 중입니다." };
+  const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+  const ask = (action, d) => apiPost(Object.assign({ action, token: token() }, d || {}), 40000);
+  let cur = null, ticket = null, 여는중 = false;
+  const show = w => ["login", "apply", "wait", "main"].forEach(x => { $("v-" + x).hidden = x !== w; document.body.classList.toggle("v-in", w === "main"); });  // v-in = 로그인한 뒤: 머리의 「로그인」 을 숨김
+  $("v-help").href = SITE.kakao;
+  function out(why) { stop(); drop(); show("login"); $("v-lmsg").textContent = why ? LOGIN[why] || "지금은 들어갈 수 없습니다. 잠시 뒤 다시 해 주세요." : ""; }
+  const isLogin = c => ["session", "blocked", "gone", "vod_off", "not_ready"].includes(c);
+  function say(code, again) {
+    const m = $("v-msg"); m.replaceChildren(); m.hidden = !code; if (!code) return; const t = TXT[code] || ["지금은 열 수 없습니다", "조금 뒤 다시 해 주세요."]; m.append(el("b", "", t[0]), el("span", "", t[1]));
+    if (again) { const b = el("button", "tx-btn tx-line", "다시 열기"); b.type = "button"; b.onclick = () => open(again); m.append(el("br"), b); }
+  }
+
+  /* ── 로그인 · 신청 ── */
+  $("v-kakao").onclick = async () => {
+    const k = $("v-kakao"); k.setAttribute("aria-busy", "true"); let c = null; try { c = await apiGet("vod_config"); } catch (e) {} k.removeAttribute("aria-busy");
+    if (!c || !c.ready) { $("v-lmsg").textContent = LOGIN[c ? "vod_off" : "busy"]; return; }
+    const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join(""); try { sessionStorage.setItem("v_state", st); } catch (e) {}
+    location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=" + encodeURIComponent(c.clientId) + "&redirect_uri=" + encodeURIComponent(c.redirect) + "&state=" + st;
+  };
+  async function fromKakao(q) {
+    history.replaceState(null, "", location.pathname); show("login"); let want = null; try { want = sessionStorage.getItem("v_state"); sessionStorage.removeItem("v_state"); } catch (e) {}
+    if (q.get("error")) { $("v-lmsg").textContent = "카카오 로그인을 취소했습니다."; return; } if (!want || q.get("state") !== want) { $("v-lmsg").textContent = LOGIN.kakao; return; }
+    const k = $("v-kakao"); k.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_login", { code: q.get("code") || "" }); } catch (e) { r = { error: "busy" }; } k.removeAttribute("aria-busy");
+    if (r.ok) { keep(r.token, r.ttl - 60); return load(); }
+    if (r.error === "need_apply") { ticket = r.ticket; show("apply"); $("v-form").elements.name.focus(); return; } if (r.error === "pending") return wait(r.name); $("v-lmsg").textContent = LOGIN[r.error] || LOGIN.kakao;
+  }
+  function wait(n) { $("v-wtxt").textContent = (n ? n + " 학생의 " : "") + "신청을 받았습니다. 학원에서 확인하면 볼 수 있습니다. 확인이 끝난 뒤 다시 로그인해 주세요."; show("wait"); }
+  $("v-again").onclick = () => out(); $("v-out").onclick = () => { ask("vod_logout").catch(() => {}); out(); };
+  $("v-form").onsubmit = async e => {
+    e.preventDefault(); const f = e.target.elements, d = { ticket, name: f.name.value.trim(), school: f.school.value.trim(), grade: f.grade.value }, b = e.target.querySelector("button"); if (d.name.length < 2 || !d.school || !d.grade) { $("v-amsg").textContent = "이름과 학교, 학년을 모두 적어 주세요."; return; }
+    b.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_apply", d); } catch (x) { r = { error: "busy" }; } b.removeAttribute("aria-busy"); if (r.ok) { ticket = null; return wait(d.name); } if (r.error === "expired") return out("expired"); $("v-amsg").textContent = LOGIN[r.error] || "보내지 못했습니다. 다시 눌러 주세요.";
+  };
+
+  /* ── 목록 ── */
+  async function load() {
+    if (!token()) return out(); let r; show("main"); if (!$("v-list").children.length) $("v-list").replaceChildren(el("li", "tx-v-note", "불러오는 중…")); try { r = await ask("vod_list"); } catch (e) { r = { error: "net" }; }
+    if (isLogin(r.error)) return out(r.error); $("v-list").replaceChildren(); $("v-note").hidden = true; if (!r.ok) return say(r.error);
+    $("v-who").textContent = r.이름 + " 학생"; if (!r.강의.length) $("v-list").append(el("li", "tx-v-note", "지금 볼 수 있는 영상이 없습니다. 수업 영상이 올라오면 여기에 나옵니다."));
+    r.강의.forEach(x => {
+      const li = el("li"), b = el(x.닫힘 ? "div" : "button", "tx-v-item" + (x.닫힘 ? " shut" : "")), d = x.날짜.split("-"), day = "일월화수목금토"[new Date(x.날짜 + "T00:00:00Z").getUTCDay()], D = el("span", "d", +d[1] + "월 " + +d[2] + "일"), T = el("span", "t", x.제목); D.append(el("small", "", day + "요일" + (x.시작 ? " " + x.시작 : "")));
+      if (x.닫힘) T.append(el("small", "", (TXT[x.닫힘] || TXT["not found"])[0] + "." + (x.닫힘 === "unsaved" ? "" : " 영상으로 보려면 학원에 말씀해 주세요.")));
+      else { b.type = "button"; b.dataset.id = x.강의ID; b.onclick = () => open(x.강의ID); if (x.본곳 > 5 && x.길이초) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = Math.min(100, x.본곳 / x.길이초 * 100) + "%"; w.append(i); T.append(el("small", "", mmss(x.본곳) + "까지 봄"), w); } if (cur && cur.id === x.강의ID) b.setAttribute("aria-current", "true"); }
+      b.append(D, T, el("span", "e", x.닫힘 ? "" : (x.길이초 ? mmss(x.길이초) + " · " : "") + (x.남은날 < 1 ? "오늘까지" : x.남은날 + "일 남음"))); li.append(b); $("v-list").append(li);
+    });
+    $("v-note").textContent = "영상은 수업 뒤 한 달 동안 볼 수 있습니다."; $("v-note").hidden = !r.강의.length;
+  }
+
+  /* ── 재생기 ── Bunny 재생 화면을 iframe 으로 넣고 player.js 규약(postMessage)으로 시간만 주고받음. 서비스를 바꾸면 여기만. 크게 보기 권한은 주지 않음(이름 표시가 빠지므로) */
+  function 틀(addr, start, on) {
+    const f = el("iframe"), at = new URL(addr).origin, send = (m, v) => f.contentWindow && f.contentWindow.postMessage(JSON.stringify({ context: "player.js", version: "0.0.11", method: m, value: v, listener: m === "addEventListener" ? "tx" + v : undefined }), at); let ready = false;
+    const hear = e => { if (e.source !== f.contentWindow || e.origin !== at) return; let d = e.data; if (typeof d === "string") { try { d = JSON.parse(d); } catch (x) { return; } } if (!d || d.context !== "player.js") return;
+      if (d.event === "ready") { if (ready) return; ready = true; ["play", "pause", "timeupdate", "ended", "error"].forEach(x => send("addEventListener", x)); on.ready(); } else if (d.event === "timeupdate" && d.value) on.time(+d.value.seconds || 0); else if (d.event === "play" || d.event === "pause" || d.event === "ended") on[d.event](); };
+    addEventListener("message", hear); f.allow = "autoplay; encrypted-media; fullscreen 'none'; picture-in-picture 'none'"; f.title = "수업 영상"; f.referrerPolicy = "strict-origin-when-cross-origin"; f.src = addr + (start > 0 ? "&t=" + Math.floor(start) : "");
+    return { el: f, 멈춤: () => send("pause"), 닫기() { removeEventListener("message", hear); f.remove(); } };
+  }
+
+  /* ── 이름 표시 ── 서버와 똑같은 셈(vod.gs vPos_). 화면에서 읽어 낸 글과 자리의 해시가 맞아야 이어 볼 수 있음 */
+  const pos = (s, k) => { let n = (s + k * 7919) % 233280; n = (n * 9301 + 49297) % 233280; const x = 3 + n % 58; n = (n * 9301 + 49297) % 233280; return [x, 5 + n % 80]; };
+  const hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map(x => x.toString(16).padStart(2, "0")).join("");
+  /* 「이 값이어야 한다」 목록과 맞대어 봄. 그래도 모두 막지는 못함(설계_v2 막지 못하는 것) */
+  const WHITE = "rgb(255, 255, 255)", 보통 = { filter: "none", backdropFilter: "none", clipPath: "none", clip: "auto", maskImage: "none", webkitMaskImage: "none", mixBlendMode: "normal", contentVisibility: "visible", visibility: "visible" };
+  const 이름꼴 = Object.assign({}, 보통, { display: "block", position: "absolute", zIndex: "3", color: WHITE, webkitTextFillColor: WHITE, webkitTextStrokeWidth: "0px", webkitTextSecurity: "none", textIndent: "0px", letterSpacing: "normal", wordSpacing: "0px", textTransform: "none", whiteSpace: "nowrap", overflowX: "visible", overflowY: "visible", transform: "none", translate: "none", rotate: "none", scale: "none", perspective: "none", offsetPath: "none", animationName: "none", paddingLeft: "0px", paddingTop: "0px", borderTopWidth: "0px", borderLeftWidth: "0px" });
+  const 영상꼴 = Object.assign({}, 보통, { position: "static", zIndex: "auto", transform: "none", translate: "none", rotate: "none", scale: "none" }), fits = (c, 꼴) => Object.keys(꼴).every(k => c[k] === undefined || c[k] === "" || c[k] === 꼴[k]);
+  function readMark(v) {                                             // 정말 보이는 것을 읽음. 안 보이면 null
+    if (document.fullscreenElement && document.fullscreenElement !== $("v-box")) return null; const m = v.mark, box = $("v-box"), f = v.play && v.play.el; if (!m.isConnected || m.parentNode !== v.pic || !box.contains(v.pic) || (f && f.parentNode !== v.pic)) return null;
+    const c = getComputedStyle(m), r = m.getBoundingClientRect(), b = v.pic.getBoundingClientRect(), px = parseFloat(c.fontSize);
+    if (!fits(c, 이름꼴) || (f && !fits(getComputedStyle(f), 영상꼴)) || !fits(getComputedStyle(v.pic), 보통) || +c.opacity < .32 || +c.opacity > .95 || !/rgb\(0, 0, 0\)/.test(c.textShadow) || px < 12.5 || r.height < px || r.width < px * m.textContent.length * .45 || m.children.length) return null;
+    return { 글: m.textContent, 자리: Math.round((r.left - b.left) / b.width * 100) + "," + Math.round((r.top - b.top) / b.height * 100) };
+  }
+  const STEP = 7000;                                                 // vod.gs V_STEP 과 같아야 함
+  function move(v) { const k = v.k0 + Math.max(0, Math.floor((Date.now() - v.t0) / STEP)); if (k === v.k) return; v.k = k; const [x, y] = pos(v.씨앗, v.k); v.mark.style.left = x + "%"; v.mark.style.top = y + "%"; }
+  const markOk = v => { const r = readMark(v); return !!r && r.글 === v.표시글 && r.자리 === pos(v.씨앗, v.k).join(","); };
+
+  /* ── 열기 · 이어 보기 · 닫기 ── */
+  const now = v => v.앞초 + v.초;
+  function stop(code, told) {
+    const v = cur; if (!v) return; cur = null; clearTimeout(v.tm); v.timers.forEach(clearInterval); v.watch.disconnect(); const s = now(v); if (v.play) v.play.닫기(); if (!told) ask("vod_close", { 보기ID: v.보기ID, 자리초: s }).then(() => { if (!cur) load(); }).catch(() => {});
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $("v-box").className = ""; $("v-box").replaceChildren(); $("v-play").hidden = true; document.querySelectorAll("#v-list [aria-current]").forEach(b => b.removeAttribute("aria-current"));
+    if (code && isLogin(code)) return out(code); if (code) { say(code, ["absent", "unsaved", "closed", "not found"].includes(code) ? null : v.id); if (told && code !== "net") load(); $("v-msg").scrollIntoView({ block: "center" }); }
+  }
+  async function beat(v, bad, fresh) {                               // 겹쳐 부르지 않음. fresh = 새 주소도 달라고 함(다음 토막)
+    if (v.asking) { await v.asking; if (!fresh || cur !== v) return; }
+    v.asking = (async () => {
+      clearTimeout(v.tm); const 번 = v.번 + 1;
+      for (let n = 0; n < 3; n++) {
+        move(v); const k = v.k, m = bad ? null : readMark(v), 증 = m ? await hex([v.보기ID, 번, k, m.글, m.자리].join("|")) : ""; let r; try { r = await ask("vod_beat", { 보기ID: v.보기ID, 번, k, 증, 자리초: now(v), 새주소: !!fresh }); } catch (e) { r = null; }
+        if (cur !== v) return; if (!r || r.error === "busy" || r.error === "server") { await new Promise(z => setTimeout(z, 3000)); continue; }
+        if (r.error === "late" && n < 2) { v.k0 = r.k; v.t0 = Date.now(); continue; }                 // 시계가 어긋남 — 서버가 알려 준 자리로 맞춤
+        if (!r.ok) return stop(r.error === "late" ? "view" : r.error, true);
+        v.번 = 번; v.때 = Date.now(); keep(token(), 21540); if (r.토막) v.토막 = r.토막; next(v, r.다음초); return;
+      } stop("net", true);
+    })(); try { await v.asking; } finally { v.asking = null; }
+  }
+  function next(v, s) { v.다음초 = s; clearTimeout(v.tm); v.tm = setTimeout(() => { if (cur === v && !v.쉼) beat(v); }, s * 1000); }         // 멈춰 둔 동안은 묻지 않고, 다시 틀 때 바로 물음
+  function part(v, i, s) {                                           // 토막 하나 틀기
+    if (v.play) v.play.닫기(); v.i = i; v.초 = s; v.앞초 = v.토막.slice(0, i).reduce((a, x) => a + x.길이초, 0); v.쉼 = false; let up = false; const 이어 = () => { if (cur !== v) return; v.쉼 = false; if (Date.now() - v.때 > v.다음초 * 1000) beat(v); else next(v, Math.max(1, v.다음초 - (Date.now() - v.때) / 1000)); };      // 틀었다는 신호가 빠져도 시간이 가면 확인을 이음. 「멈춤」 신호를 받은 동안만 쉼
+    const slow = setTimeout(() => { if (cur === v && !up) stop("load"); }, 25000);
+    v.play = 틀(v.토막[i].주소, s, { ready() { up = true; clearTimeout(slow); }, time(t) { const 감 = t > v.초 + .01; v.초 = t; if (!up) { up = true; clearTimeout(slow); } if (감 && v.쉼) 이어(); }, play: 이어, pause() { v.쉼 = true; },
+      async ended() { if (cur !== v) return; v.쉼 = true; if (v.i + 1 < v.토막.length) { await beat(v, false, true); if (cur === v) part(v, v.i + 1, 0); } else beat(v); } });
+    v.timers.push(slow); v.pic.prepend(v.play.el);
+  }
+  async function open(id) {                                          // 여는 동안 다시 누른 것은 무시(두 번 열면 서버가 다른 기기로 봄)
+    if (여는중) return; if (cur && cur.id === id) return $("v-play").scrollIntoView({ block: "start" }); 여는중 = true; stop(); say(""); let r; const e = document.querySelector(`#v-list button[data-id="${id}"] .e`); if (e) e.textContent = "여는 중…"; $("v-list").setAttribute("aria-busy", "true"); document.querySelectorAll("#v-list button").forEach(b => { if (b.dataset.id === id) b.setAttribute("aria-current", "true"); }); try { r = await ask("vod_open", { 강의ID: id }); } catch (x) { r = { error: "net" }; } finally { 여는중 = false; $("v-list").removeAttribute("aria-busy"); } if ($("v-main").hidden) return; if (e) e.textContent = "";
+    if (isLogin(r.error)) return out(r.error); if (!r.ok) { say(r.error, r.error === "net" ? id : null); if (r.error !== "net") load(); return; }
+    const box = $("v-box"), mark = el("div", "tx-v-mark", r.표시글), pic = el("div", "tx-v-pic"), x = el("button", "tx-v-out", "나가기"); x.type = "button"; x.onclick = big; box.oncontextmenu = e => e.preventDefault();
+    const v = cur = Object.assign({}, r, { id, 번: 0, k: -1, k0: 0, t0: Date.now(), 때: Date.now(), mark, pic, timers: [], 초: 0, 앞초: 0, 쉼: false }); pic.append(mark); box.replaceChildren(pic, x); $("v-title").textContent = r.강의.제목; $("v-play").hidden = false; move(v);
+    let s = r.이어볼곳, i = 0; const all = r.토막.reduce((a, y) => a + y.길이초, 0); if (s < 5 || (all && s > all - 15)) s = 0; while (i < r.토막.length - 1 && s >= r.토막[i].길이초) s -= r.토막[i++].길이초; part(v, i, s); next(v, r.다음초);
+    const check = () => { if (cur === v && !v.asking && !markOk(v)) { if (v.play) v.play.멈춤(); beat(v, true); } };                         // 지우거나 가리면 멈추고 서버에 알림
+    v.watch = new MutationObserver(check); v.watch.observe(box, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ["style", "class", "hidden"] }); v.timers.push(setInterval(check, 1000), setInterval(() => move(v), 1000)); $("v-play").scrollIntoView({ block: "start" });
+  }
+  function big() { const b = $("v-box"); if (document.fullscreenElement) return document.exitFullscreen(); if (b.classList.contains("big")) return b.classList.remove("big"); const 꽉 = () => { if (cur && !document.fullscreenElement) b.classList.add("big"); }; if (!b.requestFullscreen) return 꽉(); b.requestFullscreen().catch(꽉); setTimeout(꽉, 700); }     // 영상만 크게 하면 이름이 빠지므로 상자째로. 아이폰은 창에 꽉 채움
+  $("v-big").onclick = big; $("v-shut").onclick = () => stop(); document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) $("v-box").classList.remove("big"); }); addEventListener("keydown", e => { if (e.key === "Escape") $("v-box").classList.remove("big"); });
+  addEventListener("pagehide", () => { const v = cur; if (v) { try { navigator.sendBeacon(SITE.formEndpoint, JSON.stringify({ action: "vod_close", token: token(), 보기ID: v.보기ID, 자리초: now(v) })); } catch (e) {} stop(null, true); } });
+  const q = new URLSearchParams(location.search); if (q.get("code") || q.get("error")) fromKakao(q); else if (q.get("login") && !token()) { history.replaceState(null, "", location.pathname); out(); $("v-kakao").click(); } else load();
+})();
+</script>
+</body>
+</html>

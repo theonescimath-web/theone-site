@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>수업 영상 관리 | 더원 수학·과학학원</title>
+<link rel="icon" href="img/mark128.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/tx.css?v=1229a">
+<link rel="stylesheet" href="css/vod.css?v=2">
+<!-- 원장님 · 실장님 전용(12-28). 로그인은 출석부(teacher.html) 카카오 세션 t_token. 서버(vod_adm …)가 역할을 확인한 뒤에만 자료를 줌.
+     ① 영상 올리기: 반 · 날짜를 고르고 파일을 고르면 브라우저가 Bunny 로 바로 올림(tus 규약, 끊기면 이어 올림). 열쇠는 이 쪽에 오지 않음
+     ② 수업마다 누가 볼 수 있는지 · 어디까지 봤는지. 「영상으로 바꾸기」 는 수강료 정산의 fee_absent 를 그대로 부름 → 출결 칸 하나가 영상과 이월을 함께 정함
+     ③ 학생 계정 승인. 메뉴 · sitemap 에 없음, robots.txt Disallow 할 것 -->
+</head>
+<body data-page="">
+<div id="site-header"></div>
+<main class="tx-v">
+  <div class="tx-v-top"><h1>수업 영상 관리</h1><button type="button" class="tx-v-link" id="a-re">새로고침</button></div>
+  <div class="tx-v-msg" id="a-msg" role="status" hidden></div>
+  <div id="a-main" hidden>
+    <div id="a-al"></div>
+    <div class="tabs" role="group" aria-label="무엇을 볼까요" style="display:flex;margin-bottom:16px"><button type="button" data-t="vod" aria-pressed="true">영상</button><button type="button" data-t="acc" aria-pressed="false">학생 계정</button></div>
+    <div id="a-vod">
+      <section class="tx-v-card"><h2>영상 올리기</h2>
+        <form id="u-form" novalidate><div class="tx-v-g">
+          <label class="tx-v-fd">반<select name="ban" required></select></label><label class="tx-v-fd">함께 들은 반 (있을 때만)<select name="ban2"></select></label>
+          <label class="tx-v-fd">수업 날짜<input type="date" name="day" required></label><label class="tx-v-fd">시작 시각 (안 적어도 됨)<input type="time" name="at"></label>
+          <label class="tx-v-fd">제목 (안 적으면 반 이름)<input name="title" maxlength="80"></label><label class="tx-v-fd">영상 파일<input type="file" name="file" accept="video/*,.mkv,.ts" required></label></div>
+          <p class="tx-v-note" id="u-msg" role="status" style="margin:0 0 12px">올린 영상은 출석이나 영상으로 처리된 학생에게만 열립니다.</p><div class="tx-v-bar" id="u-bar" style="max-width:none;margin-bottom:12px" hidden><i style="width:0"></i></div>
+          <button class="tx-btn tx-pri" id="u-go">올리기</button> <button type="button" class="tx-btn tx-line" id="u-stop" hidden>잠시 멈춤</button>
+        </form></section>
+      <section class="tx-v-card"><h2>올린 영상</h2><div id="a-list"></div></section>
+    </div>
+    <div id="a-acc" hidden><section class="tx-v-card"><h2>승인 기다림</h2><div id="a-wait"></div></section><section class="tx-v-card"><h2>승인한 학생</h2><div id="a-ok"></div></section><section class="tx-v-card" id="a-offbox"><h2>거절 · 끊음</h2><div id="a-off"></div></section></div>
+  </div>
+</main>
+<div id="site-footer"></div>
+<script src="js/site.js?v=1229a"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+  const token = () => { try { return Number(localStorage.getItem("t_exp") || 0) > Date.now() ? localStorage.getItem("t_token") || "" : ""; } catch (e) { return ""; } };
+  const ERR = { session: "출석부 로그인이 끝났습니다. 선생님 출석부에서 다시 로그인한 뒤 오세요.", forbidden: "원장님과 실장님만 볼 수 있습니다.", busy: "다른 저장과 겹쳤습니다. 잠시 뒤 다시 눌러 주세요.", maint: "잠시 점검 중입니다.", net: "연결이 늦습니다. 다시 눌러 주세요.", vod_conf: "영상 서비스 열쇠가 아직 들어 있지 않습니다. 원장님이 넣으셔야 올릴 수 있습니다.", service: "영상 서비스가 답하지 않습니다. 잠시 뒤 다시 해 주세요.",
+    ban: "출석부에 있는 반을 골라 주세요.", date: "날짜를 다시 골라 주세요. 오늘 뒤 날짜는 안 됩니다.", old: "볼 수 있는 기간이 이미 지난 수업입니다.", dup: "", student: "재원 중인 학생을 골라 주세요.", tail: "학생 전화 뒷번호 네 자리를 적어 주세요.", "not found": "그사이 바뀌었습니다. 새로고침해 주세요." };
+  const err = c => ERR[c] || "되지 않았습니다. 새로고침한 뒤 다시 해 주세요.", md = d => { const p = String(d).split("-"); return +p[1] + "월 " + +p[2] + "일(" + "일월화수목금토"[new Date(d + "T00:00:00Z").getUTCDay()] + ")"; }, mm = s => s >= 3600 ? Math.floor(s / 3600) + "시간 " + Math.floor(s % 3600 / 60) + "분" : Math.floor(s / 60) + "분";
+  async function ask(action, d) { let r; try { r = await apiPost(Object.assign({ action, token: token() }, d || {}), 60000); } catch (e) { r = { ok: false, error: "net" }; } if (r.error === "session" || r.error === "forbidden") gate(r.error); return r; }
+  function gate(c) { $("a-main").hidden = true; const m = $("a-msg"); m.hidden = false; m.replaceChildren(el("b", "", err(c))); if (c === "session") { const a = el("a", "tx-btn tx-pri", "출석부로 가기"); a.href = "teacher.html"; m.append(a); } }
+  function say(t) { const m = $("a-msg"); m.hidden = !t; m.replaceChildren(el("b", "", t || "")); if (t) m.scrollIntoView({ block: "nearest" }); }
+  const btn = (t, c, f) => { const b = el("button", "tx-btn " + (c || "tx-line"), t); b.type = "button"; b.onclick = async () => { if (b.getAttribute("aria-busy") === "true") return; b.setAttribute("aria-busy", "true"); try { await f(b); } finally { b.removeAttribute("aria-busy"); } }; return b; };
+  const twice = (t, t2, c, f) => { let on = 0; const b = btn(t, c, async x => { if (!on) { on = 1; x.textContent = t2; setTimeout(() => { on = 0; x.textContent = t; }, 5000); return; } on = 0; x.textContent = t; await f(x); }); return b; };      // 두 번 눌러야 함
+  let S = null, opened = "", tab = location.hash === "#acc" ? "acc" : "vod";
+
+  async function load() { if (!token()) return gate("session"); const r = await ask("vod_adm"); if (!r.ok) { if (r.error !== "session" && r.error !== "forbidden") say(err(r.error)); return; } S = r; say(""); $("a-main").hidden = false; draw(); }
+  $("a-re").onclick = load; document.querySelectorAll("[data-t]").forEach(b => { b.onclick = () => { tab = b.dataset.t; history.replaceState(null, "", tab === "acc" ? "#acc" : location.pathname); tabs(); }; });
+  function tabs() { document.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === tab))); $("a-vod").hidden = tab !== "vod"; $("a-acc").hidden = tab !== "acc"; }
+  function al(t, L, a) { const d = el("div", "tx-v-al"); d.append(el("b", "", t)); if (L && L.length) { const u = el("ul"); L.slice(0, 10).forEach(x => u.append(el("li", "", x))); if (L.length > 10) u.append(el("li", "", "그 밖에 " + (L.length - 10) + "개")); d.append(u); } if (a) { const k = el("a", "", a[0]); k.href = a[1]; d.append(k); } $("a-al").append(d); }
+  function draw() {
+    $("a-al").replaceChildren(); const n = S.계정.filter(x => x.상태 === "대기").length; document.querySelector("[data-t=acc]").textContent = "학생 계정" + (n ? " (" + n + ")" : ""); tabs();
+    if (!S.준비 || !S.켜짐) al(S.준비 ? "영상 보기가 아직 꺼져 있습니다. 학생에게는 보이지 않습니다." : "영상 서비스 열쇠가 아직 들어 있지 않습니다. 원장님이 넣으시면 올릴 수 있습니다.");
+    const 산 = S.강의.filter(x => !x.숨김 && x.기간), 미 = []; 산.forEach(x => x.저장안함.forEach(b => 미.push(md(x.날짜) + " " + b))); if (미.length) al("출석을 저장하지 않아 영상이 닫혀 있는 수업", 미, ["출석부 열기", "teacher.html"]);
+    const 모 = [...new Set([].concat(...산.map(x => x.모르는반)))]; if (모.length) al("지금 출석부에 없는 반 이름입니다. 반 이름이 바뀌었으면 아래 영상의 「고치기」 에서 반을 다시 골라 주세요. 그때까지 출석한 학생도 못 볼 수 있습니다.", 모);
+    const 정 = [...new Set([].concat(...산.map(x => x.정산없음)))]; if (정.length) al("수강료 정산과 이어지지 않은 반입니다. 결석이면 영상은 닫히지만 이월은 저절로 되지 않습니다.", 정, ["수강료 정산에서 잇기", "fee.html"]);
+    const c = S.비용; if (!S.비용열쇠 || !S.한도) al("한 달 비용 알림이 아직 꺼져 있습니다."); else if (c && c.틀림) al("오늘 영상 비용을 읽지 못했습니다."); else if (c && c.원 >= S.한도) al("이달 영상 비용이 정한 금액을 넘었습니다: 어림 " + c.원.toLocaleString() + "원 (정한 금액 " + S.한도.toLocaleString() + "원)");
+    if (c && c.원 && c.원 < S.한도) $("a-al").append(el("p", "tx-v-note", "이달 비용 어림 " + c.원.toLocaleString() + "원 · 쌓인 영상 " + c.저장GB + "GB · 정한 금액 " + S.한도.toLocaleString() + "원"));
+    const f = $("u-form").elements, keep = [f.ban.value, f.ban2.value]; [f.ban, f.ban2].forEach((s, i) => { s.replaceChildren(new Option(i ? "없음" : "고르기", ""), ...S.반.map(x => new Option(x.반 + " (" + x.n + "명)", x.반))); s.value = keep[i]; }); f.day.max = S.오늘; if (!f.day.value) f.day.value = S.오늘;
+    list(); acc();
+  }
+
+  /* ── 올린 영상 ── */
+  const ST = { "보기됨": ["준비됨", "ok"], "준비중": ["영상 바꾸는 중", "wn"], "올리는 중": ["올리는 중", "wn"], "실패": ["실패", "no"] };
+  function list() {
+    const B = $("a-list"); B.replaceChildren(); if (!S.강의.length) B.append(el("p", "tx-v-note", "아직 올린 영상이 없습니다."));
+    S.강의.forEach(x => {
+      const row = el("div", "tx-v-row"), h = el("div", "tx-v-hd"), n = el("div", "n", x.제목), up = UP && UP.id === x.강의ID, 멈 = x.상태 === "올리는 중" && !up && !!memo(x.강의ID), s = x.숨김 ? ["숨김", "no"] : 멈 ? ["올리다 멈춤", "wn"] : !x.기간 && x.상태 === "보기됨" ? ["기간 끝남", "no"] : ST[x.상태] || [x.상태, "wn"];
+      n.append(el("small", "", md(x.날짜) + (x.시작 ? " " + x.시작 : "") + " · " + x.반들.join(", ") + (x.길이초 ? " · " + mm(x.길이초) : ""))); h.append(n, el("span", "tx-v-tag " + s[1], s[0])); if (x.상태 === "보기됨" && !x.숨김) h.append(x.저장안함.length ? el("span", "tx-v-tag wn", "출석 저장 전이라 닫힘") : el("span", "tx-v-tag", "열린 학생 " + x.열림 + " · 결석 " + x.결석 + " · 본 학생 " + x.본사람)); if (x.줄없음 && x.기간 && !x.숨김) h.append(el("span", "tx-v-tag wn", "출석 줄이 없는 학생 " + x.줄없음));
+      const box = el("div"); if (x.상태 === "올리는 중" && !up && !멈) n.append(el("small", "", "다른 컴퓨터에서 올리는 중일 수 있습니다. 멈춘 것이면 숨기고 새로 올려 주세요.")); if (x.상태 === "준비중") h.append(btn("다 됐는지 보기", "", async () => { const r = await ask("vod_up_check", { 강의ID: x.강의ID }); if (!r.ok) return say(err(r.error)); if (r.상태 === "준비중") return say("영상을 바꾸는 중입니다. " + r.진행 + "%"); await load(); }));
+      if (멈) h.append(btn("이어서 올리기", "", () => { again(x); })); h.append(btn(opened === x.강의ID ? "접기" : "학생 보기", "", async () => { opened = opened === x.강의ID ? "" : x.강의ID; list(); })); row.append(h, box); B.append(row); if (opened === x.강의ID) detail(x, box);
+    });
+  }
+  async function detail(x, box) {
+    box.replaceChildren(el("p", "tx-v-note", "불러오는 중…")); const r = await ask("vod_adm_lec", { 강의ID: x.강의ID }); if (!r.ok) { box.replaceChildren(el("p", "tx-v-note", err(r.error))); return; } box.replaceChildren();
+    if (!r.학생.length) box.append(el("p", "tx-v-note", "이 반에 학생이 없습니다."));
+    r.학생.forEach(s => {
+      const o = el("div", "tx-v-st"), 값 = s.줄.map(z => z.값 === "보강(영상)" ? "영상" : z.값 || "저장 전").join(" · "), 열 = { "": ["열림", "ok"], absent: ["닫힘", "no"], unsaved: ["닫힘", "wn"], gone: ["퇴원", "no"], "not found": ["닫힘", "wn"] }[s.닫힘], nm = el("b", "", s.n); if (!s.계정) nm.append(el("br"), el("small", "", "계정 없음"));
+      const p = el("div", "p"), b = el("div", "b"), 비 = r.길이초 ? Math.min(100, Math.round(s.가장멀리 / r.길이초 * 100)) : 0; if (s.횟수) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = 비 + "%"; w.append(i); p.append(el("small", "", 비 + "%까지 봄 · " + mm(s.본초) + " · " + s.때.slice(5)), w); } else p.append(el("small", "", "아직 안 봄"));
+      s.줄.forEach(z => { if (!r.바꿀수있음) return; const to = z.값 === "결석" ? "보강(영상)" : z.값 === "보강(영상)" ? "결석" : ""; if (!to) return; b.append(twice(to === "결석" ? "결석으로 되돌리기" : "영상으로 바꾸기", to === "결석" ? "한 번 더: 영상 닫고 이월" : "한 번 더: 영상 열고 이월 취소", "", async () => {
+        const q = await ask("fee_absent", { code: s.c, ban: z.반, date: r.날짜, to }); if (!q.ok) return say(q.error === "bad" ? "2027년 1월 1일 수업부터 바꿀 수 있습니다. 그 전 수업은 출석부에서 고쳐 주세요." : err(q.error)); await load(); })); });
+      o.append(nm, el("span", "", 값), el("span", "tx-v-tag " + 열[1], 열[0]), p, b); box.append(o);
+    });
+    if (!r.바꿀수있음 && r.학생.some(y => y.줄.some(z => z.값 === "결석"))) box.append(el("p", "tx-v-note", "2027년 1월 1일 앞 수업은 여기서 바꿀 수 없습니다. 출석부에서 고쳐 주세요."));
+    const e = el("div", "tx-v-ctl"); e.append(btn("고치기", "", () => fix(x, e)), twice(x.숨김 ? "다시 보이기" : "학생에게 숨기기", "한 번 더 누르면 바뀝니다", "", async () => { const q = await ask("vod_set", { 강의ID: x.강의ID, 바꿈: { 숨김: !x.숨김 } }); if (!q.ok) return say(err(q.error)); await load(); })); box.append(e);
+  }
+  function fix(x, at) {                                              // 잘못 이은 반 · 날짜 · 제목 고치기
+    const g = el("div", "tx-v-g"), T = el("input", "tx-v-in"), D = el("input", "tx-v-in"), sel = [0, 1].map(i => { const s = el("select", "tx-v-in"); s.append(new Option(i ? "없음" : "고르기", ""), ...S.반.map(b => new Option(b.반, b.반))); if (x.반들[i] && !S.반.some(b => b.반 === x.반들[i])) s.append(new Option(x.반들[i] + " (출석부에 없음)", x.반들[i])); s.value = x.반들[i] || ""; s.setAttribute("aria-label", i ? "함께 들은 반" : "반"); return s; }); T.value = x.제목; T.setAttribute("aria-label", "제목"); D.type = "date"; D.value = x.날짜; D.max = S.오늘; D.setAttribute("aria-label", "수업 날짜");
+    g.append(T, D, sel[0], sel[1]); at.replaceChildren(g, btn("저장", "tx-pri", async () => { const c = {}, 반 = sel.map(s => s.value).concat(x.반들.slice(2)).filter((b, i, a) => b && a.indexOf(b) === i); if (T.value.trim() !== x.제목) c.제목 = T.value.trim(); if (D.value !== x.날짜) c.날짜 = D.value; if (반.join("|") !== x.반들.join("|")) c.반들 = 반; if (!Object.keys(c).length) return list();       // 바뀐 칸만 보냄
+      const q = await ask("vod_set", { 강의ID: x.강의ID, 바꿈: c }); if (!q.ok) return say(err(q.error)); await load(); }), btn("그만두기", "", () => list()));
+  }
+
+  /* ── 올리기 ── tus 1.0.0: POST 로 자리 만들고 PATCH 로 이어 보냄. 끊기면 HEAD 로 어디까지 갔는지 묻고 거기서부터. 올릴 자리는 이 기기에 기억 */
+  let UP = null; const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))), CH = 32 * 1024 * 1024, KEY = id => "vod_up_" + id;
+  const memo = (id, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(KEY(id)) || "null"); v ? localStorage.setItem(KEY(id), JSON.stringify(v)) : localStorage.removeItem(KEY(id)); } catch (e) { return null; } };
+  const um = t => { $("u-msg").textContent = t; }, ubar = p => { $("u-bar").hidden = p === null; $("u-bar").firstChild.style.width = (p || 0) + "%"; };
+  function xhr(m, u, h, body, prog) { return new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open(m, u); Object.keys(h).forEach(k => x.setRequestHeader(k, h[k])); if (prog) x.upload.onprogress = e => prog(e.loaded); x.onload = () => ok(x); x.onerror = x.ontimeout = () => no(new Error("net")); x.onabort = () => no(new Error("stop")); if (UP) UP.x = x; x.send(body || null); }); }
+  async function tus(j, file) {
+    const H = Object.assign({ "Tus-Resumable": "1.0.0" }, j.머리); let m = memo(j.강의ID), off = 0; if (m && (m.size !== file.size || m.name !== file.name)) { throw new Error("file"); }
+    if (!m) memo(j.강의ID, { url: "", size: file.size, name: file.name }); else if (!m.url) m = null;
+    if (m) { const x = await xhr("HEAD", m.url, H); if (x.status === 200 || x.status === 204) off = Number(x.getResponseHeader("Upload-Offset")) || 0; else m = null; }
+    if (!m) { const x = await xhr("POST", j.곳, Object.assign({ "Upload-Length": String(file.size), "Upload-Metadata": "filetype " + b64(file.type || "video/mp4") + ",title " + b64(j.강의ID) }, H)); const loc = x.getResponseHeader("Location"); if (x.status !== 201 || !loc) throw new Error("service"); m = { url: new URL(loc, j.곳).href, size: file.size, name: file.name }; memo(j.강의ID, m); }
+    for (let miss = 0; off < file.size;) {
+      if (UP.stop) throw new Error("stop"); const from = off;
+      try { const x = await xhr("PATCH", m.url, Object.assign({ "Upload-Offset": String(off), "Content-Type": "application/offset+octet-stream" }, H), file.slice(off, off + CH), n => show(from + n, file.size)); if (x.status !== 204 && x.status !== 200) throw new Error(x.status === 401 || x.status === 400 ? "service" : "net"); off = Number(x.getResponseHeader("Upload-Offset")); if (!(off > from)) throw new Error("service"); miss = 0; show(off, file.size); }
+      catch (e) { if (e.message !== "net" || ++miss > 6) throw e; um("인터넷이 끊겨 다시 잇는 중입니다."); await new Promise(z => setTimeout(z, Math.min(30000, 2000 * 2 ** miss))); try { const y = await xhr("HEAD", m.url, H); if (y.status === 200 || y.status === 204) off = Number(y.getResponseHeader("Upload-Offset")) || off; } catch (z) {} }
+    }
+    memo(j.강의ID, null);
+  }
+  function show(a, b) { const p = Math.floor(a / b * 100); ubar(p); um("올리는 중 " + p + "% (" + (a / 1e9).toFixed(2) + " / " + (b / 1e9).toFixed(2) + "GB). 다 될 때까지 이 창을 닫지 마세요."); }
+  async function run(j, file) {
+    UP = { id: j.강의ID }; $("u-go").setAttribute("aria-busy", "true"); $("u-stop").hidden = false; load(); let bad = ""; try { await tus(j, file); } catch (e) { bad = e.message; }
+    UP = null; $("u-go").removeAttribute("aria-busy"); $("u-stop").hidden = true; ubar(null); if (bad) um(bad === "stop" ? "멈췄습니다. 아래 목록의 「이어서 올리기」 를 누르고 같은 파일을 고르면 이어집니다." : bad === "file" ? "처음에 고른 파일과 다릅니다. 같은 파일을 골라 주세요." : bad === "service" ? ERR.service : "인터넷이 끊겨 멈췄습니다. 아래 목록의 「이어서 올리기」 를 눌러 주세요.");
+    else { $("u-form").reset(); $("u-form").elements.day.value = S.오늘; um("다 올렸습니다. 영상을 바꾸는 데 시간이 걸리고, 끝나면 저절로 열립니다. 이 창은 닫으셔도 됩니다."); await ask("vod_up_check", { 강의ID: j.강의ID }); } await load();
+  }
+  $("u-stop").onclick = () => { if (UP) { UP.stop = true; if (UP.x) UP.x.abort(); } }; addEventListener("beforeunload", e => { if (UP) { e.preventDefault(); e.returnValue = ""; } });
+  let sure = false; $("u-form").onsubmit = async e => {
+    e.preventDefault(); if (UP) return; const f = e.target.elements, file = f.file.files[0], bans = [f.ban.value, f.ban2.value].filter((x, i, a) => x && a.indexOf(x) === i); if (!f.ban.value) return um("반을 골라 주세요."); if (!f.day.value) return um("수업 날짜를 골라 주세요."); if (!file) return um("영상 파일을 골라 주세요."); if (!file.size) return um("빈 파일입니다. 다시 골라 주세요.");
+    $("u-go").setAttribute("aria-busy", "true"); const r = await ask("vod_up_start", { 반들: bans, 날짜: f.day.value, 시작: f.at.value, 제목: f.title.value.trim(), 겹침: sure }); $("u-go").removeAttribute("aria-busy"); if (r.error === "dup") { sure = true; return um("이 반의 이 날짜에는 이미 올린 영상이 있습니다. 하나 더 올리시려면 「올리기」 를 한 번 더 눌러 주세요."); } sure = false; if (!r.ok) return um(err(r.error)); await run(r, file);
+  }; $("u-form").onchange = () => { sure = false; };
+  function again(x) { if (UP) return say("다른 영상을 올리는 중입니다. 끝난 뒤에 눌러 주세요."); const i = el("input"); i.type = "file"; i.accept = "video/*,.mkv,.ts"; i.onchange = async () => { if (!i.files[0]) return; const r = await ask("vod_up_start", { 강의ID: x.강의ID }); if (!r.ok) return say(err(r.error)); $("u-form").scrollIntoView({ block: "center" }); run(r, i.files[0]); }; i.click(); }
+
+  /* ── 학생 계정 ── */
+  const NUM = { "학생": ["학원에 등록된 학생 번호와 같음", "ok"], "보호자": ["보호자 번호로 신청함", "no"], "다름": ["등록된 번호와 다름", "wn"], "모름": ["카카오에 번호 없음", "wn"] };
+  function acc() {
+    const W = $("a-wait"), O = $("a-ok"), F = $("a-off"); [W, O, F].forEach(x => x.replaceChildren()); const set = async (x, to, d) => { const r = await ask("vod_acc_set", Object.assign({ id: x.id, 상태: to }, d || {})); if (!r.ok) return say(r.error === "dup" ? "이 학생은 이미 승인한 계정이 있습니다. 앞 계정을 먼저 끊어 주세요." : err(r.error)); await load(); };
+    S.계정.forEach(x => {
+      const row = el("div", "tx-v-row"), h = el("div", "tx-v-hd"), n = el("div", "n", x.상태 === "승인" ? x.학생이름 || x.이름 : x.이름), num = NUM[x.번호] || NUM.모름; row.append(h);
+      if (x.상태 === "승인") { n.append(el("small", "", "뒷번호 " + x.뒷번호 + " · 승인 " + x.승인.slice(0, 10) + " " + x.승인한사람)); h.append(n); if (!x.재원) h.append(el("span", "tx-v-tag no", "퇴원 · 닫힘")); h.append(twice("끊기", "한 번 더: 바로 못 봄", "", () => set(x, "끊음"))); O.append(row); return; }
+      n.append(el("small", "", x.학교 + " " + x.학년 + " · 신청 " + x.신청.slice(5))); h.append(n, el("span", "tx-v-tag " + num[1], num[0])); const g = el("div", "tx-v-g"), s = el("select", "tx-v-in"), t = el("input", "tx-v-in"); s.setAttribute("aria-label", "우리 학원의 어느 학생인가요"); s.append(new Option("학생 고르기", ""), ...S.학생.map(y => new Option(y.n + " · " + y.g, y.c))); s.value = x.학생; t.value = x.번호 === "보호자" ? "" : x.뒷번호; t.maxLength = 4; t.inputMode = "numeric"; t.placeholder = "전화 뒷번호 네 자리"; t.setAttribute("aria-label", "전화 뒷번호 네 자리"); g.append(s, t);
+      const b = el("div", "tx-v-ctl"); b.append(twice("승인", "한 번 더: 학생이 맞습니다", "tx-pri", () => set(x, "승인", { 학생코드: s.value, 뒷번호: t.value.trim() }))); if (x.상태 === "대기") b.append(btn("거절", "", () => set(x, "거절"))); else h.append(el("span", "tx-v-tag no", x.상태)); row.append(g, b); (x.상태 === "대기" ? W : F).append(row);
+    });
+    if (!W.children.length) W.append(el("p", "tx-v-note", "기다리는 신청이 없습니다.")); if (!O.children.length) O.append(el("p", "tx-v-note", "아직 승인한 학생이 없습니다.")); $("a-offbox").hidden = !F.children.length;
+  }
+  load();
+})();
+</script>
+</body>
+</html>

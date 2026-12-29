@@ -41,6 +41,7 @@ function doPost(e) {
     if (MAINT_WRITES[action] && maintOn_()) return out_({ ok: false, error: 'maint', message: MAINT_MSG });   // 12-04 점검 중(스크립트 속성 MAINT=on) — 학부모 시트 쓰기만 멈춤, 읽기는 됨
     if (action === 'apply') return out_(apply_(body));
     if (action === 'review') return out_(review_(body));
+    if (action.indexOf('vod_') === 0) return out_(vod_(action, body));         // 수업 영상 보기(vod.gs) — 학생 세션 vt_ / 관리 tt_
     if (action.indexOf('parent_') === 0) return out_(parent_(action, body));   // 학부모 화면 (자기 비밀번호 대신 카카오·세션 토큰)
     if (action.indexOf('teacher_') === 0) return out_(teacher_(action, body)); // 선생님 출석부 (카카오·세션 토큰)
     if (action.indexOf('consult_') === 0) return out_(consult_(action, body)); // 수강 상담 기록 (출석부 세션 · 원장·실장만)
@@ -74,6 +75,7 @@ function doGet(e) {
     if (action === 'reviews') return out_(reviewsPublic_());
     if (action === 'parent_config') return out_(parentConfig_());
     if (action === 'teacher_config') return out_(teacherConfig_());
+    if (action === 'vod_config') return out_(vodConfig_());
     if (action === 'lab_status') return out_(labStatus_(e.parameter));   // 12-23 겨울 탐구 실험 남은 자리(숫자만)
     if (action === 'member_config') return out_(memberConfig_());   // 12-22 입시 자료실 카카오 설정(REST 키·리다이렉트만)
     if (action === 'member_taste') return out_(memberTaste_());     // 활동 모음 맛보기(이달의 활동 1개)
@@ -2841,6 +2843,7 @@ function attendCompact() {
  *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
 var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
   fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1, fee_absent: 1,
+  vod_apply: 1, vod_open: 1, vod_beat: 1, vod_close: 1, vod_acc_set: 1, vod_up_start: 1, vod_up_check: 1, vod_set: 1,   // 수업 영상
   notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1,
   member_login: 1, member_apply: 1, madmin_update: 1, madmin_act_save: 1, madmin_prog_add: 1, madmin_db_sync: 1, madmin_promo_off: 1, madmin_promo_send: 1,   // 12-22 입시 자료실
   out_order: 1, out_cancel: 1, out_review: 1, out_pull: 1, out_done: 1, out_catalog_put: 1 };   // 12-15 자료 출력(out_beat·읽기는 그대로)
@@ -2853,7 +2856,7 @@ function maintSet(v) {
   return on;
 }
 var CR_TAB = '코드_바꿈';
-var CR_PLAIN = ['학생', '연결', '주간테스트', '출결', '면접피드백', '발송'];          // 「학생코드」 칸을 바꾸는 탭
+var CR_PLAIN = ['학생', '연결', '주간테스트', '출결', '면접피드백', '발송', '영상_계정', '영상_보기기록', '영상_본자리'];          // 「학생코드」 칸을 바꾸는 탭
 var CR_DOC = ['정산_등록', '정산_청구', '정산_회차', '정산_마감', '정산_강사', '정산_달력', '정산_학생', '정산_결제선생', '정산_별칭'];   // ID·자료(JSON) 안의 학생 열쇠를 바꾸는 탭(정산_기록은 지난 글이라 그대로) · 12-04 정산_학생(ID = 학생코드) 더함
 var CR_NEW = /^S[2-9A-HJ-NP-Z]{8}$/;
 // 바꿈 표 읽기 → {fwd: 옛→새, back: 새→옛} 또는 {err}

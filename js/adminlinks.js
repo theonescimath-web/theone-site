@@ -16,6 +16,7 @@
     { g: "site", t: "수강 상담 기록", u: "counsel.html" },
     { g: "site", t: "수강료 정산", u: "fee.html" },
     { g: "site", t: "학부모 공지 · 면접 피드백", u: "notice.html" },
+    { g: "site", t: "수업 영상 관리", u: "vod-admin.html" },
     { g: "site", t: "선생님 출석부", u: "teacher.html" },
     { g: "site", t: "학부모 화면", u: "parent.html", n: "학부모 카카오 로그인 화면" },
     { g: "ext", t: "카카오 비즈니스 (채널 목록)", u: "https://business.kakao.com/" },
