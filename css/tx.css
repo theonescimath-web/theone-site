@@ -87,6 +87,8 @@ header .logo .wm-ko{display:none}
 }
 @media (min-width:1001px) and (max-width:1200px){.tx-m2 a{padding-inline:4px;margin-inline:3px;font-size:15px}.tx-m1>button{font-size:17px}header .wrap.hd{gap:20px;padding-inline:20px}}
 @media (max-width:1000px){header .burger{display:block!important}}
+/* 12-29 가로 421~480 휴대폰(아이폰 프로 맥스 · 플러스 430 · 440): 로고가 PC 크기로 나와 메뉴 단추가 밀리던 것 */
+@media (min-width:421px) and (max-width:480px){header .hd{gap:8px}header .logo img{height:26px}header .hd-right{gap:6px}header .hd-right .btn{height:38px;padding:0 12px;font-size:14px}header .hd-right .burger{padding:4px}}
 header .drawer .wrap{gap:18px 14px;padding-block:18px 22px}
 .tx-mg{display:flex;flex-direction:column}.tx-mg b{font-size:13.5px;color:var(--brand);padding:0 0 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
 header .drawer .tx-mg a{padding:10px 2px;font-size:16px}
