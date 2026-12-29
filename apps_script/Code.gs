@@ -1106,6 +1106,29 @@ function tRoster_(b) {
 }
 
 /* 저장: 그날·그 반 줄을 한 번에 덮어씀. 옛 줄이 한 덩어리·같은 수면 그 자리에, 아니면 옛 줄 비우고 끝에 한 덩어리 */
+/* 12-29 출석 견주기: base = 화면이 받았던 그날 값 { 학생코드: [상태, 메모] }. 없으면(옛 화면) 견주지 않음.
+ * 시트가 이미 보낸 값과 같으면(저장은 됐는데 답만 못 받아 다시 보냄 · 같은 것을 누름) 다른 것으로 보지 않고 저장.
+ * 다르면 changed(그 사이 다른 분이 고침), 지금 다니는 학생이 보낸 명단에 없으면 roster(못 본 새 학생). 둘 다 저장하지 않고 지금 값을 줌.
+ * 반드시 잠근 안에서, 그 안에서 읽은 줄(oldBy)로 부름 — 밖에서 견주면 거의 동시에 누른 두 저장이 둘 다 지나감 */
+function tDiff_(b, key, oldBy, col, list) {
+  if (b.base === undefined) return null;
+  var base = b.base;
+  if (!base || typeof base !== 'object' || Array.isArray(base)) return { ok: false, error: 'bad' };
+  var now = {}, sent = {}, sentV = {}, inBan = {}, last = null, students = tStudents_(key).map(function (s) { inBan[s.c] = 1; return { c: s.c, n: s.n, g: s.g }; });
+  var was = function (c) { var v = Array.isArray(base[c]) ? base[c] : ['', '']; return [String(v[0] || '').trim(), String(v[1] || '').trim()]; };
+  list.forEach(function (x) { var c = str_(x.c, 40); sent[c] = 1; sentV[c] = [String(x.s || '').trim(), String(x.m || '').trim()]; });
+  Object.keys(oldBy).forEach(function (c) {
+    var v = oldBy[c], m = v[col['메모']], at = v[col['적은시각']];
+    now[c] = [String(v[col['상태']] || '').trim(), typeof m === 'string' || !m ? String(m || '').trim() : was(c)[1] || (sentV[c] || [])[1] || String(m)];   // 시트가 날짜 · 숫자로 바꾼 메모는 화면이 아는 글로
+    if (at instanceof Date && (!last || at > last.at)) last = { at: at, by: String(v[col['적은사람']] || '') };
+  });
+  var differ = function (o, f) { return Object.keys(now).concat(Object.keys(o)).some(function (c) { var a = now[c] || ['', ''], z = f(c); return a[0] !== z[0] || a[1] !== z[1]; }); };
+  var changed = differ(base, was) && differ(sentV, function (c) { return sentV[c] || ['', '']; });
+  if (!changed && !students.some(function (s) { return !sent[s.c]; }) && !Object.keys(now).some(function (c) { return now[c][0] && !sent[c]; })) return null;
+  var extra = Object.keys(now).filter(function (c) { return !inBan[c]; });       // 그날 적혔지만 지금 명단에 없는 학생(teacher_roster 와 같은 꼴)
+  if (extra.length) pRowsT_('학생').forEach(function (r) { var c = String(r['학생코드'] || ''); if (extra.indexOf(c) >= 0) students.push({ c: c, n: String(r['표시이름'] || ''), g: pGradeLabel_(r['학교'], r['학년']), x: 1 }); });
+  return { ok: false, error: changed ? 'changed' : 'roster', recs: now, students: students, last: last ? { by: last.by, at: fmt_(last.at) } : null };
+}
 function tSave_(b) {
   var me = tMe_(b.token);
   if (!me) return { ok: false, error: 'session' };
@@ -1139,6 +1162,8 @@ function tSave_(b) {
         if (!banName) banName = String(v[col['반']]).trim();
       }
     });
+    var diff = tDiff_(b, key, oldBy, col, list);                      // 12-29 그 사이 다른 분이 고쳤으면 저장하지 않고 지금 값을 돌려줌
+    if (diff) return diff;
     if (!banName) banName = str_(b.ban, 60);
     var out = [], seen = {}, alerts = [];
     list.forEach(function (x) {
@@ -1160,6 +1185,7 @@ function tSave_(b) {
       if (old.length) sh.getRangeList(old.map(function (i) { return sh.getRange(i + 2, 1, 1, head.length).getA1Notation(); })).clearContent();
       sh.getRange(n + 1, 1, out.length, head.length).setValues(out);
     }
+    SpreadsheetApp.flush();                                          // 12-29 다음 저장이 옛 값과 견주지 않게
     console.timeEnd('write 출결');
     saved = out.length;
   } finally { lock.releaseLock(); }
@@ -2090,6 +2116,7 @@ function fAbsent_(b, me) {
       sh.getRange(h[0], col['적은시각'] + 1).setValue(new Date());
     });
     fAudit_(me, '결석 이월', '출결/' + code + ' ' + day, hit[hit.length - 1][1] + ' → ' + to);
+    SpreadsheetApp.flush();
     return { ok: true };
   });
   if (!res.ok) return res;

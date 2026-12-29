@@ -506,7 +506,7 @@ html,body{overscroll-behavior-y:contain}
    * 같은 반·날짜 저장은 줄 세움(앞 것이 끝나야 다음 것 — 덮어쓰기 순서 지킴). 안 보낸 것은 이 기기에만 잠시 둠(보내면 지움). */
   const S = { boot: null, by: {}, people: {}, sg: {}, date: "", ban: "", view: null, marks: {}, dirty: false, loading: "" };
   const Q = {};                                             // 반키|날짜 → { ban, date, next, running, state, err, failed }
-  const QERR = { net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨", maint: "점검 중 — 조금 뒤 「다시 보내기」" };
+  const QERR = { roster: "명단에 새 학생이 있음", changed: "다른 분이 같은 반을 고치는 중", net: "연결이 늦거나 끊김", session: "로그인이 끝남 — 다시 로그인하면 이어 보냅니다", busy: "서버가 바쁨", maint: "점검 중 — 조금 뒤 「다시 보내기」" };
   function bad(r) {
     if (r && r.error === "session") { dropToken(); lock(ERR.session); return true; }
     return false;
@@ -610,7 +610,7 @@ html,body{overscroll-behavior-y:contain}
     if (!S.ban && at.t === "ban") S.ban = at.ban;            // 새로고침: 보던 반
     outboxLoad();
     // 받은 자료 위에 아직 안 보낸 저장을 다시 얹음(화면이 내가 누른 값을 보이게)
-    Object.values(Q).forEach(q => { const rows = q.next || q.failed || q.sending || q.sent; if (rows) applyLocal(q.ban, q.date, rows); if (q.last && S.by[key(q.ban)]) S.by[key(q.ban)].l[q.date] = q.last; });
+    Object.values(Q).forEach(q => { const j = q.next || q.failed || q.sending, c = S.by[key(q.ban)]; if (j) applyLocal(q.ban, q.date, j.scr.rows); else if (q.sent) { applyLocal(q.ban, q.date, q.sent); if (c) c.b[q.date] = recsOf(q.sent); } if (q.last && S.by[key(q.ban)]) S.by[key(q.ban)].l[q.date] = q.last; });
     drawClasses();
     if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; openView(false); $("t-bar").hidden = true; }
     if (at.t === "out" && r.me.out) { if (!OUTON) outMode(true); navSet("out"); }
@@ -633,6 +633,7 @@ html,body{overscroll-behavior-y:contain}
       Object.keys(x.r || {}).forEach(d => { if (!Q[qk(c.ban, d)]) c.r[d] = x.r[d]; });
       Object.keys(x.l || {}).forEach(d => { if (!Q[qk(c.ban, d)]) c.l[d] = x.l[d]; });
     });
+    (r.classes || []).forEach(x => { const c = S.by[key(x.ban)]; if (c && c.b) Object.keys(x.r || {}).forEach(d => { if (c.r[d] === x.r[d]) delete c.b[d]; else if (Q[qk(c.ban, d)] && Q[qk(c.ban, d)].state !== "ok") c.b[d] = x.r[d]; }); });
     bans.forEach(b => { const c = S.by[key(b)]; if (c) { c.full = true; c.pend = false; if (!c.s) c.s = []; } });
   }
   async function loadRest(gen) {
@@ -767,8 +768,29 @@ html,body{overscroll-behavior-y:contain}
   /* ── 저장: 바로 반영 + 뒤에서 보냄 ── */
   function applyLocal(ban, d, rows) {                       // 받아 둔 자료를 내가 누른 값으로
     const c = S.by[key(ban)]; if (!c) return;
-    const recs = {}; rows.forEach(x => { recs[x.c] = [x.s, x.m]; });
-    c.r[d] = recs; c.got[d] = 1;
+    c.b = c.b || {}; if (!c.b[d]) c.b[d] = c.r[d] || {};     // 12-29 b = 서버가 마지막으로 준 값(내가 누른 값과 따로 둠)
+    c.r[d] = recsOf(rows); c.got[d] = 1;
+  }
+  const recsOf = rows => { const o = {}; rows.forEach(x => { o[x.c] = [x.s, x.m]; }); return o; };
+  const baseOf = (ban, d) => { const c = S.by[key(ban)]; return (c && (c.b && c.b[d] || c.r[d])) || {}; };
+  /* 12-29 두 사람이 같은 반을 고칠 때 — 저장 하나(일) = { rows 보낼 명단, base 그 명단을 만들 때 서버 값, tried 그 뒤 내가 보냈거나 보내려던 명단들, scr 지금 화면이 바탕으로 한 셋 }.
+   * 서버가 「그 사이 바뀜」(changed)이라 하면 지금 값 위에 내가 누른 학생만 얹음. 같은 학생을 다른 분도 고쳤으면 그분 값을 두고 알림(lost).
+   * 내가 못 본 새 학생(fresh)이 있으면 보내지 않고 보여 줌. base 가 null = 옛 판이 남긴 못 보낸 저장(무엇을 눌렀는지 모름) → 다른 것은 모두 서버 값을 둠 */
+  const norm = v => { const s = v ? String(v[0] || "").trim() : ""; return { s: s === "보강" ? "보강(영상)" : MARKS.includes(s) ? s : "출석", m: v ? String(v[1] || "").trim() : "" }; };
+  const same = (a, z) => a.s === z.s && a.m === z.m;
+  function mergeJob(job, recs, students) {
+    const mine = {}, tried = job.tried.map(recsOf), rows = [], fresh = [], lost = []; job.rows.forEach(x => { mine[x.c] = [x.s, x.m]; });
+    const codes = students ? students.map(s => s.c) : Object.keys(mine); Object.keys(recs).forEach(c => { if (codes.indexOf(c) < 0) codes.push(c); });
+    codes.forEach(c => {
+      const n = norm(recs[c]), has = !!(recs[c] && recs[c][0]); let v = n;
+      if (!mine[c]) { if (!has) { fresh.push(c); return; } }
+      else {
+        const j = norm(mine[c]), b = job.base ? norm(job.base[c]) : null, t = tried.filter(x => x[c]).map(x => norm(x[c]));
+        if (!b || !same(j, b) || t.some(x => !same(x, b))) { if (same(j, n) || (b ? [b].concat(t) : has ? t : [n]).some(x => same(x, n))) v = j; else lost.push({ c, s: n.s }); }
+      }
+      rows.push({ c, s: v.s, m: v.m });
+    });
+    return { rows, fresh, lost };
   }
   const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const dayKo = d => (+d.slice(5, 7)) + "월 " + (+d.slice(8)) + "일(" + DAYS[new Date(d + "T00:00:00").getDay()] + ")";
@@ -795,27 +817,66 @@ html,body{overscroll-behavior-y:contain}
   const SEQ = { n: 1 };
   function send(ban, d, rows) {
     const k = qk(ban, d), q = Q[k] || (Q[k] = { ban, date: d, next: null, running: false, state: "", err: "", failed: null, sending: null });
-    q.next = rows; q.no = SEQ.n++; q.state = "sending"; q.err = ""; q.failed = null;
+    const was = q.next || q.sending || q.failed, scr = was ? { base: was.scr.base, tried: was.scr.tried.concat([was.scr.rows]), rows } : { base: baseOf(ban, d), tried: [], rows };
+    q.next = { rows, base: scr.base, tried: scr.tried, scr }; q.no = SEQ.n++; q.state = "sending"; q.err = ""; q.failed = null; q.note = "";
     outboxSave(); syncUI(); pump(k);
   }
   async function pump(k) {
     const q = Q[k]; if (!q || q.running || !q.next) return;
-    const rows = q.next; q.next = null; q.running = true; q.sending = rows;
-    let err = "", last = null;
-    try {
-      const t = token(); if (!t) throw new Error("session");
-      const r = await apiPost({ action: "teacher_save", token: t, ban: q.ban, date: q.date, rows }, 40000);
-      if (r && r.ok) last = r.last; else err = (r && r.error) || "bad";
-    } catch (e) { err = e && e.message === "session" ? "session" : "net"; }
-    q.running = false; q.sending = null;
-    if (q.next) { pump(k); return; }                         // 그 사이 다시 누른 저장 → 이어서(순서 지킴)
-    if (err) { q.state = "fail"; q.err = err; q.failed = rows; if (err === "session") dropToken(); }
+    const job = q.next; q.next = null; q.running = true; q.sending = job;
+    let err = "", last = null, got = null, fresh = [], lost = []; const t0 = token(), here = () => Q[k] === q;      // here: 그 사이 다른 선생님이 로그인하지 않음
+    for (let n = 0; n < 4; n++) {
+      let r = null; err = "";
+      try {
+        const t = token(); if (!t || t !== t0) throw new Error("session");
+        r = await apiPost({ action: "teacher_save", token: t, ban: q.ban, date: q.date, rows: job.rows, base: job.base || {} }, 40000);
+        if (r && r.ok) last = r.last; else err = (r && r.error) || "bad";
+      } catch (e) { err = e && e.message === "session" ? "session" : "net"; }
+      if ((err !== "changed" && err !== "roster") || !r.recs) break;
+      const m = mergeJob(job, r.recs, r.students); got = r; fresh = m.fresh; lost = lost.filter(x => !m.lost.some(y => y.c === x.c)).concat(m.lost);
+      job.rows = m.rows; job.base = r.recs; job.tried = []; if (!here()) { err = "session"; break; } outboxSave();
+      if (fresh.length) { err = "roster"; break; }
+    }
+    q.running = false; q.sending = null; if (!here()) return;      // 앞 선생님 것은 보관함에 남아 그분이 로그인하면 이어 보냄
+    const c0 = S.by[key(q.ban)];
+    if (!err && c0) { c0.b = c0.b || {}; c0.b[q.date] = recsOf(job.rows); if (last) c0.l[q.date] = [last.by, last.at]; }
+    if (got) learn(q, got, lost);
+    if (q.next) {                                            // 그 사이 다시 누른 저장 → 이어서(순서 지킴)
+      if (!err) { const m = mergeJob(q.next, recsOf(job.rows), null); if (!m.fresh.length) { q.next.rows = m.rows; q.next.base = recsOf(job.rows); q.next.tried = []; q.next.redraw = true; } }
+      pump(k); return;
+    }
+    if (got || job.redraw) { job.scr = { base: job.base || {}, tried: [], rows: job.rows }; redraw(q, job, fresh); }
+    if (err) { q.state = "fail"; q.err = err; q.failed = job; if (err === "session") dropToken(); if (fresh.length) toast("명단에 새 학생이 있어 저장하지 않았습니다. 색이 다른 줄을 확인하고 「저장」 을 눌러 주세요."); }
     else {
-      q.state = "ok"; q.failed = null; q.sent = rows; q.last = last ? [last.by, last.at] : null;
+      q.state = "ok"; q.failed = null; q.sent = job.rows; q.last = last ? [last.by, last.at] : null;
       const c = S.by[key(q.ban)]; if (c && last) c.l[q.date] = [last.by, last.at];
+      if (got) toast(q.note ? "먼저 적은 값이 있는 학생이 있습니다. 화면 위쪽 글을 봐 주세요." : "그 사이 다른 분이 고친 것은 그대로 두고 저장했습니다.");
       if (S.view && qk(S.view.ban, S.view.date) === k && last) say("t-last", "마지막 저장: " + last.by + " · " + last.at);
     }
     outboxSave(); syncUI();
+  }
+  /* 서버가 준 지금 명단과 이름을 받아 둠. 같은 학생을 다른 분도 고쳤으면 알릴 글을 만듦 */
+  function learn(q, r, lost) {
+    const c = S.by[key(q.ban)]; if (!c) return;
+    (r.students || []).forEach(s => { S.people[s.c] = s.n; if (s.g) S.sg[s.c] = s.g; });
+    c.s = (r.students || []).filter(s => !s.x).map(s => s.c); c.n = c.s.length;
+    if (r.last && !c.l[q.date]) c.l[q.date] = [r.last.by, r.last.at];
+    if (lost.length) q.note = q.ban + " " + q.date.slice(5).replace("-", "/") + ": " + (r.last && r.last.by && r.last.by !== S.boot.me.name ? r.last.by + " 선생님이 먼저" : "이미") + " 적은 학생은 그대로 두었습니다. " + lost.map(x => (S.people[x.c] || "") + " " + (SHORT[x.s] || x.s)).join(", ") + ". 다르면 그 학생만 다시 눌러 저장해 주세요.";
+  }
+  /* 합친 명단으로 화면을 다시 그림. 그 사이 누르고 아직 저장하지 않은 것은 그대로 둠 */
+  function redraw(q, job, fresh) {
+    const c = S.by[key(q.ban)]; if (!c) return;
+    const open = S.view && qk(S.view.ban, S.view.date) === qk(q.ban, q.date), before = c.r[q.date] || {}, keep = {};
+    if (open && S.dirty) Object.keys(S.marks).forEach(k => { const a = S.marks[k], z = norm(before[k]); if (a.s !== z.s || (a.m || "").trim() !== z.m) keep[k] = a; });
+    c.r[q.date] = recsOf(job.rows); if (!open) return;
+    const at = document.activeElement, memo = at && at.classList.contains("memo") ? at.closest(".st").dataset.c : "";
+    drawRoster(c, q.date); S.dirty = Object.keys(keep).length > 0 || fresh.length > 0;
+    $("t-list").querySelectorAll(".st").forEach(row => {
+      const k = row.dataset.c, v = keep[k]; if (fresh.indexOf(k) >= 0) row.classList.add("ch");
+      if (v) { S.marks[k] = v; row.classList.add("ch"); row.querySelectorAll(".chips button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === v.s))); row.querySelector("input.memo").value = v.m; row.querySelector(".mb").classList.toggle("has", !!v.m.trim()); }
+      if (memo === k) { const i = row.querySelector("input.memo"); i.hidden = false; row.querySelector(".mb").setAttribute("aria-expanded", "true"); i.focus(); }
+    });
+    counts();
   }
   function retry(k) { const q = Q[k]; if (!q || !q.failed) return; q.next = q.failed; q.failed = null; q.state = "sending"; q.err = ""; outboxSave(); syncUI(); pump(k); }
   function syncUI() {
@@ -826,7 +887,7 @@ html,body{overscroll-behavior-y:contain}
     else if (q && q.state === "ok") { s.textContent = "저장됨 ✓"; s.classList.add("ok"); }
     else if (q && q.state === "fail") {
       s.textContent = "저장 못 함 (" + (QERR[q.err] || ERR[q.err] || q.err) + ")"; s.classList.add("fail");
-      if (["net", "busy", "bad", "maint"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
+      if (["net", "busy", "bad", "maint", "changed"].includes(q.err)) { const b = el("button", "다시 보내기"); b.type = "button"; b.onclick = () => retry(qk(S.view.ban, S.view.date)); s.appendChild(b); }
     }
     const sv = $("t-save"), sq = S.dirty ? "" : q ? q.state : "";     // 저장 단추: 평소 · 처리 중 · 끝남 · 실패(누르면 전처럼 그대로 저장)
     sv.className = "tx-btn tx-pri" + (sq === "ok" ? " tx-done" : sq === "fail" ? " tx-fail" : ""); if (sq === "sending") sv.setAttribute("aria-busy", "true"); else sv.removeAttribute("aria-busy");
@@ -838,7 +899,10 @@ html,body{overscroll-behavior-y:contain}
       ql.textContent = "보내지 못한 저장 " + fail.length + "건: " + fail.map(x => x.ban + " " + x.date.slice(5)).join(", ");
       const b = el("button", "모두 다시 보내기"); b.type = "button"; b.onclick = () => Object.keys(Q).forEach(k => { if (Q[k].state === "fail") retry(k); }); ql.appendChild(b);
       if (fail.some(x => x.err === "session")) ql.appendChild(document.createTextNode(" · 로그인이 끝났으면 로그아웃 뒤 카카오 로그인 → 자동으로 이어 보냅니다."));
+      if (fail.some(x => x.err === "roster")) ql.appendChild(document.createTextNode(" · 명단에 새 학생이 있습니다. 그 반을 열어 확인하고 「저장」 을 눌러 주세요."));
       ql.hidden = false;
+    } else if (all.some(x => x.note)) {
+      ql.textContent = all.filter(x => x.note).map(x => x.note).join(" "); const b = el("button", "확인"); b.type = "button"; b.onclick = () => { all.forEach(x => { x.note = ""; }); syncUI(); }; ql.appendChild(b); ql.hidden = false;
     } else if (sending.length) { ql.textContent = "보내는 중 " + sending.length + "건…"; ql.classList.add("sending"); ql.hidden = false; }
     else ql.hidden = true;
     drawClassesMarks();
@@ -858,13 +922,14 @@ html,body{overscroll-behavior-y:contain}
   const outboxRead = () => { try { return JSON.parse(ls.get("t_outbox") || "null") || {}; } catch (e) { return {}; } };
   function outboxSave() {
     const o = {}, was = outboxRead(); Object.keys(was).forEach(k => { if (was[k] && was[k].w && was[k].w !== S.w) o[k] = was[k]; });   // 다른 선생님이 남긴 것은 그대로 둠
-    Object.keys(Q).forEach(k => { const q = Q[k], rows = q.next || q.sending || q.failed; if (rows && q.state !== "ok") o[k + "@" + S.w] = { ban: q.ban, date: q.date, rows, w: S.w }; });
+    Object.keys(Q).forEach(k => { const q = Q[k], j = q.next || q.sending || q.failed; if (j && q.state !== "ok") o[k + "@" + S.w] = { ban: q.ban, date: q.date, rows: j.rows, base: j.base, tried: j.tried, w: S.w }; });
     if (Object.keys(o).length) ls.set("t_outbox", JSON.stringify(o)); else ls.del("t_outbox");
   }
   function outboxLoad() {
     const o = outboxRead();
     Object.keys(o).forEach(j => { if (!o[j] || !Array.isArray(o[j].rows) || (o[j].w && o[j].w !== S.w)) return; const k = qk(o[j].ban, o[j].date); if (Q[k]) return;
-      Q[k] = { ban: o[j].ban, date: o[j].date, next: null, running: false, state: "fail", err: "session", failed: o[j].rows, sending: null }; });
+      const base = o[j].base && typeof o[j].base === "object" ? o[j].base : null, tried = Array.isArray(o[j].tried) ? o[j].tried : [], rows = o[j].rows;
+      Q[k] = { ban: o[j].ban, date: o[j].date, next: null, running: false, state: "fail", err: "session", failed: { rows, base, tried, scr: { rows, base, tried } }, sending: null }; });
   }
   const unsent = () => Object.values(Q).some(q => q.running || q.next || q.state === "fail");
   $("t-date").onchange = e => {
