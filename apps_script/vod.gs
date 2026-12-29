@@ -115,7 +115,7 @@ function vLogin_(b) {
   var kh = pHash_('k:' + ku.id), hit = vAccOf_(kh);
   if (!hit) {                                                           // 처음: 신청표 15분. 번호는 맞대기(해시)와 뒤 네 자리만 남기고 버림
     var ticket = pRandom_(); vCache_().put('vx_' + ticket, JSON.stringify({ k: kh, t: ku.tel ? pHash_('t:' + ku.tel) : '', e: ku.tel ? ku.tel.slice(-4) : '' }), V_TICKET);
-    return { ok: false, error: 'need_apply', ticket: ticket };
+    return { ok: false, error: 'need_apply', ticket: ticket, 글: vJoin_(), 먼저: vFirst_() };
   }
   var bad = vBad_(hit.r); if (bad) return { ok: false, error: bad, name: bad === 'pending' ? String(hit.r['적은이름'] || '') : '' };
   if (!pIn_(vStu_(hit.r['학생코드']))) return { ok: false, error: 'gone' };
@@ -127,15 +127,21 @@ function vApply_(b) {
   if (!k) return { ok: false, error: 'expired' };
   var name = str_(b.name, 20).replace(/\s+/g, ''), school = str_(b.school, 30), grade = str_(b.grade, 10);
   if (name.length < 2 || !school || !grade) return { ok: false, error: 'missing' };
+  var 글 = vJoin_(); if (b.동의 !== true || str_(b.지문, 40) !== 글.지문) return { ok: false, error: 'join' };      // 동의가 없으면 아무것도 적지 않음
   if (pGlobalBusy_()) return { ok: false, error: 'busy' }; pGlobalCount_();
   var 번호 = '모름', code = '';
   if (k.t) { 번호 = '다름'; var L = pRowsT_('학생').filter(pIn_), 본 = L.filter(function (r) { return r['학생번호해시'] === k.t; });
     if (본.length === 1) { 번호 = '학생'; code = String(본[0]['학생코드']); }
     if (L.some(function (r) { return r['보호자번호해시'] === k.t; })) { 번호 = '보호자'; code = ''; } }      // 보호자 카카오로 신청한 것 — 승인 화면에 드러냄
+  if (vFirst_()) {                                                       // 1월 5일 전: 22기가 아니면 적지 않고 돌려보냄
+    var nh = pHash_('n:' + pName_(name)), 학교 = pSchool_(school);
+    if (!pRowsT_('학생').some(function (r) { return vFirstIn_(r) && (code ? String(r['학생코드']) === code : r['이름해시'] === nh && pSchool_(r['학교']) === 학교); })) return { ok: false, error: 'first' };
+  }
   var res = vLocked_(function () {
     P_REQ.rows[V_ACC] = null; if (vAccOf_(k.k)) return { ok: true, 있음: true };
     if (pRowsT_(V_ACC).filter(function (r) { return r['상태'] === '대기'; }).length >= V_PENDING_MAX) return { ok: false, error: 'busy' };
     vAdd_(V_ACC, { 카카오해시: k.k, 학생코드: cTxt_(code), 적은이름: cTxt_(name), 적은학교: cTxt_(school), 적은학년: cTxt_(grade), 뒷번호: cTxt_(k.e), 번호맞춤: 번호, 상태: '대기', 신청시각: new Date(), 승인시각: '', 승인한사람: '' });
+    vAdd_(V_AGR, { 때: new Date(), 학생코드: cTxt_(code), 카카오해시: cTxt_(k.k), 판: cTxt_(글.판), 지문: cTxt_(글.지문), 글: cTxt_(vNoteTxt_(글)) });
     return { ok: true };
   });
   if (!res.ok) return res;
@@ -186,7 +192,14 @@ function vOldAbs_(d) {
   return m;
 }
 function vMs_(v) { return V_DAY.test(String(v || '')) ? Date.parse(v + 'T00:00:00+09:00') : NaN; }
-function vEndMs_(d) { return vMs_(d.날짜) + (vDays_() + 1) * 864e5; }       // 수업 뒤 30일째 되는 날 끝까지
+/* 끝나는 때는 여기 한 곳. 보기 · 남은 날 · 재생 주소 · 지우기가 모두 이 값을 따름
+ * 보통은 수업 뒤 30일째 되는 날 끝까지. V_UNTIL 에 적힌 달의 수업은 그날 끝까지(더 늦은 쪽) — 12-29 원장님 「12월은 1월31일까지」 */
+var V_UNTIL = { '2026-12': '2027-01-31' };
+function vEndMs_(d) { var 끝 = vMs_(d.날짜) + (vDays_() + 1) * 864e5, 달 = V_UNTIL[String(d.날짜 || '').slice(0, 7)]; return 달 ? Math.max(끝, vMs_(달) + 864e5) : 끝; }
+/* 처리방침 시행일(1월 5일) 전에는 22기 학생만 신청 · 승인됨. 그날부터는 저절로 풀림 */
+var V_FIRST = { 까지: '2027-01-05', 반: /^22기/ };
+function vFirst_() { return Date.now() < vMs_(V_FIRST.까지); }
+function vFirstIn_(r) { return pIn_(r) && tBans_(r['반들']).some(function (b) { return V_FIRST.반.test(String(b).trim()); }); }
 /* 도중에 꺼진 수업은 영상이 여러 토막 — 화면이 차례로 이어 틂. 한 토막이라도 이상하면 열지 않음 */
 function vParts_(d) { var L = Array.isArray(d.토막들) ? d.토막들.slice() : []; if (L.length > 40 || !L.every(function (x) { return x && V_VKEY.test(String(x.영상키 || '')); })) return [];
   return L.sort(function (a, b) { return a.번호 - b.번호; }); }
@@ -209,22 +222,36 @@ function vList_(who) {
 /* ── 보기 전 안내와 동의(12-29 원장님) ── 영상을 처음 열 때 한 번. 동의한 줄이 없으면 vOpen_ 이 재생 주소를 주지 않음
  * 글을 고치면 V_NOTE_NO 를 하나 올림 → 모두에게 다시 물음. 번호를 잊어도 지문(글의 해시)이 달라져 다시 묻고, 볼 수 있는 날 수(VOD_DAYS)를 바꿔도 다시 물음
  * 적힌 것은 사실이어야 함: 저장하는 칸(V_HEAD)을 바꾸면 이 글도 함께 볼 것 */
-var V_NOTE_NO = '1';
+var V_NOTE_NO = '2';                                                     // 2 = 12월 수업은 1월 31일까지 · 보관하는 곳(12-29)
 function vNote_() {
   if (P_REQ.vnote) return P_REQ.vnote;
   var n = { 판: V_NOTE_NO, 제목: '영상을 보기 전에 읽어 주세요', 줄들: [
     ['본인만 봅니다', '내 계정을 다른 사람에게 빌려주지 않습니다.'],
     ['내려받기, 화면 녹화, 촬영, 공유를 하지 않습니다', '영상에는 선생님과 친구들의 목소리나 모습이 담길 수 있습니다.'],
     ['영상 위에 내 이름이 표시됩니다', '이름과 전화번호 뒤 네 자리가 보입니다.'],
-    ['본 기록이 학원에 남습니다', '영상을 열고 닫은 때, 어디까지 얼마나 봤는지, 몇 번 열었는지, 중간에 멈춘 까닭이 기록됩니다.'],
-    ['정해진 기간에만 볼 수 있습니다', '수업한 날부터 ' + vDays_() + '일 동안 볼 수 있고, 그 뒤 지웁니다.']
+    ['본 기록이 학원에 남습니다', '영상을 열고 닫은 때, 어디까지 얼마나 봤는지, 몇 번 열었는지, 중간에 멈춘 이유가 기록됩니다.'],
+    ['정해진 기간에만 볼 수 있습니다', '수업한 날부터 ' + vDays_() + '일 동안 볼 수 있고, 그 뒤 지웁니다. 2026년 12월 수업은 2027년 1월 31일까지 볼 수 있습니다.'],
+    ['영상은 독일에 있는 저장소에 보관합니다', 'BunnyWay(슬로베니아) 서비스를 이용합니다. 이름과 전화번호는 보내지 않지만, 영상을 볼 때의 접속 기록(IP 주소, 시각, 브라우저)은 그 서비스에 남을 수 있습니다.']
   ], 끝: '동의하면 동의한 때와 이 글이 함께 기록됩니다.', 확인: '위 내용을 읽었고 동의합니다' };
   n.지문 = 'h' + vSha_(n.판 + '\n' + vNoteTxt_(n)).slice(0, 12); return (P_REQ.vnote = n);
+}
+/* 신청할 때 받는 개인정보 동의(12-29) ── 처리방침 시행일 전에 쓰는 22기 때문에 신청 화면에서 따로 받음. 그 뒤에도 그대로 받음
+ * 동의한 글은 영상_동의 탭에 판 「신청n」 으로 남음(보기 전 안내의 동의와는 따로) */
+var V_JOIN_NO = '신청1';
+function vJoin_() {
+  var n = { 판: V_JOIN_NO, 제목: '개인정보 수집 · 이용 안내', 줄들: [
+    ['쓰는 곳', '학생 본인 확인과 수업 영상 보여 주기'],
+    ['받는 정보', '카카오 회원번호(알아볼 수 없게 바꿔 보관), 전화번호(학원 기록과 같은지만 보고 뒤 네 자리만 보관), 이름, 학교, 학년, 영상을 본 기록'],
+    ['보관 기간', '수강이 끝난 날부터 3년. 그 전이라도 지워 달라고 하면 바로 지웁니다.'],
+    ['영상을 보관하는 곳', 'BunnyWay(슬로베니아) 서비스의 독일 저장소. 이름과 전화번호는 보내지 않습니다.'],
+    ['동의하지 않아도 됩니다', '수업은 그대로 들을 수 있습니다. 영상이 필요하면 학원에 말씀해 주세요.']
+  ], 끝: '', 확인: '만 14세 이상이고, 위 내용에 동의합니다' };
+  n.지문 = 'h' + vSha_(n.판 + '\n' + vNoteTxt_(n)).slice(0, 12); return n;
 }
 function vNoteTxt_(n) { return [n.제목].concat(n.줄들.map(function (x) { return x[0] + ' — ' + x[1]; }), n.끝, n.확인).join('\n'); }
 /* '' = 지금 글에 동의함 · 'old' = 옛 글에만 동의함 · 'new' = 처음. 학생과 카카오 계정이 둘 다 맞아야 함(계정을 바꿔 승인하면 다시 물음) */
 function vAgreed_(who) {
-  var n = vNote_(), L = pRowsT_(V_AGR).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['카카오해시']) === who.k; });
+  var n = vNote_(), L = pRowsT_(V_AGR).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['카카오해시']) === who.k && !/^신청/.test(String(r['판'])); });
   return L.some(function (r) { return String(r['판']) === n.판 && String(r['지문']) === n.지문; }) ? '' : L.length ? 'old' : 'new';
 }
 /* 화면이 보여 준 글의 판 · 지문을 함께 받음 — 그 사이 글이 바뀌었으면 남기지 않고 새 글을 돌려줌 */
@@ -347,6 +374,7 @@ function vAccSet_(b, me) {
   var id = str_(b.id, 16), to = str_(b.상태, 4), code = str_(b.학생코드, 40), 뒤 = str_(b.뒷번호, 4);
   if (!/^[0-9a-f]{16}$/.test(id) || V_ST.indexOf(to) < 1) return { ok: false, error: 'bad' };
   if (to === '승인' && (!pIn_(vStu_(code)) || !/^\d{4}$/.test(뒤))) return { ok: false, error: 뒤 && /^\d{4}$/.test(뒤) ? 'student' : 'tail' };
+  if (to === '승인' && vFirst_() && !vFirstIn_(vStu_(code))) return { ok: false, error: 'first' };
   return vLocked_(function () {
     P_REQ.rows[V_ACC] = null; var L = pRowsT_(V_ACC), at = [], 겹 = false;
     L.forEach(function (r, i) { var 내 = String(r['카카오해시']).slice(0, 16) === id; if (내) at.push(i); else if (to === '승인' && r['상태'] === '승인' && String(r['학생코드']) === code) 겹 = true; });

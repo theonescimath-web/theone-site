@@ -29,10 +29,12 @@
   <section class="tx-lg" id="v-apply" hidden>
     <h1>처음 오셨네요</h1>
     <p class="sub">학원에 등록된 학생 이름과 학교를 적어 주세요.</p>
+    <p class="sub" id="v-first" hidden>지금은 울산과고 22기 학생만 신청할 수 있습니다.</p>
     <form id="v-form" novalidate>
       <label class="tx-v-fd">학생 이름<input name="name" autocomplete="name" maxlength="20" required></label>
       <label class="tx-v-fd">학교<input name="school" maxlength="30" placeholder="예) 더원중" required></label>
       <label class="tx-v-fd">학년<select name="grade" required><option value="">고르기</option><option>초4</option><option>초5</option><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option></select></label>
+      <div class="tx-v-agree" id="v-join"><h2 id="v-jn-h"></h2><ol id="v-jn-list"></ol><p class="tx-v-note">자세한 내용은 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 있습니다.</p><label class="ck"><input type="checkbox" name="join" id="v-jn-ck"><span id="v-jn-t"></span></label></div>
       <p class="sub" id="v-amsg" role="status" style="color:var(--tx-bad);font-weight:700"></p>
       <button class="tx-btn tx-pri" style="width:100%">신청하기</button>
     </form>
@@ -76,12 +78,13 @@
   const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : "", drop = () => { LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { LS.set("v_token", t); LS.set("v_exp", String(Date.now() + s * 1000)); };
   const TXT = {                                                      // 서버가 준 까닭 → 학생에게 보이는 말
     absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
-    closed: ["볼 수 있는 기간이 지났습니다", "영상은 수업한 날부터 30일 동안만 볼 수 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
+    closed: ["볼 수 있는 기간이 지났습니다", "영상마다 볼 수 있는 기간이 정해져 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
     other: ["다른 기기에서 영상을 열어 여기서는 멈췄습니다", "한 번에 한 기기에서만 볼 수 있습니다."], mark: ["이름 표시가 보이지 않아 멈췄습니다", "화면을 바꾸는 확장 프로그램을 끄고 다시 열어 주세요."],
     agree: ["안내 글이 바뀌어 영상을 멈췄습니다", "다시 열면 바뀐 글이 나옵니다. 보던 곳부터 이어집니다."], refuse: ["동의하지 않아 영상을 열지 않았습니다", "보고 싶을 때 영상을 다시 누르면 안내 글이 나옵니다."],
     view: ["영상이 멈췄습니다", "다시 열면 보던 곳부터 이어집니다."], net: ["연결이 끊겨 멈췄습니다", "인터넷을 확인하고 다시 열어 주세요."], load: ["영상을 불러오지 못했습니다", "다시 열어 보고, 계속 안 되면 학원에 말씀해 주세요."], maint: ["잠시 점검 중입니다", "조금 뒤 다시 열어 주세요."] };
   const LOGIN = { session: "로그인이 끝났습니다. 다시 로그인해 주세요.", blocked: "사용할 수 없는 계정입니다. 학원에 문의해 주세요.", gone: "재원 중인 학생만 볼 수 있습니다. 학원에 문의해 주세요.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.", busy: "지금은 이용하는 분이 많습니다. 잠시 뒤 다시 눌러 주세요.",
-    expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", vod_off: "수업 영상은 준비 중입니다.", not_ready: "수업 영상은 준비 중입니다." };
+    expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", vod_off: "수업 영상은 준비 중입니다.", not_ready: "수업 영상은 준비 중입니다.",
+    first: "지금은 울산과고 22기 학생만 신청할 수 있습니다. 22기 학생이면 이름과 학교를 학원에 등록한 대로 적어 주세요.", join: "안내 글을 다시 읽어 주세요. 카카오 로그인부터 다시 하면 새 글이 나옵니다." };
   const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
   const ask = (action, d) => apiPost(Object.assign({ action, token: token() }, d || {}), 40000);
   let cur = null, ticket = null, 여는중 = false;
@@ -106,12 +109,14 @@
     if (q.get("error")) { $("v-lmsg").textContent = "카카오 로그인을 취소했습니다."; return; } if (!want || q.get("state") !== want) { $("v-lmsg").textContent = LOGIN.kakao; return; }
     const k = $("v-kakao"); k.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_login", { code: q.get("code") || "" }); } catch (e) { r = { error: "busy" }; } k.removeAttribute("aria-busy");
     if (r.ok) { keep(r.token, r.ttl - 60); return load(); }
-    if (r.error === "need_apply") { ticket = r.ticket; show("apply"); $("v-form").elements.name.focus(); return; } if (r.error === "pending") return wait(r.name); $("v-lmsg").textContent = LOGIN[r.error] || LOGIN.kakao;
+    if (r.error === "need_apply") { ticket = r.ticket; join(r); show("apply"); $("v-form").elements.name.focus(); return; } if (r.error === "pending") return wait(r.name); $("v-lmsg").textContent = LOGIN[r.error] || LOGIN.kakao;
   }
+  let jn = null;                                                      // 신청할 때의 개인정보 안내 — 글은 서버가 줌(vod.gs vJoin_)
+  function join(r) { jn = r.글; $("v-first").hidden = !r.먼저; $("v-jn-h").textContent = jn.제목; $("v-jn-list").replaceChildren(...jn.줄들.map(x => { const li = el("li"); li.append(el("b", "", x[0]), el("span", "", x[1])); return li; })); $("v-jn-t").textContent = jn.확인; $("v-jn-ck").checked = false; }
   function wait(n) { $("v-wtxt").textContent = (n ? n + " 학생의 " : "") + "신청을 받았습니다. 학원에서 확인하면 볼 수 있습니다. 확인이 끝난 뒤 다시 로그인해 주세요."; show("wait"); }
   $("v-again").onclick = () => out(); $("v-out").onclick = () => { ask("vod_logout").catch(() => {}); out(); };
   $("v-form").onsubmit = async e => {
-    e.preventDefault(); const f = e.target.elements, d = { ticket, name: f.name.value.trim(), school: f.school.value.trim(), grade: f.grade.value }, b = e.target.querySelector("button"); if (d.name.length < 2 || !d.school || !d.grade) { $("v-amsg").textContent = "이름과 학교, 학년을 모두 적어 주세요."; return; }
+    e.preventDefault(); const f = e.target.elements, d = { ticket, name: f.name.value.trim(), school: f.school.value.trim(), grade: f.grade.value, 동의: f.join.checked, 지문: jn ? jn.지문 : "" }, b = e.target.querySelector("button"); if (d.name.length < 2 || !d.school || !d.grade) { $("v-amsg").textContent = "이름과 학교, 학년을 모두 적어 주세요."; return; } if (!d.동의) { $("v-amsg").textContent = "안내를 읽고 동의에 표시해 주세요."; return; }
     b.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_apply", d); } catch (x) { r = { error: "busy" }; } b.removeAttribute("aria-busy"); if (r.ok) { ticket = null; return wait(d.name); } if (r.error === "expired") return out("expired"); $("v-amsg").textContent = LOGIN[r.error] || "보내지 못했습니다. 다시 눌러 주세요.";
   };
 
@@ -126,7 +131,7 @@
       else { b.type = "button"; b.dataset.id = x.강의ID; b.onclick = () => open(x.강의ID); if (x.본곳 > 5 && x.길이초) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = Math.min(100, x.본곳 / x.길이초 * 100) + "%"; w.append(i); T.append(el("small", "", mmss(x.본곳) + "까지 봄"), w); } if (cur && cur.id === x.강의ID) b.setAttribute("aria-current", "true"); }
       b.append(D, T, el("span", "e", x.닫힘 ? "" : (x.길이초 ? mmss(x.길이초) + " · " : "") + (x.남은날 < 1 ? "오늘까지" : x.남은날 + "일 남음"))); li.append(b); $("v-list").append(li);
     });
-    $("v-note").textContent = "영상은 수업한 날부터 30일 동안 볼 수 있습니다."; $("v-note").hidden = !r.강의.length;
+    $("v-note").textContent = "영상은 수업한 날부터 30일 동안 볼 수 있습니다. 2026년 12월 수업은 2027년 1월 31일까지입니다."; $("v-note").hidden = !r.강의.length;
   }
 
   /* ── 보기 전 안내와 동의 ── 글은 서버가 줌(vod.gs vNote_). 여기서 숨기거나 건너뛰어도 동의한 줄이 없으면 서버가 주소를 주지 않음 */
