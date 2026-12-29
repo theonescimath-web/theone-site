@@ -175,11 +175,18 @@ function vAtt_() {                                                       // {'�
 function vKeys_(d) { return (Array.isArray(d.반들) ? d.반들 : []).map(tBanKey_).filter(String); }
 /* '' = 열림 · absent = 결석 · unsaved = 아직 저장 안 함 · not found = 이 학생의 수업이 아님. 헷갈리면 닫음
  * 반 이름이 바뀌면 옛 이름의 「출석」 과 새 이름의 「결석」 이 함께 남을 수 있음 → 강의의 반이 지금 출석부에 없는 이름이면 그날 다른 줄의 결석도 봄 */
+/* 출석 없이 열기(12-29 원장님 「일단 이번주꺼만 올려놓고서 다 열자」) ── 강의마다 원장 · 실장이 켜는 표시(d.모두). 출결 자료는 만들지도 바꾸지도 않음
+ * 이 표시가 켜진 강의는 출석을 저장하지 않아도 그 반 학생 모두에게 열림. 「결석」 으로 저장된 학생은 그대로 막힘
+ * 듣는 수업은 V_ALL 안의 것뿐: 표시가 남아 있어도 날짜나 반이 벗어나면 평소 규칙(1월 4일 수업부터) */
+var V_ALL = { 부터: '2026-12-28', 까지: '2027-01-03', 반: /^22기/ };
+function vAllOk_(d) { var L = Array.isArray(d.반들) ? d.반들 : [], t = String(d.날짜 || ''); return V_DAY.test(t) && t >= V_ALL.부터 && t <= V_ALL.까지 && L.length > 0 && L.every(function (b) { return V_ALL.반.test(String(b).trim()); }); }
+function vAll_(d) { return d.모두 === true && vAllOk_(d); }
 function vDoor_(d, sc, bans) {
   var K = vKeys_(d), A = vAtt_(), 값 = [], 빈 = false, 속 = false;
   K.forEach(function (k) { var m = A[d.날짜 + '|' + k], 내 = bans.indexOf(k) >= 0; if (내) 속 = true; if (m && m[sc] !== undefined) 값.push(m[sc]); else if (내 && !m) 빈 = true; });
   if (값.indexOf('결석') >= 0) return 'absent';
-  if (값.length && vOldAbs_(d)[sc]) return 'absent';
+  var 모두 = vAll_(d); if ((값.length || 모두) && vOldAbs_(d)[sc]) return 'absent';
+  if (모두) return 속 || 값.length ? '' : 'not found';
   if (값.length) return !빈 && 값.every(function (x) { return V_OPEN[x] === 1; }) ? '' : 'unsaved';      // 두 반을 이은 수업은 두 반 다 저장돼야 열림
   return 속 && 빈 ? 'unsaved' : 'not found';                             // 그 반은 저장됐는데 이 학생만 없으면(뒤에 들어온 학생) 이 학생의 수업이 아님
 }
@@ -326,7 +333,7 @@ function vKnown_() {                                                     // 올�
   var m = {}; Object.keys(vT_()).forEach(function (k) { m[k] = 1; }); Object.keys(vAtt_()).forEach(function (x) { m[x.slice(11)] = 1; }); return m;
 }
 function vNow_(d) { var a = vMs_(d.날짜); return !isNaN(a) && a <= Date.now() && Date.now() < vEndMs_(d); }
-function vUnsaved_(d) { var A = vAtt_(), T = vT_(); return (d.반들 || []).filter(function (b) { var k = tBanKey_(b); return T[k] && !A[d.날짜 + '|' + k]; }); }
+function vUnsaved_(d) { if (vAll_(d)) return []; var A = vAtt_(), T = vT_(); return (d.반들 || []).filter(function (b) { var k = tBanKey_(b); return T[k] && !A[d.날짜 + '|' + k]; }); }
 /* 출석부에 없는 반 이름(이름이 바뀐 반) — 저장된 출석이 없거나, 새 이름으로 결석이 적힌 학생이 있으면 다시 골라야 함 */
 function vStale_(d) { var A = vAtt_(), T = vT_(), 옛 = vOldAbs_(d); return (d.반들 || []).filter(function (b) { var k = tBanKey_(b), m = A[d.날짜 + '|' + k]; return !T[k] && (!m || Object.keys(m).some(function (c) { return 옛[c]; })); }); }
 /* 저장을 안 해서 영상이 닫혀 있는 수업 — 선생님은 자기 반만, 원장님 · 실장님은 모두 */
@@ -346,10 +353,10 @@ function vAdm_() {
   }).reverse();
   var 본 = {}; pRowsT_(V_SEEN).forEach(function (r) { 본[r['강의ID']] = (본[r['강의ID']] || 0) + 1; });
   var 강의 = fRows_('vod').map(function (x) {
-    var d = x.doc, n = { 열림: 0, 결석: 0 }, 있 = {}; vKeys_(d).forEach(function (k) { var m = A[d.날짜 + '|' + k] || {}; Object.keys(m).forEach(function (c) { 있[c] = 1; }); });
+    var d = x.doc, n = { 열림: 0, 결석: 0 }, 있 = {}; vKeys_(d).forEach(function (k) { var m = A[d.날짜 + '|' + k] || {}; Object.keys(m).forEach(function (c) { 있[c] = 1; }); if (vAll_(d)) (반학생[k] || []).forEach(function (c) { 있[c] = 1; }); });
     Object.keys(있).forEach(function (c) { var w = vDoor_(d, c, 학반[c] || []); if (!w) n.열림++; if (w === 'absent') n.결석++; });
     var 없 = 0; vKeys_(d).forEach(function (k) { var m = A[d.날짜 + '|' + k]; if (m) (반학생[k] || []).forEach(function (c) { if (!있[c]) { 있[c] = 1; 없++; } }); });      // 저장할 때 명단에 없던 학생
-    return { 강의ID: x.id, 제목: d.제목, 반들: d.반들, 날짜: d.날짜, 시작: d.시작 || '', 상태: d.상태, 숨김: !!d.숨김, 길이초: Number(d.길이초) || 0, 기간: vNow_(d), 저장안함: vUnsaved_(d), 모르는반: vStale_(d),
+    return { 강의ID: x.id, 제목: d.제목, 반들: d.반들, 날짜: d.날짜, 시작: d.시작 || '', 상태: d.상태, 숨김: !!d.숨김, 모두: vAll_(d), 모두됨: vAllOk_(d), 길이초: Number(d.길이초) || 0, 기간: vNow_(d), 저장안함: vUnsaved_(d), 모르는반: vStale_(d),
       정산없음: (d.반들 || []).filter(function (b) { var k = tBanKey_(b); return T[k] && !(F[k] && F[k].length); }), 줄없음: 없, 열림: n.열림, 결석: n.결석, 본사람: 본[x.id] || 0 };
   });
   강의.sort(function (a, b) { return a.날짜 + a.시작 < b.날짜 + b.시작 ? 1 : -1; });
@@ -399,7 +406,7 @@ function vUpStart_(b, me) {
     return Object.assign({ ok: true, 강의ID: 옛.강의ID }, bSign_(c, vParts_(옛)[0].영상키));
   }
   var w = vWhen_(b); if (w.error) return { ok: false, error: w.error };
-  if (vMs_(w.날짜) + (c.days + 1) * 864e5 <= Date.now()) return { ok: false, error: 'old' };
+  if (vEndMs_({ 날짜: w.날짜 }) <= Date.now()) return { ok: false, error: 'old' };
   var 겹 = fRows_('vod').some(function (x) { return !x.doc.숨김 && x.doc.상태 !== '실패' && x.doc.날짜 === w.날짜 && vKeys_(x.doc).some(function (k) { return w.반들.map(tBanKey_).indexOf(k) >= 0; }); }); if (겹 && b.겹침 !== true) return { ok: false, error: 'dup' };
   var id = 'L' + w.날짜.replace(/-/g, '') + '_M' + pRandom_().slice(0, 8), 키 = bNew_(c, id); if (!키) return { ok: false, error: 'service' };        // Bunny 에는 강의 번호만 보냄(반 · 이름 없음)
   var 제목 = str_(b.제목, 80) || w.반들.join(' · '), res = vLocked_(function () {
@@ -426,7 +433,8 @@ function vSet_(b, me) {
   return vLocked_(function () {
     var T = fOpen_('vod'), d = fDocAt_(T, id); if (!d) return { ok: false, error: 'not found' };
     if (q.숨김 !== undefined) d.숨김 = q.숨김 === true; if (q.제목 !== undefined) d.제목 = str_(q.제목, 80) || d.제목;
-    if (q.반들 !== undefined || q.날짜 !== undefined) { var w = vWhen_({ 반들: q.반들 === undefined ? d.반들 : q.반들, 날짜: q.날짜 === undefined ? d.날짜 : q.날짜 }); if (w.error) return { ok: false, error: w.error }; d.반들 = w.반들; d.날짜 = w.날짜; }
+    if (q.반들 !== undefined || q.날짜 !== undefined) { var w = vWhen_({ 반들: q.반들 === undefined ? d.반들 : q.반들, 날짜: q.날짜 === undefined ? d.날짜 : q.날짜 }); if (w.error) return { ok: false, error: w.error }; d.반들 = w.반들; d.날짜 = w.날짜; if (d.모두 && !vAllOk_(d)) d.모두 = false; }
+    if (q.모두 !== undefined) { if (q.모두 === true && !vAllOk_(d)) return { ok: false, error: 'week' }; d.모두 = q.모두 === true; }
     fPut_(T, id, d, me.name, new Date()); fWrite_(T); fAudit_(me, '영상 고침', 'vod/' + id, Object.keys(q).map(function (k) { return k + ' ' + str_(Array.isArray(q[k]) ? q[k].join(',') : q[k], 60); }).join(' · ')); return { ok: true };
   });
 }
