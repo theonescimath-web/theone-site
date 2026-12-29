@@ -563,21 +563,26 @@ html,body{overscroll-behavior-y:contain}
 
   async function home() {                                   // 다시 열기·새로고침: 서버에서 처음 자료
     const t = token(); if (!t) { show("login"); return; }
-    const g = S.gen = (S.gen || 0) + 1;
+    const g = S.gen = (S.gen || 0) + 1, done = okNow();
     show("main"); $("t-who").textContent = "불러오는 중…"; $("t-classes").replaceChildren(el("p", "불러오는 중…", "empty"));
     try {
       const r = await apiPost({ action: "teacher_boot", token: t }, 40000);
       if (g !== S.gen) return;                              // 그 사이 로그아웃했으면 열지 않음
       if (!r.ok) { if (!bad(r)) $("t-who").textContent = ERR[r.error] || "불러오지 못했습니다."; return; }
-      useBoot(r);
+      useBoot(r, done);
     } catch (e) { if (g === S.gen) $("t-who").textContent = "불러오지 못했습니다. 새로고침해 주세요."; }
   }
   /* 12-03 원장님 「로그인 뒤 불러오는 중 한참」: 첫 응답 = 오늘 요일 반 명단 + 오늘 출결 + 볼 반 이름(명단 없이)만 → 바로 그림.
    * 나머지 반 명단·14일치는 뒤에서 몇 묶음(teacher_more)으로 받아 채움(오늘 반 먼저). 다 받기 전에 그 반을 누르면 그 반만 먼저 받음. */
   const CHUNK = 20;
   const ready = (c, d) => !!c && (c.full || (!!c.s && d === S.boot.today));
-  function useBoot(r) {
+  /* 12-29 저장이 끝난 반·날짜(보낸 차례 번호와 함께). 새로 받으면 지워서 받은 값을 씀 — 안 지우면 저장한 기록이 「모두 출석」으로 보임 */
+  const okNow = () => { const o = {}; Object.keys(Q).forEach(k => { if (Q[k].state === "ok") o[k] = Q[k].no; }); return o; };
+  function useBoot(r, done) {
     if (!r || !r.ok) return home();
+    done = done || okNow();
+    Object.keys(done).forEach(k => { if (Q[k] && Q[k].state === "ok" && Q[k].no === done[k]) delete Q[k]; });
+    const rolled = !!S.boot && r.today !== S.boot.today && S.date === S.boot.today;     // 켜 둔 채 날이 바뀜 → 오늘 반 목록으로
     S.gen = (S.gen || 0) + 1;
     const w = mark(r.me); if (S.w && S.w !== w) { Object.keys(Q).forEach(k => delete Q[k]); S.ban = ""; }   // 다른 선생님
     S.tok = token(); S.w = w;
@@ -598,12 +603,14 @@ html,body{overscroll-behavior-y:contain}
     if ($("t-admin").hidden) ADM.reset();   // 12-04 학부모 공지·면접 피드백(notice.html) — 서버도 역할 확인   // 수강 상담 기록(counsel.html)은 원장·실장만 — 서버도 역할 확인
     const d = $("t-date"); d.max = r.today;
     if (r.viewDays) d.min = new Date(Date.parse(r.today + "T00:00:00Z") - r.viewDays * 86400000).toISOString().slice(0, 10); else d.removeAttribute("min");
-    if (!S.date || S.date > r.today) S.date = r.today;
+    if (rolled || !S.date || S.date > r.today) S.date = r.today;
     d.value = S.date; viewSave();
-    const at = navAt(); if (!S.ban && at.t === "ban") S.ban = at.ban;   // 새로고침: 보던 반
+    let at = navAt();
+    if (rolled) { S.ban = ""; if (at.t === "ban") { navSet("list"); NAV.skip = null; if (at.n > 0) history.back(); at = { t: "list" }; } }   // 어제 연 반은 닫고 오늘 목록으로
+    if (!S.ban && at.t === "ban") S.ban = at.ban;            // 새로고침: 보던 반
     outboxLoad();
     // 받은 자료 위에 아직 안 보낸 저장을 다시 얹음(화면이 내가 누른 값을 보이게)
-    Object.values(Q).forEach(q => { const rows = q.next || q.failed || q.sending; if (rows) applyLocal(q.ban, q.date, rows); });
+    Object.values(Q).forEach(q => { const rows = q.next || q.failed || q.sending || q.sent; if (rows) applyLocal(q.ban, q.date, rows); if (q.last && S.by[key(q.ban)]) S.by[key(q.ban)].l[q.date] = q.last; });
     drawClasses();
     if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; openView(false); $("t-bar").hidden = true; }
     if (at.t === "out" && r.me.out) { if (!OUTON) outMode(true); navSet("out"); }
@@ -614,9 +621,10 @@ html,body{overscroll-behavior-y:contain}
   }
   /* 반 여러 개의 명단 + 14일 출결을 받아 붙임. 내가 저장한(줄에 있는) 반·날짜는 받은 값으로 덮지 않음 */
   async function fetchMore(bans) {
-    const t = token(); if (!t) throw new Error("session");
+    const t = token(), g = S.gen; if (!t) throw new Error("session");
     const r = await apiPost({ action: "teacher_more", token: t, bans }, 40000);
     if (t !== S.tok) throw new Error("session");            // 그 사이 로그아웃 · 다른 로그인
+    if (g !== S.gen) throw new Error("old");                // 그 사이 새로고침 → 옛 답이라 버림
     if (!r || !r.ok) { if (r && r.error === "session") bad(r); throw new Error((r && r.error) || "bad"); }
     Object.assign(S.people, r.people || {}); Object.assign(S.sg, r.sg || {});
     (r.classes || []).forEach(x => {
@@ -679,17 +687,17 @@ html,body{overscroll-behavior-y:contain}
     sheetHead(ban, d); say("t-last", ""); $("t-ro").hidden = true;
     $("t-list").replaceChildren(el("p", inBoot(d) ? "이 반 불러오는 중…" : "지난 기록 불러오는 중…", "empty")); counts(); syncUI();
     const t = token(); if (!t) { lock(ERR.session); return; }
-    const want = qk(ban, d); S.loading = want;
+    const want = qk(ban, d), g = S.gen; S.loading = want;
     if (inBoot(d)) {
       try { await fetchMore([ban]); }
-      catch (e) { if (S.loading === want && e.message !== "session") $("t-list").replaceChildren(el("p", (ERR[e.message] || "불러오지 못했습니다.") + " 반을 다시 눌러 주세요.", "empty")); return; }
+      catch (e) { if (S.loading === want && e.message !== "session" && e.message !== "old") $("t-list").replaceChildren(el("p", (ERR[e.message] || "불러오지 못했습니다.") + " 반을 다시 눌러 주세요.", "empty")); return; }
       drawClassesMarks();
       if (S.ban === ban && S.date === d) drawRoster(c, d);
       return;
     }
     try {
       const r = await apiPost({ action: "teacher_roster", token: t, ban, date: d }, 40000);
-      if (t !== S.tok) return;
+      if (t !== S.tok || g !== S.gen) return;
       if (!r.ok) { if (!bad(r) && S.loading === want) $("t-list").replaceChildren(el("p", ERR[r.error] || "불러오지 못했습니다.", "empty")); return; }
       const recs = {}; Object.keys(r.recs || {}).forEach(k => { recs[k] = [r.recs[k].s, r.recs[k].m]; });
       (r.students || []).forEach(s => { S.people[s.c] = s.n; if (s.g) S.sg[s.c] = s.g; if (s.x && !recs[s.c]) recs[s.c] = ["", ""]; });
@@ -698,7 +706,7 @@ html,body{overscroll-behavior-y:contain}
       if (r.last && !c.l[d]) c.l[d] = [r.last.by, r.last.at];
       c.got[d] = 1;
       if (S.ban === ban && S.date === d) drawRoster(c, d);
-    } catch (e) { if (S.loading === want) $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
+    } catch (e) { if (S.loading === want && g === S.gen) $("t-list").replaceChildren(el("p", "연결이 늦습니다. 새로고침해 주세요.", "empty")); }
   }
   function sheetHead(ban, d) { const p = banParts(ban), h = $("t-sheet-h"); h.title = ban; h.replaceChildren(document.createTextNode(p.base || ban)); h.append(el("small", [d.slice(0, 4) !== S.boot.today.slice(0, 4) ? d : d.slice(5).replace("-", "/") + "(" + DAYS[new Date(d + "T00:00:00").getDay()] + ")", sched(ban, "").days.join(" "), p.tc.map(x => x + "T").join(" + ")].filter(Boolean).join(" · "))); }
   function drawRoster(c, d) {
@@ -762,16 +770,32 @@ html,body{overscroll-behavior-y:contain}
     const recs = {}; rows.forEach(x => { recs[x.c] = [x.s, x.m]; });
     c.r[d] = recs; c.got[d] = 1;
   }
+  const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const dayKo = d => (+d.slice(5, 7)) + "월 " + (+d.slice(8)) + "일(" + DAYS[new Date(d + "T00:00:00").getDay()] + ")";
+  /* 12-29 켜 둔 채 날이 바뀌었으면 새로 받아 오늘로. 고치는 중 · 보내는 중 · 자료 출력 중에는 건드리지 않음. back = 화면을 다시 켬(반을 열어 둔 채여도 옮김) */
+  function dayCheck(back) {
+    if (!S.boot || $("t-main").hidden || kst() <= S.boot.today || S.dirty || OUTON || (S.ban && !back) || !token()) return;
+    if (Object.values(Q).some(q => q.running || q.next)) return;
+    home();
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) dayCheck(true); });
+  setInterval(() => { if (!document.hidden) dayCheck(false); }, 60000);
   $("t-save").onclick = () => {
     if (!S.view || !S.view.canEdit) return;
+    const now = kst() > S.boot.today ? kst() : S.boot.today;
+    if (S.view.date !== now && S.asked !== qk(S.view.ban, S.view.date)) {       // 오늘이 아닌 날은 한 번 물음
+      if (!confirm("오늘은 " + dayKo(now) + "입니다.\n" + dayKo(S.view.date) + " 출석으로 저장할까요?")) return;
+      S.asked = qk(S.view.ban, S.view.date);
+    }
     const v = S.view, rows = v.codes.map(k => ({ c: k, s: S.marks[k].s, m: (S.marks[k].m || "").trim() }));
     applyLocal(v.ban, v.date, rows);
     S.dirty = false; $("t-list").querySelectorAll(".st.ch").forEach(x => x.classList.remove("ch"));
     send(v.ban, v.date, rows);
   };
+  const SEQ = { n: 1 };
   function send(ban, d, rows) {
     const k = qk(ban, d), q = Q[k] || (Q[k] = { ban, date: d, next: null, running: false, state: "", err: "", failed: null, sending: null });
-    q.next = rows; q.state = "sending"; q.err = ""; q.failed = null;
+    q.next = rows; q.no = SEQ.n++; q.state = "sending"; q.err = ""; q.failed = null;
     outboxSave(); syncUI(); pump(k);
   }
   async function pump(k) {
@@ -787,7 +811,7 @@ html,body{overscroll-behavior-y:contain}
     if (q.next) { pump(k); return; }                         // 그 사이 다시 누른 저장 → 이어서(순서 지킴)
     if (err) { q.state = "fail"; q.err = err; q.failed = rows; if (err === "session") dropToken(); }
     else {
-      q.state = "ok"; q.failed = null;
+      q.state = "ok"; q.failed = null; q.sent = rows; q.last = last ? [last.by, last.at] : null;
       const c = S.by[key(q.ban)]; if (c && last) c.l[q.date] = [last.by, last.at];
       if (S.view && qk(S.view.ban, S.view.date) === k && last) say("t-last", "마지막 저장: " + last.by + " · " + last.at);
     }
@@ -1105,7 +1129,7 @@ html,body{overscroll-behavior-y:contain}
   const q = new URLSearchParams(location.search);
   const viaLogin = q.get("login") === "1" && !q.get("code") && !q.get("error");      // login.html 에서 옴
   if (viaLogin) history.replaceState(null, "", location.pathname);                 // 주소에서 바로 지움 → 뒤로 · 새로고침에 다시 안 보냄
-  window.addEventListener("pageshow", e => { if (e.persisted) { leaving = false; say("t-msg", ""); sync(); } });
+  window.addEventListener("pageshow", e => { if (e.persisted) { leaving = false; say("t-msg", ""); sync(); dayCheck(true); } });
   $("t-kakao").disabled = true;
   loadCfg().then(c => { if (kakaoReady(c)) { $("t-kakao").disabled = false; if (viaLogin && !$("t-login").hidden) { say("t-msg", "카카오로 이동하는 중…"); $("t-kakao").click(); } } else say("t-msg", ERR.not_ready); });
   if (q.get("code") || q.get("error")) { show("login"); fromKakao(q); }
