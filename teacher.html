@@ -499,7 +499,10 @@ html,body{overscroll-behavior-y:contain}
     "토 고3 생명(최유하T)": "20:00~21:30", "토 고3 화학(최유하T)": "21:30~23:00",
     "토일 특목반 공수1심화(편창호T)": "17:00~19:30", "토일 특목반 대수심화(편창호T)": "19:30~22:00",
     "일 중등물리(손성희T)": "14:00~16:00", "일 중등화학(손성희T)": "16:00~18:00", "일 통합과학(최유하T)": "17:00~20:00", "일 중등물화심화(손성희T)": "18:00~21:00",
-    "일 고2 물리(김창옥T)": "20:00~21:30", "일 고3 생명(최유하T)": "20:00~21:30", "일 고3 화학(최유하T)": "21:30~23:00"
+    "일 고2 물리(김창옥T)": "20:00~21:30", "일 고3 생명(최유하T)": "20:00~21:30", "일 고3 화학(최유하T)": "21:30~23:00",
+    /* 12-29 원장님 「넣어」: 시간표에 없어 「출석부」 시트 첫 줄의 시간을 적은 다섯 반. 요일마다 다르면 줄을 나눔 */
+    "월 고2 화학(최유하T)": "21:00~23:00", "월금 중등3-1기본(채소원T)": "월 20:00~22:00\n금 16:30~18:30", "토 공수응용(이기탁T)": "16:00~18:30",
+    "일 중등1-2내신특강(손성희T)": "09:30~11:30", "일 중등2-2내신특강(손성희T)": "11:30~13:30"
   }, BAN_K = {};
   Object.keys(BAN_S).forEach(b => { BAN_K[key(b)] = BAN_S[b]; });
   /* 요일 = 반 이름에서. 시간 = data.js 에서 딱 하나 맞는 반이 있을 때만(이름 같고 요일 안 어긋나고, 둘 이상이면 괄호 선생님으로 한 번 더 거름) — 없으면 요일만으로 정렬 */
@@ -512,7 +515,7 @@ html,body{overscroll-behavior-y:contain}
       return { days, t: days.includes(day) ? timeFor(BAN_T[kb], day) : "" };
     }
     const own = BAN_K[key(ban)];
-    if (own && days.length) return { days, t: days.includes(day) ? own : "" };
+    if (own && days.length) return { days, t: days.includes(day) ? timeFor(own, day) : "" };
     const all = (typeof CLASSES !== "undefined" && Array.isArray(CLASSES)) ? CLASSES : [];
     let cand = all.filter(c => { const kn = key(c.n); return kn === kb || kn === kb + "내신"; })
                   .filter(c => !days.length || days.some(d => expandDays(c.d).includes(d)));

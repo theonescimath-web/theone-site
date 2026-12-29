@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/tx.css?v=1229a">
-<link rel="stylesheet" href="css/vod.css?v=2">
+<link rel="stylesheet" href="css/vod.css?v=3">
 <!-- 이 쪽에서만 상담용 단추를 뺌(12-29 원장님). 홈페이지의 다른 쪽은 그대로 -->
 <style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
 <!-- 수업 영상 보기 — 학생 전용(12-28 셋째 판). 학생 본인 카카오 + 학원 승인. 볼 수 있는지는 모두 서버(vod.gs)가 정하고, 이 쪽은 받은 것만 그림.
@@ -50,6 +50,17 @@
       <p class="tx-v-note">화질은 영상 오른쪽 아래 점 세 개(•••)를 누르고 Quality 에서 1080p · 720p · 360p 로 바꿀 수 있습니다. 「자동」 이면 인터넷 빠르기에 맞춰 1080p 까지 올라갑니다.</p>
       <p class="tx-v-note">화면에 뜨는 이름과 번호는 영상이 밖으로 나갔을 때 찾기 위한 것입니다. 한 번에 한 기기에서만 볼 수 있습니다.</p>
     </section>
+    <section class="tx-v-agree" id="v-agree" aria-labelledby="v-ag-h" hidden>
+      <p class="chg" id="v-ag-chg" hidden>안내 글이 바뀌어 다시 여쭙니다.</p>
+      <h2 id="v-ag-h" tabindex="-1"></h2>
+      <ol id="v-ag-list"></ol>
+      <p class="tx-v-note" id="v-ag-end"></p>
+      <p class="tx-v-note">기록을 보관하는 기간은 <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 있습니다.</p>
+      <label class="ck"><input type="checkbox" id="v-ag-ck"><span id="v-ag-t"></span></label>
+      <p class="er" id="v-ag-m" role="status"></p>
+      <button type="button" class="tx-btn tx-pri" id="v-ag-ok" disabled>동의하고 보기</button>
+      <button type="button" class="tx-btn tx-line" id="v-ag-no">동의하지 않기</button>
+    </section>
     <ul class="tx-v-list" id="v-list"></ul>
     <p class="tx-v-note" id="v-note" hidden></p>
     <p class="tx-v-help">영상이 열리지 않으면 <a id="v-help" target="_blank" rel="noopener">카카오톡 채널</a>로 학원에 알려 주세요.</p>
@@ -65,8 +76,9 @@
   const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : "", drop = () => { LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { LS.set("v_token", t); LS.set("v_exp", String(Date.now() + s * 1000)); };
   const TXT = {                                                      // 서버가 준 까닭 → 학생에게 보이는 말
     absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
-    closed: ["볼 수 있는 기간이 지났습니다", "영상은 수업 뒤 한 달 동안만 볼 수 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
+    closed: ["볼 수 있는 기간이 지났습니다", "영상은 수업한 날부터 30일 동안만 볼 수 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
     other: ["다른 기기에서 영상을 열어 여기서는 멈췄습니다", "한 번에 한 기기에서만 볼 수 있습니다."], mark: ["이름 표시가 보이지 않아 멈췄습니다", "화면을 바꾸는 확장 프로그램을 끄고 다시 열어 주세요."],
+    agree: ["안내 글이 바뀌어 영상을 멈췄습니다", "다시 열면 바뀐 글이 나옵니다. 보던 곳부터 이어집니다."], refuse: ["동의하지 않아 영상을 열지 않았습니다", "보고 싶을 때 영상을 다시 누르면 안내 글이 나옵니다."],
     view: ["영상이 멈췄습니다", "다시 열면 보던 곳부터 이어집니다."], net: ["연결이 끊겨 멈췄습니다", "인터넷을 확인하고 다시 열어 주세요."], load: ["영상을 불러오지 못했습니다", "다시 열어 보고, 계속 안 되면 학원에 말씀해 주세요."], maint: ["잠시 점검 중입니다", "조금 뒤 다시 열어 주세요."] };
   const LOGIN = { session: "로그인이 끝났습니다. 다시 로그인해 주세요.", blocked: "사용할 수 없는 계정입니다. 학원에 문의해 주세요.", gone: "재원 중인 학생만 볼 수 있습니다. 학원에 문의해 주세요.", kakao: "카카오 로그인을 확인하지 못했습니다. 다시 눌러 주세요.", busy: "지금은 이용하는 분이 많습니다. 잠시 뒤 다시 눌러 주세요.",
     expired: "시간이 지났습니다. 카카오 로그인부터 다시 해 주세요.", maint: "잠시 점검 중입니다. 조금 뒤 다시 해 주세요.", vod_off: "수업 영상은 준비 중입니다.", not_ready: "수업 영상은 준비 중입니다." };
@@ -75,7 +87,7 @@
   let cur = null, ticket = null, 여는중 = false;
   const show = w => ["login", "apply", "wait", "main"].forEach(x => { $("v-" + x).hidden = x !== w; document.body.classList.toggle("v-in", w === "main"); });  // v-in = 로그인한 뒤: 머리의 「로그인」 을 숨김
   $("v-help").href = SITE.kakao;
-  function out(why) { stop(); drop(); show("login"); $("v-lmsg").textContent = why ? LOGIN[why] || "지금은 들어갈 수 없습니다. 잠시 뒤 다시 해 주세요." : ""; }
+  function out(why) { stop(); 접음(); drop(); show("login"); $("v-lmsg").textContent = why ? LOGIN[why] || "지금은 들어갈 수 없습니다. 잠시 뒤 다시 해 주세요." : ""; }
   const isLogin = c => ["session", "blocked", "gone", "vod_off", "not_ready"].includes(c);
   function say(code, again) {
     const m = $("v-msg"); m.replaceChildren(); m.hidden = !code; if (!code) return; const t = TXT[code] || ["지금은 열 수 없습니다", "조금 뒤 다시 해 주세요."]; m.append(el("b", "", t[0]), el("span", "", t[1]));
@@ -114,8 +126,23 @@
       else { b.type = "button"; b.dataset.id = x.강의ID; b.onclick = () => open(x.강의ID); if (x.본곳 > 5 && x.길이초) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = Math.min(100, x.본곳 / x.길이초 * 100) + "%"; w.append(i); T.append(el("small", "", mmss(x.본곳) + "까지 봄"), w); } if (cur && cur.id === x.강의ID) b.setAttribute("aria-current", "true"); }
       b.append(D, T, el("span", "e", x.닫힘 ? "" : (x.길이초 ? mmss(x.길이초) + " · " : "") + (x.남은날 < 1 ? "오늘까지" : x.남은날 + "일 남음"))); li.append(b); $("v-list").append(li);
     });
-    $("v-note").textContent = "영상은 수업 뒤 한 달 동안 볼 수 있습니다."; $("v-note").hidden = !r.강의.length;
+    $("v-note").textContent = "영상은 수업한 날부터 30일 동안 볼 수 있습니다."; $("v-note").hidden = !r.강의.length;
   }
+
+  /* ── 보기 전 안내와 동의 ── 글은 서버가 줌(vod.gs vNote_). 여기서 숨기거나 건너뛰어도 동의한 줄이 없으면 서버가 주소를 주지 않음 */
+  let 물음 = null;
+  function agree(id, r) {
+    const n = 물음 = Object.assign({ id }, r.글); $("v-ag-chg").hidden = !r.바뀜; $("v-ag-h").textContent = n.제목; $("v-ag-list").replaceChildren(...n.줄들.map(x => { const li = el("li"); li.append(el("b", "", x[0]), el("span", "", x[1])); return li; }));
+    $("v-ag-end").textContent = n.끝; $("v-ag-t").textContent = n.확인; $("v-ag-ck").checked = false; $("v-ag-ok").disabled = true; $("v-ag-m").textContent = ""; $("v-list").hidden = $("v-note").hidden = true; $("v-agree").hidden = false; $("v-ag-h").focus({ preventScroll: true }); $("v-agree").scrollIntoView({ block: "start" });
+  }
+  function 접음() { 물음 = null; $("v-agree").hidden = true; $("v-list").hidden = false; $("v-note").hidden = !$("v-note").textContent; }
+  $("v-ag-ck").onchange = e => { $("v-ag-ok").disabled = !e.target.checked; };
+  $("v-ag-no").onclick = () => { 접음(); say("refuse"); $("v-msg").scrollIntoView({ block: "center" }); };
+  $("v-ag-ok").onclick = async () => {
+    const n = 물음, b = $("v-ag-ok"); if (!n || b.disabled || !$("v-ag-ck").checked) return; b.disabled = true; b.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_agree", { 동의: true, 판: n.판, 지문: n.지문 }); } catch (e) { r = { error: "net" }; } b.removeAttribute("aria-busy");
+    if (물음 !== n) return; if (isLogin(r.error)) return out(r.error); if (r.error === "agree") return agree(n.id, r);
+    if (!r.ok) { b.disabled = false; $("v-ag-m").textContent = r.error === "maint" ? "잠시 점검 중입니다. 조금 뒤 다시 눌러 주세요." : "저장하지 못했습니다. 다시 눌러 주세요."; return; } 접음(); open(n.id);
+  };
 
   /* ── 재생기 ── Bunny 재생 화면을 iframe 으로 넣고 player.js 규약(postMessage)으로 시간만 주고받음. 서비스를 바꾸면 여기만. 크게 보기 권한은 주지 않음(이름 표시가 빠지므로) */
   function 틀(addr, start, on) {
@@ -172,8 +199,8 @@
     v.timers.push(slow); v.pic.prepend(v.play.el);
   }
   async function open(id) {                                          // 여는 동안 다시 누른 것은 무시(두 번 열면 서버가 다른 기기로 봄)
-    if (여는중) return; if (cur && cur.id === id) return $("v-play").scrollIntoView({ block: "start" }); 여는중 = true; stop(); say(""); let r; const e = document.querySelector(`#v-list button[data-id="${id}"] .e`); if (e) e.textContent = "여는 중…"; $("v-list").setAttribute("aria-busy", "true"); document.querySelectorAll("#v-list button").forEach(b => { if (b.dataset.id === id) b.setAttribute("aria-current", "true"); }); try { r = await ask("vod_open", { 강의ID: id }); } catch (x) { r = { error: "net" }; } finally { 여는중 = false; $("v-list").removeAttribute("aria-busy"); } if ($("v-main").hidden) return; if (e) e.textContent = "";
-    if (isLogin(r.error)) return out(r.error); if (!r.ok) { say(r.error, r.error === "net" ? id : null); if (r.error !== "net") load(); return; }
+    if (여는중) return; if (cur && cur.id === id) return $("v-play").scrollIntoView({ block: "start" }); 여는중 = true; stop(); say(""); let r; const e = document.querySelector(`#v-list button[data-id="${id}"] .e`); const 남은 = e ? e.textContent : ""; if (e) e.textContent = "여는 중…"; $("v-list").setAttribute("aria-busy", "true"); document.querySelectorAll("#v-list button").forEach(b => { if (b.dataset.id === id) b.setAttribute("aria-current", "true"); }); try { r = await ask("vod_open", { 강의ID: id }); } catch (x) { r = { error: "net" }; } finally { 여는중 = false; $("v-list").removeAttribute("aria-busy"); } if ($("v-main").hidden) return; if (e) e.textContent = "";
+    if (isLogin(r.error)) return out(r.error); if (r.error === "agree") { document.querySelectorAll("#v-list [aria-current]").forEach(b => b.removeAttribute("aria-current")); if (e) e.textContent = 남은; return agree(id, r); } if (!r.ok) { say(r.error, r.error === "net" ? id : null); if (r.error !== "net") load(); return; }
     const box = $("v-box"), mark = el("div", "tx-v-mark", r.표시글), pic = el("div", "tx-v-pic"), x = el("button", "tx-v-out", "나가기"); x.type = "button"; x.onclick = big; box.oncontextmenu = e => e.preventDefault();
     const v = cur = Object.assign({}, r, { id, 번: 0, k: -1, k0: 0, t0: Date.now(), 때: Date.now(), mark, pic, timers: [], 초: 0, 앞초: 0, 쉼: false }); pic.append(mark); box.replaceChildren(pic, x); $("v-title").textContent = r.강의.제목; $("v-play").hidden = false; move(v);
     let s = r.이어볼곳, i = 0; const all = r.토막.reduce((a, y) => a + y.길이초, 0); if (s < 5 || (all && s > all - 15)) s = 0; while (i < r.토막.length - 1 && s >= r.토막[i].길이초) s -= r.토막[i++].길이초; part(v, i, s); next(v, r.다음초);

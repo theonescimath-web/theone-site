@@ -7,12 +7,13 @@
  * 녹화를 완전히 막지는 못함(다른 폰으로 찍기 · 화면 녹화). 이름과 뒷번호를 띄우고, 주소를 빨리 죽이고, 기록을 남김.
  * 스크립트 속성(원장님이 직접): VOD_ON · VOD_LIB(라이브러리 번호) · VOD_KEY(재생 서명 열쇠) · VOD_API_KEY(라이브러리 API 열쇠, 올리기용)
  *   · VOD_COST_KEY(읽기만 되는 열쇠, 비용 알림용) · VOD_COST_MAX(한 달 원) · VOD_COST_MAIL(더 받을 메일) · KAKAO_VOD_REDIRECT_URI · VOD_DAYS(기본 30) · VOD_LIFE_SEC(기본 60) · VOD_BEAT_SEC(기본 60) */
-var V_TAB = '영상_강의', V_ACC = '영상_계정', V_LOG = '영상_보기기록', V_SEEN = '영상_본자리';
+var V_TAB = '영상_강의', V_ACC = '영상_계정', V_LOG = '영상_보기기록', V_SEEN = '영상_본자리', V_AGR = '영상_동의';
 var V_HEAD = {
   영상_강의: ['ID', '자료', '고친때', '누가'],
   영상_계정: ['카카오해시', '학생코드', '적은이름', '적은학교', '적은학년', '뒷번호', '번호맞춤', '상태', '신청시각', '승인시각', '승인한사람'],   // 전화번호 원문은 적지 않음(뒤 네 자리만)
   영상_보기기록: ['때', '학생코드', '강의ID', '일', '자리초', '보기'],
-  영상_본자리: ['학생코드', '강의ID', '처음본때', '마지막본때', '본초', '자리초', '가장멀리', '횟수']
+  영상_본자리: ['학생코드', '강의ID', '처음본때', '마지막본때', '본초', '자리초', '가장멀리', '횟수'],
+  영상_동의: ['때', '학생코드', '카카오해시', '판', '지문', '글']            // 덧붙이기만 함. 동의한 글을 통째로 남김(판 번호만으로는 나중에 무슨 글이었는지 모름)
 };
 var V_OPEN = { '출석': 1, '지각': 1, '조퇴': 1, '보강(영상)': 1 };
 var V_ST = ['대기', '승인', '거절', '끊음'];
@@ -45,6 +46,7 @@ function vod_(action, b) {
     if (action === 'vod_logout') { var t = str_(b.token, 80); if (/^[0-9a-f]{64}$/.test(t)) vCache_().remove('vt_' + t); return { ok: true }; }
     var who = vWho_(b.token); if (!who.ok) return who;
     if (action === 'vod_list') return vList_(who);
+    if (action === 'vod_agree') return vAgree_(who, b);
     var c = vConf_(); if (!c.ok) return c;
     if (action === 'vod_open') return vOpen_(c, who, b);
     if (action === 'vod_beat') return vBeat_(c, who, b);
@@ -204,6 +206,37 @@ function vList_(who) {
   return { ok: true, 이름: who.name, 강의: L };
 }
 
+/* ── 보기 전 안내와 동의(12-29 원장님) ── 영상을 처음 열 때 한 번. 동의한 줄이 없으면 vOpen_ 이 재생 주소를 주지 않음
+ * 글을 고치면 V_NOTE_NO 를 하나 올림 → 모두에게 다시 물음. 번호를 잊어도 지문(글의 해시)이 달라져 다시 묻고, 볼 수 있는 날 수(VOD_DAYS)를 바꿔도 다시 물음
+ * 적힌 것은 사실이어야 함: 저장하는 칸(V_HEAD)을 바꾸면 이 글도 함께 볼 것 */
+var V_NOTE_NO = '1';
+function vNote_() {
+  if (P_REQ.vnote) return P_REQ.vnote;
+  var n = { 판: V_NOTE_NO, 제목: '영상을 보기 전에 읽어 주세요', 줄들: [
+    ['본인만 봅니다', '내 계정을 다른 사람에게 빌려주지 않습니다.'],
+    ['내려받기, 화면 녹화, 촬영, 공유를 하지 않습니다', '영상에는 선생님과 친구들의 목소리나 모습이 담길 수 있습니다.'],
+    ['영상 위에 내 이름이 표시됩니다', '이름과 전화번호 뒤 네 자리가 보입니다.'],
+    ['본 기록이 학원에 남습니다', '영상을 열고 닫은 때, 어디까지 얼마나 봤는지, 몇 번 열었는지, 중간에 멈춘 까닭이 기록됩니다.'],
+    ['정해진 기간에만 볼 수 있습니다', '수업한 날부터 ' + vDays_() + '일 동안 볼 수 있고, 그 뒤 지웁니다.']
+  ], 끝: '동의하면 동의한 때와 이 글이 함께 기록됩니다.', 확인: '위 내용을 읽었고 동의합니다' };
+  n.지문 = 'h' + vSha_(n.판 + '\n' + vNoteTxt_(n)).slice(0, 12); return (P_REQ.vnote = n);
+}
+function vNoteTxt_(n) { return [n.제목].concat(n.줄들.map(function (x) { return x[0] + ' — ' + x[1]; }), n.끝, n.확인).join('\n'); }
+/* '' = 지금 글에 동의함 · 'old' = 옛 글에만 동의함 · 'new' = 처음. 학생과 카카오 계정이 둘 다 맞아야 함(계정을 바꿔 승인하면 다시 물음) */
+function vAgreed_(who) {
+  var n = vNote_(), L = pRowsT_(V_AGR).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['카카오해시']) === who.k; });
+  return L.some(function (r) { return String(r['판']) === n.판 && String(r['지문']) === n.지문; }) ? '' : L.length ? 'old' : 'new';
+}
+/* 화면이 보여 준 글의 판 · 지문을 함께 받음 — 그 사이 글이 바뀌었으면 남기지 않고 새 글을 돌려줌 */
+function vAgree_(who, b) {
+  var n = vNote_(); if (b.동의 !== true) return { ok: false, error: 'bad' };
+  if (str_(b.판, 40) !== n.판 || str_(b.지문, 40) !== n.지문) return { ok: false, error: 'agree', 글: n, 바뀜: true };
+  return vLocked_(function () {
+    P_REQ.rows[V_AGR] = null; if (!vAgreed_(who)) return { ok: true };      // 두 번 눌러도 한 줄
+    vAdd_(V_AGR, { 때: new Date(), 학생코드: cTxt_(who.sc), 카카오해시: cTxt_(who.k), 판: cTxt_(n.판), 지문: cTxt_(n.지문), 글: cTxt_(vNoteTxt_(n)) }); return { ok: true };
+  });
+}
+
 /* ── 이름 표시가 서 있을 자리(%) ── 화면(watch.html)과 똑같은 셈. 씨앗은 보기마다 다름 */
 function vPos_(씨, k) { var n = (씨 + k * 7919) % 233280; n = (n * 9301 + 49297) % 233280; var x = 3 + n % 58; n = (n * 9301 + 49297) % 233280; return x + ',' + (5 + n % 80); }
 function vProof_(id, 번, k, 글, 자리) { return vSha_([id, 번, k, 글, 자리].join('|')); }
@@ -230,8 +263,9 @@ function vSeen_(v, 초, 새) {
 function vOpen_(c, who, b) {
   var 강 = str_(b.강의ID, 80); if (!V_ID.test(강)) return { ok: false, error: 'bad' };
   var d = fDocAt_(fOpen_('vod'), 강), 왜 = vCan_(who, d); if (왜) return { ok: false, error: 왜 };
+  var 동 = vAgreed_(who); if (동) return { ok: false, error: 'agree', 글: vNote_(), 바뀜: 동 === 'old' };      // 동의 전에는 주소도 보기도 만들지 않음
   var id = vSha_(pRandom_() + '|' + who.sc).slice(0, 32), 씨 = parseInt(vSha_(id + '|seed|' + c.key).slice(0, 8), 16) % 233280, 글 = (who.name || '학생') + (who.뒤 ? ' ' + who.뒤 : ''), now = Date.now();
-  var 전 = pRowsT_(V_SEEN).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['강의ID']) === 강; })[0], v = { sc: who.sc, L: 강, 씨: 씨, 글: 글, 번: 0, k: 0, 연때: now, 앞: 0, 앞때: now, 본: 0 };
+  var 전 = pRowsT_(V_SEEN).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['강의ID']) === 강; })[0], v = { sc: who.sc, L: 강, 씨: 씨, 글: 글, 번: 0, k: 0, 연때: now, 앞: 0, 앞때: now, 본: 0, 동: vNote_().지문 };
   v.앞 = 전 ? Number(전['자리초']) || 0 : 0; vSeen_(v, v.앞, true); vKeep_(id, v); vCache_().put('vs_' + who.sc, id, V_TTL); vLog_(who.sc, 강, '열기', v.앞, id);
   return { ok: true, 보기ID: id, 씨앗: 씨, 표시글: 글, 강의: { 강의ID: 강, 제목: str_(d.제목, 120), 날짜: d.날짜, 길이초: Number(d.길이초) || 0 }, 이어볼곳: v.앞, 토막: vAddr_(c, d), 다음초: c.beat };
 }
@@ -244,6 +278,7 @@ function vBeat_(c, who, b) {
   function 끝냄(왜, 일) { vSeen_(v, 초); vEnd_(id); if (일) vLog_(who.sc, v.L, 일, 초, id); return { ok: false, error: 왜 }; }
   var 산 = vCache_().get('vs_' + who.sc); if (산 && 산 !== id) return 끝냄('other', '다른 기기에서 엶');      // 캐시에서 이 칸만 먼저 사라졌으면 다른 기기가 아님
   var d = fDocAt_(fOpen_('vod'), v.L), 왜 = vCan_(who, d); if (왜) return 끝냄(왜, 왜 === 'absent' ? '결석으로 닫힘' : '닫힘');
+  if (v.동 !== vNote_().지문) return 끝냄('agree', '안내 글 바뀜');          // 보는 사이 글이 바뀌면 새 주소를 주지 않고 다시 물음
   var 번 = Number(b.번), k = Number(b.k);
   var 됨 = (번 === v.번 + 1 || (번 === v.번 && 번 > 0)) && k === Math.floor(k) && k >= v.k && k < 1e6 && str_(b.증, 64) === vProof_(id, 번, k, v.글, vPos_(v.씨, k));       // 같은 번은 답을 못 받아 다시 부른 것
   if (!됨) return 끝냄('mark', '이름 표시 없음');
