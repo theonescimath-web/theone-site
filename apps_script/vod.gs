@@ -56,7 +56,7 @@ function vod_(action, b) {
 }
 var V_STAFF = {
   vod_todo: function (b, me) { return vTodo_(me); },
-  vod_adm: function () { return vAdm_(); }, vod_adm_lec: function (b) { return vAdmLec_(b); }, vod_acc_set: function (b, me) { return vAccSet_(b, me); },
+  vod_peek: function (b) { return vPeek_(b); }, vod_adm: function () { return vAdm_(); }, vod_adm_lec: function (b) { return vAdmLec_(b); }, vod_acc_set: function (b, me) { return vAccSet_(b, me); },
   vod_up_start: function (b, me) { return vUpStart_(b, me); }, vod_up_check: function (b, me) { return vUpCheck_(b, me); }, vod_set: function (b, me) { return vSet_(b, me); }
 };
 function vInit_() { F_TABS.vod = V_TAB; Object.keys(V_HEAD).forEach(function (t) { PH[t] = V_HEAD[t]; }); }
@@ -175,10 +175,10 @@ function vAtt_() {                                                       // {'�
 function vKeys_(d) { return (Array.isArray(d.반들) ? d.반들 : []).map(tBanKey_).filter(String); }
 /* '' = 열림 · absent = 결석 · unsaved = 아직 저장 안 함 · not found = 이 학생의 수업이 아님. 헷갈리면 닫음
  * 반 이름이 바뀌면 옛 이름의 「출석」 과 새 이름의 「결석」 이 함께 남을 수 있음 → 강의의 반이 지금 출석부에 없는 이름이면 그날 다른 줄의 결석도 봄 */
-/* 출석 없이 열기(12-29 원장님 「일단 이번주꺼만 올려놓고서 다 열자」) ── 강의마다 원장 · 실장이 켜는 표시(d.모두). 출결 자료는 만들지도 바꾸지도 않음
+/* 출석 없이 열기(12-29 원장님 「일단 이번주꺼만 올려놓고서 다 열자」 · 「지난주도 열어」) ── 강의마다 원장 · 실장이 켜는 표시(d.모두). 출결 자료는 만들지도 바꾸지도 않음
  * 이 표시가 켜진 강의는 출석을 저장하지 않아도 그 반 학생 모두에게 열림. 「결석」 으로 저장된 학생은 그대로 막힘
  * 듣는 수업은 V_ALL 안의 것뿐: 표시가 남아 있어도 날짜나 반이 벗어나면 평소 규칙(1월 4일 수업부터) */
-var V_ALL = { 부터: '2026-12-28', 까지: '2027-01-03', 반: /^22기/ };
+var V_ALL = { 부터: '2026-12-23', 까지: '2027-01-03', 반: /^22기/ };
 function vAllOk_(d) { var L = Array.isArray(d.반들) ? d.반들 : [], t = String(d.날짜 || ''); return V_DAY.test(t) && t >= V_ALL.부터 && t <= V_ALL.까지 && L.length > 0 && L.every(function (b) { return V_ALL.반.test(String(b).trim()); }); }
 function vAll_(d) { return d.모두 === true && vAllOk_(d); }
 function vDoor_(d, sc, bans) {
@@ -302,6 +302,13 @@ function vOpen_(c, who, b) {
   var 전 = pRowsT_(V_SEEN).filter(function (r) { return String(r['학생코드']) === who.sc && String(r['강의ID']) === 강; })[0], v = { sc: who.sc, L: 강, 씨: 씨, 글: 글, 번: 0, k: 0, 연때: now, 앞: 0, 앞때: now, 본: 0, 동: vNote_().지문 };
   v.앞 = 전 ? Number(전['자리초']) || 0 : 0; vSeen_(v, v.앞, true); vKeep_(id, v); vCache_().put('vs_' + who.sc, id, V_TTL); vLog_(who.sc, 강, '열기', v.앞, id);
   return { ok: true, 보기ID: id, 씨앗: 씨, 표시글: 글, 강의: { 강의ID: 강, 제목: str_(d.제목, 120), 날짜: d.날짜, 길이초: Number(d.길이초) || 0 }, 이어볼곳: v.앞, 토막: vAddr_(c, d), 다음초: c.beat };
+}
+/* ── 미리 보기(12-30) ── 원장 · 실장만(V_STAFF). VOD_ON 이 꺼져 있어도, 숨긴 강의도 됨. 이름 자리에는 「미리 보기」
+ * 시트에 아무것도 적지 않고 보기 번호도 만들지 않음 → 본 기록 · 본 학생 수에 섞이지 않고, 학생이 보던 것도 끊지 않음 */
+function vPeek_(b) {
+  var 강 = str_(b.강의ID, 80), c = vConf_(); if (!V_ID.test(강)) return { ok: false, error: 'bad' }; if (!c.ok) return c;
+  var d = fDocAt_(fOpen_('vod'), 강); if (!d || d.상태 !== '보기됨' || !vParts_(d).length) return { ok: false, error: 'not found' }; if (!(Date.now() < vEndMs_(d))) return { ok: false, error: 'closed' };
+  return { ok: true, 보기ID: 'peek', 씨앗: parseInt(vSha_(pRandom_()).slice(0, 8), 16) % 233280, 표시글: '미리 보기', 강의: { 강의ID: 강, 제목: str_(d.제목, 120), 날짜: d.날짜, 길이초: Number(d.길이초) || 0 }, 이어볼곳: 0, 토막: vAddr_(c, d), 다음초: c.beat };
 }
 /* ── 보는 동안 1분마다 ── b = {보기ID, 번(1부터 하나씩), k(이름 표시 자리 번호), 증(화면에서 읽어 낸 이름 표시의 해시), 자리초, 새주소}
  * 여기서 계정 · 재원 · 출석 · 기간 · 다른 기기 · 이름 표시를 모두 다시 봄. 결석으로 바뀌었으면 여기서 닫힘
