@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/tx.css?v=1229b">
-<link rel="stylesheet" href="css/vod.css?v=3">
+<link rel="stylesheet" href="css/vod.css?v=4">
 <!-- 원장님 · 실장님 전용(12-28). 로그인은 출석부(teacher.html) 카카오 세션 t_token. 서버(vod_adm …)가 역할을 확인한 뒤에만 자료를 줌.
      ① 영상 올리기: 반 · 날짜를 고르고 파일을 고르면 브라우저가 Bunny 로 바로 올림(tus 규약, 끊기면 이어 올림). 열쇠는 이 쪽에 오지 않음
      ② 수업마다 누가 볼 수 있는지 · 어디까지 봤는지. 「영상으로 바꾸기」 는 수강료 정산의 fee_absent 를 그대로 부름 → 출결 칸 하나가 영상과 이월을 함께 정함
@@ -78,7 +78,7 @@
     const B = $("a-list"); B.replaceChildren(); if (!S.강의.length) B.append(el("p", "tx-v-note", "아직 올린 영상이 없습니다."));
     S.강의.forEach(x => {
       const row = el("div", "tx-v-row"), h = el("div", "tx-v-hd"), n = el("div", "n", x.제목), up = UP && UP.id === x.강의ID, 멈 = x.상태 === "올리는 중" && !up && !!memo(x.강의ID), s = x.숨김 ? ["숨김", "no"] : 멈 ? ["올리다 멈춤", "wn"] : !x.기간 && x.상태 === "보기됨" ? ["기간 끝남", "no"] : ST[x.상태] || [x.상태, "wn"];
-      n.append(el("small", "", md(x.날짜) + (x.시작 ? " " + x.시작 : "") + " · " + x.반들.join(", ") + (x.길이초 ? " · " + mm(x.길이초) : ""))); h.append(n, el("span", "tx-v-tag " + s[1], s[0])); if (x.상태 === "보기됨" && !x.숨김) h.append(x.저장안함.length ? el("span", "tx-v-tag wn", "출석 저장 전이라 닫힘") : el("span", "tx-v-tag" + (x.모두 ? " ok" : ""), (x.모두 ? "출석 없이 열기 켜짐 · " : "") + "열린 학생 " + x.열림 + " · 결석 " + x.결석 + " · 본 학생 " + x.본사람)); if (x.줄없음 && x.기간 && !x.숨김) h.append(el("span", "tx-v-tag wn", "출석 줄이 없는 학생 " + x.줄없음));
+      n.append(el("small", "", md(x.날짜) + (x.시작 ? " " + x.시작 : "") + " · " + x.반들.join(", ") + (x.길이초 ? " · " + mm(x.길이초) : ""))); h.append(n, el("span", "tx-v-tag " + s[1], s[0])); if (x.상태 === "보기됨" && !x.숨김) h.append(x.저장안함.length ? el("span", "tx-v-tag wn", "출석 저장 전이라 닫힘") : el("span", "tx-v-tag" + (x.모두 ? " ok" : ""), (x.모두 ? "출석 없이 열기 켜짐 · " : "") + "열린 학생 " + x.열림 + " · 결석 " + x.결석 + (x.따로 ? " · 따로 정한 학생 " + x.따로 : "") + " · 본 학생 " + x.본사람)); if (x.줄없음 && x.기간 && !x.숨김) h.append(el("span", "tx-v-tag wn", "출석 줄이 없는 학생 " + x.줄없음));
       const box = el("div"); if (x.상태 === "올리는 중" && !up && !멈) n.append(el("small", "", "다른 컴퓨터에서 올리는 중일 수 있습니다. 멈춘 것이면 숨기고 새로 올려 주세요.")); if (x.상태 === "준비중") h.append(btn("다 됐는지 보기", "", async () => { const r = await ask("vod_up_check", { 강의ID: x.강의ID }); if (!r.ok) return say(err(r.error)); if (r.상태 === "준비중") return say("영상을 바꾸는 중입니다. " + r.진행 + "%"); await load(); }));
       if (x.상태 === "보기됨" && x.기간) h.append(btn("미리 보기", "", () => { location.href = "watch.html?peek=" + encodeURIComponent(x.강의ID); }));
       if (멈) h.append(btn("이어서 올리기", "", () => { again(x); })); h.append(btn(opened === x.강의ID ? "접기" : "학생 보기", "", async () => { opened = opened === x.강의ID ? "" : x.강의ID; list(); })); row.append(h, box); B.append(row); if (opened === x.강의ID) detail(x, box);
@@ -87,12 +87,17 @@
   async function detail(x, box) {
     box.replaceChildren(el("p", "tx-v-note", "불러오는 중…")); const r = await ask("vod_adm_lec", { 강의ID: x.강의ID }); if (!r.ok) { box.replaceChildren(el("p", "tx-v-note", err(r.error))); return; } box.replaceChildren();
     if (!r.학생.length) box.append(el("p", "tx-v-note", "이 반에 학생이 없습니다."));
+    if (r.학생.length) box.append(el("p", "tx-v-note", "학생마다 열거나 닫을 수 있습니다. 출석, 수강료, 강사 정산은 바뀌지 않습니다. 같은 날 같은 반의 1부와 2부는 함께 바뀌고, 동의하지 않았거나 볼 수 있는 기간이 지나면 「열기」로도 열리지 않습니다."));
     r.학생.forEach(s => {
-      const o = el("div", "tx-v-st"), 값 = s.줄.map(z => z.값 === "보강(영상)" ? "영상" : z.값 || "저장 전").join(" · "), 열 = { "": ["열림", "ok"], absent: ["닫힘", "no"], unsaved: ["닫힘", "wn"], gone: ["퇴원", "no"], "not found": ["닫힘", "wn"] }[s.닫힘], nm = el("b", "", s.n); if (!s.계정) nm.append(el("br"), el("small", "", "계정 없음"));
+      const o = el("div", "tx-v-st"), 값 = s.줄.map(z => z.값 === "보강(영상)" ? "영상" : z.값 || "저장 전").join(" · "), 열 = { "": ["열림", "ok"], absent: ["닫힘", "no"], unsaved: ["닫힘", "wn"], gone: ["퇴원", "no"], "not found": ["닫힘", "wn"], shut: ["닫힘", "no"] }, 표 = el("span", "tx-v-tag"), 말 = el("small"), 칸 = el("span", "", 값), 손 = el("div", "tx-v-hand"), nm = el("b", "", s.n); if (!s.계정) nm.append(el("br"), el("small", "", "계정 없음"));
       const p = el("div", "p"), b = el("div", "b"), 비 = r.길이초 ? Math.min(100, Math.round(s.가장멀리 / r.길이초 * 100)) : 0; if (s.횟수) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = 비 + "%"; w.append(i); p.append(el("small", "", 비 + "%까지 봄 · " + mm(s.본초) + " · " + s.때.slice(5)), w); } else p.append(el("small", "", "아직 안 봄"));
+      const 그림 = () => { const t = 열[s.닫힘] || 열["not found"]; 표.className = "tx-v-tag " + t[1]; 표.textContent = t[0];
+        말.textContent = s.따로 ? s.따로.누가 + "이 " + (s.따로.v === "열기" ? "엶" : "닫음") + " · " + s.따로.때.slice(5) + (s.따로.v === "열기" && s.자동 === "absent" ? " · 결석 이월은 그대로" : "") : "";
+        손.querySelectorAll("button").forEach(k => k.setAttribute("aria-pressed", String(k.textContent === (s.따로 ? s.따로.v : "자동")))); };
+      칸.append(말); if (s.닫힘 !== "gone" && !r.끝남) { 손.setAttribute("role", "group"); 손.setAttribute("aria-label", s.n + " 영상"); ["자동", "열기", "닫기"].forEach(v => 손.append(btn(v, "", async () => { if (v === (s.따로 ? s.따로.v : "자동")) return; const q = await ask("vod_hand", { 강의ID: r.강의ID, 학생코드: s.c, 값: v }); if (!q.ok) return say(err(q.error)); s.닫힘 = q.닫힘; s.자동 = q.자동; s.따로 = q.따로; 그림(); }))); b.append(손); } 그림();
       s.줄.forEach(z => { if (!r.바꿀수있음) return; const to = z.값 === "결석" ? "보강(영상)" : z.값 === "보강(영상)" ? "결석" : ""; if (!to) return; b.append(twice(to === "결석" ? "결석으로 되돌리기" : "영상으로 바꾸기", to === "결석" ? "한 번 더: 영상 닫고 이월" : "한 번 더: 영상 열고 이월 취소", "", async () => {
         const q = await ask("fee_absent", { code: s.c, ban: z.반, date: r.날짜, to }); if (!q.ok) return say(q.error === "bad" ? "2027년 1월 1일 수업부터 바꿀 수 있습니다. 그 전 수업은 출석부에서 고쳐 주세요." : err(q.error)); await load(); })); });
-      o.append(nm, el("span", "", 값), el("span", "tx-v-tag " + 열[1], 열[0]), p, b); box.append(o);
+      o.append(nm, 칸, 표, p, b); box.append(o);
     });
     if (!r.바꿀수있음 && r.학생.some(y => y.줄.some(z => z.값 === "결석"))) box.append(el("p", "tx-v-note", "2027년 1월 1일 앞 수업은 여기서 바꿀 수 없습니다. 출석부에서 고쳐 주세요."));
     const e = el("div", "tx-v-ctl"); e.append(btn("고치기", "", () => fix(x, e)), twice(x.숨김 ? "다시 보이기" : "학생에게 숨기기", "한 번 더 누르면 바뀝니다", "", async () => { const q = await ask("vod_set", { 강의ID: x.강의ID, 바꿈: { 숨김: !x.숨김 } }); if (!q.ok) return say(err(q.error)); await load(); }));

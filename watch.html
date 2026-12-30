@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/tx.css?v=1229b">
-<link rel="stylesheet" href="css/vod.css?v=3">
+<link rel="stylesheet" href="css/vod.css?v=4">
 <!-- 이 쪽에서만 상담용 단추를 뺌(12-29 원장님). 홈페이지의 다른 쪽은 그대로 -->
 <style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
 <!-- 수업 영상 보기 — 학생 전용(12-28 셋째 판). 학생 본인 카카오 + 학원 승인. 볼 수 있는지는 모두 서버(vod.gs)가 정하고, 이 쪽은 받은 것만 그림.
@@ -77,7 +77,7 @@
   const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
   const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : "", drop = () => { LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { if (PK) return; LS.set("v_token", t); LS.set("v_exp", String(Date.now() + s * 1000)); };
   const TXT = { peek: ["원장님과 실장님만 미리 볼 수 있습니다", "선생님 출석부에서 카카오로 로그인한 뒤, 영상 관리에서 「미리 보기」 를 다시 눌러 주세요."],                                                     // 서버가 준 까닭 → 학생에게 보이는 말
-    absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
+    absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], shut: ["학원에서 닫은 영상입니다", "영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
     closed: ["볼 수 있는 기간이 지났습니다", "영상마다 볼 수 있는 기간이 정해져 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
     other: ["다른 기기에서 영상을 열어 여기서는 멈췄습니다", "한 번에 한 기기에서만 볼 수 있습니다."], mark: ["이름 표시가 보이지 않아 멈췄습니다", "화면을 바꾸는 확장 프로그램을 끄고 다시 열어 주세요."],
     agree: ["안내 글이 바뀌어 영상을 멈췄습니다", "다시 열면 바뀐 글이 나옵니다. 보던 곳부터 이어집니다."], refuse: ["동의하지 않아 영상을 열지 않았습니다", "보고 싶을 때 영상을 다시 누르면 안내 글이 나옵니다."],
@@ -185,7 +185,7 @@
   function stop(code, told) {
     const v = cur; if (!v) return; cur = null; clearTimeout(v.tm); v.timers.forEach(clearInterval); v.watch.disconnect(); const s = now(v); if (v.play) v.play.닫기(); if (!told) ask("vod_close", { 보기ID: v.보기ID, 자리초: s }).then(() => { if (!cur) load(); }).catch(() => {});
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $("v-box").className = ""; $("v-box").replaceChildren(); $("v-play").hidden = true; document.querySelectorAll("#v-list [aria-current]").forEach(b => b.removeAttribute("aria-current"));
-    if (code && isLogin(code)) return out(code); if (code) { say(code, ["absent", "unsaved", "closed", "not found"].includes(code) ? null : v.id); if (told && code !== "net") load(); $("v-msg").scrollIntoView({ block: "center" }); }
+    if (code && isLogin(code)) return out(code); if (code) { say(code, ["absent", "shut", "unsaved", "closed", "not found"].includes(code) ? null : v.id); if (told && code !== "net") load(); $("v-msg").scrollIntoView({ block: "center" }); }
   }
   async function beat(v, bad, fresh) {                               // 겹쳐 부르지 않음. fresh = 새 주소도 달라고 함(다음 토막)
     if (v.asking) { await v.asking; if (!fresh || cur !== v) return; }
