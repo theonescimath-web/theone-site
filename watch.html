@@ -6,11 +6,13 @@
 <meta name="robots" content="noindex,nofollow">
 <title>수업 영상 | 더원 수학·과학학원</title>
 <link rel="icon" href="img/mark128.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&family=Outfit:wght@500..800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&family=Outfit:wght@500..800&display=swap"></noscript>
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/theme.css">
-<link rel="stylesheet" href="css/tx.css?v=1229b">
-<link rel="stylesheet" href="css/vod.css?v=4">
+<link rel="stylesheet" href="css/tx.css?v=0101a">
+<link rel="stylesheet" href="css/vod.css?v=5">
 <!-- 이 쪽에서만 상담용 단추를 뺌(12-29 원장님). 홈페이지의 다른 쪽은 그대로 -->
 <style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
 <!-- 수업 영상 보기 — 학생 전용(12-28 셋째 판). 학생 본인 카카오 + 학원 승인. 볼 수 있는지는 모두 서버(vod.gs)가 정하고, 이 쪽은 받은 것만 그림.
@@ -69,7 +71,7 @@
   </div>
 </main>
 <div id="site-footer"></div>
-<script src="js/site.js?v=1229b"></script>
+<script src="js/site.js?v=0101a"></script>
 <script>
 (function () {
   "use strict";
@@ -130,11 +132,20 @@
     if (!token()) return out(); let r; show("main"); if (!$("v-list").children.length) $("v-list").replaceChildren(el("li", "tx-v-note", "불러오는 중…")); try { r = await ask("vod_list"); } catch (e) { r = { error: "net" }; }
     if (isLogin(r.error)) return out(r.error); $("v-list").replaceChildren(); $("v-note").hidden = true; if (!r.ok) return say(r.error);
     $("v-who").textContent = r.이름 + " 학생"; if (!r.강의.length) $("v-list").append(el("li", "tx-v-note", "지금 볼 수 있는 영상이 없습니다. 수업 영상이 올라오면 여기에 나옵니다."));
-    r.강의.forEach(x => {
-      const li = el("li"), b = el(x.닫힘 ? "div" : "button", "tx-v-item" + (x.닫힘 ? " shut" : "")), d = x.날짜.split("-"), day = "일월화수목금토"[new Date(x.날짜 + "T00:00:00Z").getUTCDay()], D = el("span", "d", +d[1] + "월 " + +d[2] + "일"), T = el("span", "t", x.제목); D.append(el("small", "", day + "요일" + (x.시작 ? " " + x.시작 : "")));
-      if (x.닫힘) T.append(el("small", "", (TXT[x.닫힘] || TXT["not found"])[0] + "." + (x.닫힘 === "unsaved" ? "" : " 영상으로 보려면 학원에 말씀해 주세요.")));
-      else { b.type = "button"; b.dataset.id = x.강의ID; b.onclick = () => open(x.강의ID); if (x.본곳 > 5 && x.길이초) { const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = Math.min(100, x.본곳 / x.길이초 * 100) + "%"; w.append(i); T.append(el("small", "", mmss(x.본곳) + "까지 봄"), w); } if (cur && cur.id === x.강의ID) b.setAttribute("aria-current", "true"); }
-      b.append(D, T, el("span", "e", x.닫힘 ? "" : (x.길이초 ? mmss(x.길이초) + " · " : "") + (x.남은날 < 1 ? "오늘까지" : x.남은날 + "일 남음"))); li.append(b); $("v-list").append(li);
+    const 수업 = []; r.강의.forEach(x => { const k = x.묶음 || x.강의ID, z = 수업[수업.length - 1]; if (z && z.k === k) z.L.push(x); else 수업.push({ k, L: [x] }); });      // 같은 날 같은 반의 1부 · 2부는 서버가 이어서 줌
+    수업.forEach(({ L }) => {
+      const x = L[0], 여럿 = L.length > 1, 다닫힘 = L.every(y => y.닫힘 && y.닫힘 === x.닫힘), li = el("li"), d = x.날짜.split("-"), day = "일월화수목금토"[new Date(x.날짜 + "T00:00:00Z").getUTCDay()], D = el("span", "d", +d[1] + "월 " + +d[2] + "일"), T = el("span", "t", 여럿 ? x.수업 : x.부 ? x.수업 + " · " + x.부 + "부" : x.제목), 남 = x.남은날 < 1 ? "오늘까지" : x.남은날 + "일 남음"; D.append(el("small", "", day + "요일" + (x.시작 ? " " + x.시작 : "")));
+      const 왜 = y => (TXT[y.닫힘] || TXT["not found"])[0] + "." + (y.닫힘 === "unsaved" ? "" : " 영상으로 보려면 학원에 말씀해 주세요."), 누름 = (b, y) => { b.type = "button"; b.dataset.id = y.강의ID; b.onclick = () => open(y.강의ID); if (cur && cur.id === y.강의ID) b.setAttribute("aria-current", "true"); };
+      const 본 = (y, 곳) => { if (!(y.본곳 > 5 && y.길이초)) return; const w = el("div", "tx-v-bar"), i = el("i"); i.style.width = Math.min(100, y.본곳 / y.길이초 * 100) + "%"; w.append(i); 곳.append(el("small", "", mmss(y.본곳) + "까지 봄"), w); };
+      if (!여럿 || 다닫힘) {
+        const b = el(x.닫힘 ? "div" : "button", "tx-v-item" + (x.닫힘 ? " shut" : "")); if (x.닫힘) T.append(el("small", "", 왜(x))); else { 누름(b, x); 본(x, T); }
+        b.append(D, T, el("span", "e", x.닫힘 ? "" : (x.길이초 ? mmss(x.길이초) + " · " : "") + 남)); li.append(b);
+      } else {
+        const g = el("div", "tx-v-item tx-v-cls"), P = el("div", "tx-v-bu"); g.setAttribute("role", "group"); g.setAttribute("aria-label", D.firstChild.textContent + " " + x.수업);
+        L.forEach(y => { const b = el(y.닫힘 ? "div" : "button", y.닫힘 ? "shut" : ""), t = el("span", "t", y.부 + "부"); if (y.닫힘) t.append(el("small", "", 왜(y))); else { 누름(b, y); 본(y, t); } b.append(t, el("span", "e", y.닫힘 || !y.길이초 ? "" : mmss(y.길이초))); P.append(b); });
+        g.append(D, T, el("span", "e", 남), P); li.append(g);
+      }
+      $("v-list").append(li);
     });
     $("v-note").textContent = "영상은 수업한 날부터 30일 동안 볼 수 있습니다. 2026년 12월 수업은 2027년 1월 31일까지입니다."; $("v-note").hidden = !r.강의.length;
   }

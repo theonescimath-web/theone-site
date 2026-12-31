@@ -114,7 +114,10 @@ function footerHTML() {
   // 모바일 메뉴
   const bg = document.getElementById("burger"), dr = document.getElementById("drawer");
   if (bg && dr) {
-    bg.onclick = () => { dr.hidden = !dr.hidden; bg.setAttribute("aria-expanded", String(!dr.hidden)); };
+    /* 메뉴가 화면보다 길면 메뉴 안에서 내려 보게 — 아래 연락 줄에 가리지 않는 높이 (01-01) */
+    const fit = () => { if (dr.hidden) return; const mb = document.querySelector(".mbar"); dr.style.maxHeight = Math.max(160, innerHeight - dr.getBoundingClientRect().top - (mb ? mb.offsetHeight : 0)) + "px"; };
+    bg.onclick = () => { dr.hidden = !dr.hidden; bg.setAttribute("aria-expanded", String(!dr.hidden)); dr.scrollTop = 0; fit(); };
+    addEventListener("resize", fit); addEventListener("scroll", fit, { passive: true });
     dr.addEventListener("click", e => { if (e.target.tagName === "A") { dr.hidden = true; bg.setAttribute("aria-expanded", "false"); } });
   }
   // 맨 위로
@@ -173,13 +176,19 @@ function rvPasses(sc, mj) {
   return a.map((s, i) => [s, b[i] || ""]).filter(p => p[0]).slice(0, RV_PASS_MAX);
 }
 function rvPassText(p) { return p[0] + " 합격" + (p[1] ? " · " + p[1] : ""); }
+/* 01-01: 먼저 홈페이지에 있는 js/reviews.json(공개 후기 사본, tools/pull-reviews.mjs 로 새로 만듦)을 바로 보여 주고, 접수 서버의 지금 목록과 다르면 바꿔 그림.
+   서버가 안 되면 사본 그대로, 둘 다 안 되면 「다시 불러오기」 */
+const RV_STEP = 30;   /* 후기 쪽: 한 번에 보이는 수 */
 function mountReviews(sec, { max = 60, form = true, links = false, split = false, page = false } = {}) {
   if (!sec || !apiReady()) return;
   const e = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const list = sec.querySelector("[data-rv-list]"), wbox = sec.querySelector("[data-rv-form]");
   const star = n => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
-  apiGet("reviews").then(r => {
-    const rv = (r && r.ok && r.reviews) || [];
+  let drawn = null, fresh = false, s = "", g = "", shown = RV_STEP;
+  const paint = r => {
+    const rv = r.reviews, key = JSON.stringify(rv);
+    if (key === drawn) return;
+    drawn = key;
     const tag = x => {
       const ps = Array.isArray(x.ps) ? x.ps.filter(p => p && String(p[0] || "").trim()).slice(0, RV_PASS_MAX) : rvPasses(x.sc, x.mj);
       return ps.length ? `<div class="rv-tags">${ps.map(p => `<span class="rv-pass">${e(rvPassText([String(p[0]).trim(), String(p[1] || "").trim()]))}</span>`).join("")}</div>`
@@ -188,16 +197,19 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
     const card = x => `<figure class="rv">${tag(x)}<div class="st" aria-label="별점 ${x.st}점">${star(Math.max(1, Math.min(5, x.st | 0)))}</div><blockquote>${e(x.x)}</blockquote><figcaption><b>${e(x.n)}</b> · ${e(x.g)}${x.hs ? " · " + e(x.hs) : ""}${x.sj ? " · " + e(x.sj) : ""}${x.d ? `<small>${e(x.d)}</small>` : ""}</figcaption></figure>`;
     if (page) {   /* 후기 쪽: 과목 · 학년으로 걸러 보기 */
       const fb = sec.querySelector("[data-rv-filter]");
-      if (!rv.length) { list.innerHTML = `<p class="rv-sub">${r && r.ok ? "아직 올라온 후기가 없습니다. 첫 후기를 남겨 주세요." : "후기를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요."}</p>`; return; }
+      if (!rv.length) { fb.hidden = true; list.innerHTML = `<p class="rv-sub">아직 올라온 후기가 없습니다. 첫 후기를 남겨 주세요.</p>`; return; }
       const S = RV_SUBJ.filter(s => rv.some(x => s[1].test(x.sj || ""))), G = RV_GRADE.filter(g => rv.some(x => x.g === g));
-      let s = "", g = "";
+      if (!S.some(q => q[0] === s)) s = "";
+      if (!G.includes(g)) g = "";
       const row = (k, h, o, v) => o.length < 2 ? "" : `<div class="rv-fl"><b>${h}</b><div class="tabs" role="group" aria-label="${h}">${["", ...o].map(n => `<button type="button" data-k="${k}" data-v="${n}" aria-pressed="${n === v}">${n || "전체"}</button>`).join("")}</div></div>`;
       const draw = () => {
         const L = rv.filter(x => (!g || x.g === g) && (!s || RV_SUBJ.find(q => q[0] === s)[1].test(x.sj || "")));
         fb.innerHTML = row("s", "과목", S.map(q => q[0]), s) + row("g", "학년", G, g);
-        list.innerHTML = `<p class="rv-sub">${L.length}개</p>` + (L.length ? `<div class="rv-grid">${L.slice(0, max).map(card).join("")}</div>` : `<p class="rv-sub">고르신 조건의 후기가 아직 없습니다.</p>`);
+        list.innerHTML = `<p class="rv-sub">${L.length}개</p>` + (L.length ? `<div class="rv-grid">${L.slice(0, shown).map(card).join("")}</div>` : `<p class="rv-sub">고르신 조건의 후기가 아직 없습니다.</p>`) + (L.length > shown ? `<button type="button" class="btn line rv-more">후기 더 보기 (${L.length - shown}개 남음)</button>` : "");
+        const more = list.querySelector(".rv-more");
+        if (more) more.onclick = () => { const at = shown; shown += RV_STEP; draw(); const c = list.querySelectorAll(".rv")[at]; if (c) { c.tabIndex = -1; c.focus({ preventScroll: true }); } };
       };
-      fb.onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const { k, v } = b.dataset; if (k === "s") s = v; else g = v; draw(); fb.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus(); };
+      fb.onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const { k, v } = b.dataset; if (k === "s") s = v; else g = v; shown = RV_STEP; draw(); fb.querySelector(`[data-k="${k}"][data-v="${v}"]`).focus(); };
       fb.hidden = false; draw(); return;
     }
     if (links || split) {   /* 한 목록 + 아래에 블로그 합격 소식 링크 */
@@ -210,8 +222,19 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
     } else if (rv.length) {
       list.innerHTML = rv.slice(0, max).map(card).join("");
       list.hidden = false; sec.hidden = false;
-    } else if (form && wbox) { sec.hidden = false; }
-  }).catch(() => { if (page) list.innerHTML = `<p class="rv-sub">후기를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>`; if (form && wbox) sec.hidden = false; });
+    } else { list.hidden = true; list.innerHTML = ""; if (form && wbox) sec.hidden = false; else sec.hidden = true; }
+  };
+  const good = r => { if (!r || !r.ok || !Array.isArray(r.reviews)) throw new Error("reviews"); return r; };
+  const load = () => {
+    const file = fetch("js/reviews.json").then(r => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then(good).then(r => { if (!fresh) paint(r); });
+    const live = apiGet("reviews").then(good).then(r => { fresh = true; paint(r); });
+    Promise.allSettled([file, live]).then(() => {
+      if (drawn !== null) return;
+      if (page) { list.innerHTML = `<p class="rv-sub">후기를 불러오지 못했습니다.</p><button type="button" class="btn line">다시 불러오기</button>`; list.querySelector("button").onclick = () => { list.innerHTML = `<p class="rv-sub">후기를 불러오고 있습니다.</p>`; load(); }; }
+      if (form && wbox) sec.hidden = false;
+    });
+  };
+  load();
   if (!form || !wbox) return;
   wbox.hidden = false;
   const f = wbox.querySelector("form"), btn = f.querySelector("[type=submit]"), msg = f.querySelector(".sent"), open = wbox.querySelector("[data-rv-open]");
@@ -221,8 +244,7 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
   padd.onclick = () => { if (prows().length >= RV_PASS_MAX) return; pbox.insertAdjacentHTML("beforeend", rvPassRowHTML()); pfix(); prows().at(-1).querySelector("[name=school]").focus(); };
   pbox.addEventListener("click", ev => { const d = ev.target.closest("[data-rv-del]"); if (!d) return; d.closest(".rv-prow").remove(); pfix(); });
   pfix();
-  if (page) { f.hidden = false; open.hidden = true; }   /* 후기 쪽에서는 쓰는 칸을 처음부터 폄 */
-  open.onclick = () => { f.hidden = !f.hidden; open.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) f.name.focus(); };
+  open.onclick = () => { f.hidden = !f.hidden; open.setAttribute("aria-expanded", String(!f.hidden)); open.textContent = f.hidden ? "후기 남기기" : "접기"; if (!f.hidden) f.elements.name.focus(); };
   const say = (m, bad) => { msg.hidden = false; msg.style.cssText = bad ? "border-color:var(--red);background:#fdecec;color:var(--red)" : ""; msg.textContent = m; };
   f.addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -238,14 +260,15 @@ function mountReviews(sec, { max = 60, form = true, links = false, split = false
     d.agree = f.agree.checked;
     if (!d.name || !d.grade || !d.attend || !d.stars || !d.text || !d.agree) { say("이름·학년·다니던 학교·별점·후기와 동의를 채워 주세요.", 1); return; }
     if (d.text.length < 10) { say("후기를 열 글자 이상 적어 주세요.", 1); return; }
-    btn.disabled = true;
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = "보내는 중입니다"; f.inert = true;   /* 보내는 동안 고치거나 두 번 누르지 못하게 */
     try {
-      const r = await apiPost(d);
+      const r = await apiPost(d, 40000);
       if (r && r.ok) { f.reset(); prows().slice(1).forEach(x => x.remove()); pfix(); say("고맙습니다. 원장님 확인 뒤 홈페이지에 올라갑니다."); }
       else say("보내지 못했습니다. 잠시 뒤 다시 해 주세요.", 1);
     }
-    catch (err) { say("보내지 못했습니다. 잠시 뒤 다시 해 주세요.", 1); }
-    finally { btn.disabled = false; }
+    catch (err) { say(err && err.name === "AbortError" ? "응답이 늦어 접수되었는지 확인하지 못했습니다. 다시 보내기 전에 052-915-1321로 확인해 주세요." : "보내지 못했습니다. 적은 글은 그대로 있으니 잠시 뒤 다시 눌러 주세요.", 1); }
+    finally { f.inert = false; btn.disabled = false; btn.textContent = "후기 보내기"; }
   });
 }
 function rvPassRowHTML() {

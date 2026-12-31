@@ -315,3 +315,6 @@ main .tx-lg,main .box.tx-lg{max-width:460px;border-radius:20px;box-shadow:var(--
 .fld > span i{color:#c2303a}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* 01-01 휴대폰 메뉴: 화면보다 길면 안에서 스크롤 · 후기 쓰는 칸 접기 */
+header .drawer{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#rvPage .rv-w{margin:0 0 22px}#rvPage .rv-more{margin-top:16px}#rvPage .rv:focus{outline:none}#rvPage .rv-f[inert]{opacity:.6}

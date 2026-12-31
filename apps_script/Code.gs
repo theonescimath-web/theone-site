@@ -284,7 +284,7 @@ function reviewsPublic_() {
                d: r['접수 시각'] instanceof Date ? Utilities.formatDate(r['접수 시각'], 'Asia/Seoul', 'yyyy.MM') : '' };
     });
   rows.reverse();   // 새 것 먼저
-  var result = { ok: true, reviews: rows.slice(0, 60) };
+  var result = { ok: true, reviews: rows.slice(0, 300) };
   try { cache.put('reviews2', JSON.stringify(result), 600); } catch (err) { console.error(err); }
   return result;
 }
