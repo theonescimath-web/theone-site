@@ -220,17 +220,19 @@ function vHandSet_(b, me) {
   });
 }
 function vHandOut_(d, c) { var h = vHand_(d, c); return h ? { v: h.v, 누가: String(h.누가 || ''), 때: fmt_(new Date(Number(h.때) || 0)) } : null; }
-function vMine_(d, sc, bans) { var A = vAtt_(); return vKeys_(d).some(function (k) { var m = A[d.날짜 + '|' + k]; return !vOut_(sc, k, bans) && (vIn_(d, sc, k, bans) || !!m && m[sc] !== undefined); }); }
+function vMine_(d, sc, bans) { var A = vAtt_(); return vKeys_(d).some(function (k) { var m = A[d.날짜 + '|' + k]; return !vOut_(d, sc, k, bans) && (vIn_(d, sc, k, bans) || !!m && m[sc] !== undefined); }); }
 /* 반에서 빠진 학생(1-1 원장님) ── 학생 탭 「나간반」 칸, 쉼표로. 지금 그 반이면(다시 등록) 이 칸은 보지 않음
- * 「반~YYYY-MM-DD」 = 과목만 바꿈 → 그날까지의 수업 영상은 그대로 · 「반~퇴원」 = 그 과목 퇴원 → 출석이 저장돼 있어도, 따로 열어 두었어도 이전 영상까지 모두 닫힘
+ * 과목을 그만둠 = 「반들」 에서 반이 빠짐 → 출석이 저장돼 있어도, 따로 열어 두었어도 그 과목 이전 영상까지 닫힘(적지 않아도 됨)
+ * 같은 과목에서 반 · 요일만 옮김 = 「반~YYYY-MM-DD」 를 적음 → 그날까지의 수업 영상은 그대로
+ * 반이 통째로 끝났거나 이름이 바뀜(지금 출석부에 없는 반) → 저장된 출석대로. 이때도 막으려면 「반~퇴원」
  * 학원을 퇴원하면(상태) 이 칸과 상관없이 vWho_ 가 모두 막음 */
 function vGone_() { if (P_REQ.vgone) return P_REQ.vgone; var G = {}; pRowsT_('학생').forEach(function (r) { tBans_(r['나간반']).forEach(function (x) { var m = /^(.+?)\s*~\s*(\d{4}-\d{2}-\d{2}|퇴원)$/.exec(String(x).trim()), k = m ? tBanKey_(m[1]) : '', c = String(r['학생코드'] || ''); if (k && c && pIn_(r)) { G[c] = G[c] || {}; if (G[c][k] !== '퇴원' && (m[2] === '퇴원' || !(G[c][k] >= m[2]))) G[c][k] = m[2]; } }); }); return P_REQ.vgone = G; }
 function vLeft_(sc, k) { var g = vGone_()[sc]; return g && Object.prototype.hasOwnProperty.call(g, k) ? g[k] : ''; }
-function vOut_(sc, k, bans) { return bans.indexOf(k) < 0 && vLeft_(sc, k) === '퇴원'; }
+function vOut_(d, sc, k, bans) { if (vIn_(d, sc, k, bans)) return false; return vLeft_(sc, k) === '퇴원' || !!vT_()[k]; }
 function vIn_(d, sc, k, bans) { if (bans.indexOf(k) >= 0) return true; var 날 = vLeft_(sc, k); return !!날 && 날 !== '퇴원' && String(d.날짜) <= 날; }
 function vDoor_(d, sc, bans, 자동만) {
   var 손 = 자동만 ? null : vHand_(d, sc); if (손 && vMine_(d, sc, bans)) return 손.v === '열기' ? '' : 'shut';
-  var K = vKeys_(d).filter(function (k) { return !vOut_(sc, k, bans); }), A = vAtt_(), 값 = [], 빈 = false, 속 = false; if (!K.length) return 'not found';
+  var K = vKeys_(d).filter(function (k) { return !vOut_(d, sc, k, bans); }), A = vAtt_(), 값 = [], 빈 = false, 속 = false; if (!K.length) return 'not found';
   K.forEach(function (k) { var m = A[d.날짜 + '|' + k], 내 = vIn_(d, sc, k, bans); if (내) 속 = true; if (m && m[sc] !== undefined) 값.push(m[sc]); else if (내 && !m) 빈 = true; });
   if (값.indexOf('결석') >= 0) return 'absent';
   var 모두 = vAll_(d); if ((값.length || 모두) && vOldAbs_(d)[sc]) return 'absent';
@@ -429,7 +431,7 @@ function vAdmLec_(b) {
   pRowsT_('학생').forEach(function (r) {
     var c = String(r['학생코드'] || ''), bans = tBans_(r['반들']).map(tBanKey_), 줄 = []; if (!c) return;
     반들.forEach(function (bn) { var k = tBanKey_(bn), m = A[d.날짜 + '|' + k]; if (m && m[c] !== undefined) 줄.push({ 반: bn, 값: m[c] }); else if (pIn_(r) && vIn_(d, c, k, bans)) 줄.push({ 반: bn, 값: '' }); });
-    if (!줄.length) return; var 제 = vMine_(d, c, bans) ? { id: id, doc: d } : g.들.filter(function (x) { return vMine_(x.doc, c, bans); })[0] || { id: id, doc: d }, 왜 = pIn_(r) && !반들.map(tBanKey_).every(function (k) { return vOut_(c, k, bans); }) ? vDoor_(제.doc, c, bans) : 'gone';      // 한 부만 들은 학생은 그 부로 봄
+    if (!줄.length) return; var 제 = vMine_(d, c, bans) ? { id: id, doc: d } : g.들.filter(function (x) { return vMine_(x.doc, c, bans); })[0] || { id: id, doc: d }, 왜 = pIn_(r) && !반들.map(tBanKey_).every(function (k) { return vOut_(d, c, k, bans); }) ? vDoor_(제.doc, c, bans) : 'gone';      // 한 부만 들은 학생은 그 부로 봄
     out.push(Object.assign({ c: c, n: String(r['표시이름'] || ''), 강의ID: 제.id, 줄: 줄, 닫힘: 왜, 자동: 왜 === 'gone' ? 왜 : vDoor_(제.doc, c, bans, true), 따로: 왜 === 'gone' ? null : vHandOut_(제.doc, c), 계정: !!계[c], 부: g.들.map(function (x) { return 봄(본[x.id + '|' + c]); }) }, 봄(본[id + '|' + c])));
   });
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
