@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="css/tx.css?v=0101a">
 <link rel="stylesheet" href="css/vod.css?v=5">
 <!-- 이 쪽에서만 상담용 단추를 뺌(12-29 원장님). 홈페이지의 다른 쪽은 그대로 -->
-<style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
+<style>.mbar,.float .f1,.float .f2,.float .tx-fold,.hd-right .btn.pri,.drawer .tx-mg a[href="consult.html"],.v-in a.tx-me{display:none!important}.v-in .drawer .tx-mg:last-child{display:none}@media(max-width:720px){body{padding-bottom:0!important}}.tx-v-go{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;margin:18px 0 8px;font-weight:700}.tx-v-go::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:tx-turn .7s linear infinite;flex:none}.tx-v-help{font-size:13px;color:var(--tx-mute);margin:22px 0 0}.tx-v-help a{color:inherit;text-decoration:underline}</style>
 <!-- 수업 영상 보기 — 학생 전용(12-28 셋째 판). 학생 본인 카카오 + 학원 승인. 볼 수 있는지는 모두 서버(vod.gs)가 정하고, 이 쪽은 받은 것만 그림.
      출석 · 영상으로 처리된 수업만 열림. 결석이면 서버가 주소를 주지 않음. 메뉴 · sitemap 에 넣지 않음, 분석 도구 없음.
      referrer 를 끄지 말 것: 영상 서비스가 우리 홈페이지에서 연 것인지 그 값으로 봄. -->
@@ -27,6 +27,11 @@
     <p class="sub">학생 본인의 카카오 계정으로 들어옵니다. 처음 한 번만 이름을 적으면 학원에서 확인한 뒤 열어 드립니다.</p>
     <p class="sub" id="v-lmsg" role="status" style="color:var(--tx-bad);font-weight:700"></p>
     <button type="button" class="tx-kk" id="v-kakao"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.4 1.6 4.6 4 5.9L6.2 20l3.6-2.4c.7.1 1.4.2 2.2.2 5 0 9-3.1 9-7s-4-6.8-9-6.8z"/></svg>카카오로 로그인</button>
+  </section>
+  <section class="tx-lg" id="v-busy" hidden>
+    <h1>수업 영상</h1>
+    <p class="tx-v-go" id="v-btxt" role="status"></p>
+    <p class="sub">몇 초 걸릴 수 있습니다. 이 화면에서 그대로 기다려 주세요.</p>
   </section>
   <section class="tx-lg" id="v-apply" hidden>
     <h1>처음 오셨네요</h1>
@@ -77,7 +82,8 @@
   "use strict";
   const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
-  const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : "", drop = () => { LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { if (PK) return; LS.set("v_token", t); LS.set("v_exp", String(Date.now() + s * 1000)); };
+  let 손 = null;                                                       // 저장이 막힌 브라우저: 이 화면에 있는 동안만 들고 있음(안 그러면 로그인이 되고도 아무 말 없이 로그인 화면으로 돌아감)
+  const token = () => +(LS.get("v_exp") || 0) > Date.now() ? LS.get("v_token") || "" : 손 && 손.e > Date.now() ? 손.t : "", drop = () => { 손 = null; LS.set("v_token", null); LS.set("v_exp", null); }, keep = (t, s) => { if (PK) return; const e = Date.now() + s * 1000; 손 = { t, e }; LS.set("v_token", t); LS.set("v_exp", String(e)); };
   const TXT = { peek: ["원장님과 실장님만 미리 볼 수 있습니다", "선생님 출석부에서 카카오로 로그인한 뒤, 영상 관리에서 「미리 보기」 를 다시 눌러 주세요."],                                                     // 서버가 준 까닭 → 학생에게 보이는 말
     absent: ["결석 처리된 수업입니다", "결석한 수업의 영상은 열리지 않습니다. 영상으로 보려면 학원에 말씀해 주세요."], shut: ["학원에서 닫은 영상입니다", "영상으로 보려면 학원에 말씀해 주세요."], unsaved: ["출석 확인 뒤 열립니다", "선생님이 출석을 저장하면 볼 수 있습니다."],
     closed: ["볼 수 있는 기간이 지났습니다", "영상마다 볼 수 있는 기간이 정해져 있습니다."], "not found": ["이 영상은 볼 수 없습니다", "내 수업의 영상인지 확인해 주세요."],
@@ -94,7 +100,7 @@
   const ask = PK ? async (action, d) => action === "vod_open" ? peek(d) : action !== "vod_beat" ? { ok: true } : !d.증 ? { ok: false, error: "mark" } : d.새주소 ? peek(d) : { ok: true, 다음초: 60 }
     : (action, d) => apiPost(Object.assign({ action, token: token() }, d || {}), 40000);
   let cur = null, ticket = null, 여는중 = false;
-  const show = w => ["login", "apply", "wait", "main"].forEach(x => { $("v-" + x).hidden = x !== w; document.body.classList.toggle("v-in", w === "main"); });  // v-in = 로그인한 뒤: 머리의 「로그인」 을 숨김
+  const show = w => ["login", "busy", "apply", "wait", "main"].forEach(x => { $("v-" + x).hidden = x !== w; document.body.classList.toggle("v-in", w === "main"); });  // v-in = 로그인한 뒤: 머리의 「로그인」 을 숨김
   $("v-help").href = SITE.kakao;
   function out(why) { if (PK) { stop(); return say(why === "session" ? "peek" : "load"); } stop(); 접음(); drop(); show("login"); $("v-lmsg").textContent = why ? LOGIN[why] || "지금은 들어갈 수 없습니다. 잠시 뒤 다시 해 주세요." : ""; }
   const isLogin = c => ["session", "blocked", "gone", "vod_off", "not_ready"].includes(c);
@@ -104,18 +110,21 @@
   }
 
   /* ── 로그인 · 신청 ── */
+  /* 기다리는 동안은 단추를 치우고 「하고 있습니다」 를 보임(1-1: 화면이 그대로라 다시 눌러 로그인이 끝없이 처음부터 되풀이됨) */
+  const busy = t => { $("v-btxt").textContent = t; show("busy"); }, back = m => { show("login"); $("v-lmsg").textContent = m || ""; };
+  let 넘어감 = false; addEventListener("pageshow", e => { if (e.persisted) { 넘어감 = false; if (!$("v-busy").hidden) back(); } });      // 카카오 화면에서 뒤로 왔을 때
   $("v-kakao").onclick = async () => {
-    const k = $("v-kakao"); k.setAttribute("aria-busy", "true"); let c = null; try { c = await apiGet("vod_config"); } catch (e) {} k.removeAttribute("aria-busy");
-    if (!c || !c.ready) { $("v-lmsg").textContent = LOGIN[c ? "vod_off" : "busy"]; return; }
+    if (넘어감) return; 넘어감 = true; busy("카카오 로그인으로 넘어가고 있습니다"); let c = null; try { c = await apiGet("vod_config"); } catch (e) {}
+    if (!c || !c.ready) { 넘어감 = false; return back(LOGIN[c ? "vod_off" : "busy"]); }
     const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join(""); try { sessionStorage.setItem("v_state", st); } catch (e) {}
     location.href = "https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=" + encodeURIComponent(c.clientId) + "&redirect_uri=" + encodeURIComponent(c.redirect) + "&state=" + st;
   };
   async function fromKakao(q) {
-    history.replaceState(null, "", location.pathname); show("login"); let want = null; try { want = sessionStorage.getItem("v_state"); sessionStorage.removeItem("v_state"); } catch (e) {}
-    if (q.get("error")) { $("v-lmsg").textContent = "카카오 로그인을 취소했습니다."; return; } if (!want || q.get("state") !== want) { $("v-lmsg").textContent = LOGIN.kakao; return; }
-    const k = $("v-kakao"); k.setAttribute("aria-busy", "true"); let r; try { r = await ask("vod_login", { code: q.get("code") || "" }); } catch (e) { r = { error: "busy" }; } k.removeAttribute("aria-busy");
+    history.replaceState(null, "", location.pathname); let want = null; try { want = sessionStorage.getItem("v_state"); sessionStorage.removeItem("v_state"); } catch (e) {}
+    if (q.get("error")) return back("카카오 로그인을 취소했습니다."); if (!want || q.get("state") !== want) return back(LOGIN.kakao);
+    busy("로그인하고 있습니다"); let r; try { r = await ask("vod_login", { code: q.get("code") || "" }); } catch (e) { r = { error: "busy" }; }
     if (r.ok) { keep(r.token, r.ttl - 60); return load(); }
-    if (r.error === "need_apply") { ticket = r.ticket; join(r); show("apply"); $("v-form").elements.name.focus(); return; } if (r.error === "pending") return wait(r.name); $("v-lmsg").textContent = LOGIN[r.error] || LOGIN.kakao;
+    if (r.error === "need_apply") { ticket = r.ticket; join(r); show("apply"); $("v-form").elements.name.focus(); return; } if (r.error === "pending") return wait(r.name); back(LOGIN[r.error] || LOGIN.kakao);
   }
   let jn = null;                                                      // 신청할 때의 개인정보 안내 — 글은 서버가 줌(vod.gs vJoin_)
   function join(r) { jn = r.글; $("v-first").hidden = !r.먼저; $("v-jn-h").textContent = jn.제목; $("v-jn-list").replaceChildren(...jn.줄들.map(x => { const li = el("li"); li.append(el("b", "", x[0]), el("span", "", x[1])); return li; })); $("v-jn-t").textContent = jn.확인; $("v-jn-ck").checked = false; }
