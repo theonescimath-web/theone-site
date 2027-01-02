@@ -270,15 +270,77 @@ body{background:var(--tx-ground)}
 /* 12-29 손가락으로 당겨서 새로고침되는 것 막기 · 로그인되어 있으면 화면이 준비될 때까지 로그인 상자를 안 보임 */
 html,body{overscroll-behavior-y:contain}
 .tx-in #t-login{display:none}.tx-in .tx-app::before{content:"불러오는 중…";display:block;text-align:center;color:var(--tx-mute);padding:40px 0}
+/* 01-02 주간 테스트 점수 — 틀(반 목록 · 가운데 · 저장)은 출석부와 같은 것을 씀 */
+#k-test{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}#k-test[hidden]{display:none}
+.tx-open #k-test{grid-template-columns:312px minmax(0,1fr) 256px}
+#k-test>*,#k-main>*{margin:0;min-width:0}#k-main{display:grid;gap:16px}#k-main[hidden],#k-side[hidden]{display:none}
+.tx-app:not(.tx-open) #k-classes .cls{grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:12px}
+.tp .cls .ls.hold{color:var(--tx-vio)}.tp .cls button[aria-pressed=true] .ls.hold{color:#d9ccff}
+.nk-box{border:1px solid #e9bd8b;border-radius:10px;background:#fff;padding:14px 16px;margin:0 0 16px}
+.nk-box.hold{border-color:#c3b0ee}.nk-box h2{color:var(--tx-warn)}.nk-box.hold h2{color:var(--tx-vio)}.nk-box[hidden]{display:none}
+.nk-box h2{font-size:17px;margin:0 0 4px}.nk-box p{margin:0;font-size:14px;color:var(--tx-sub);line-height:1.6}
+.nk-box summary{cursor:pointer;font-weight:700;font-size:15px;padding:8px 0 2px;color:var(--tx-ink)}
+.nk-wrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--tx-line);padding:9px 0;margin-top:8px}.nk-wrow+.nk-wrow{margin-top:0}
+.nk-wrow>span{flex:1;min-width:0}.nk-wrow b{display:block;font-size:15.5px}.nk-wrow small{font-size:13.5px;color:var(--tx-sub)}
+.nk-wrow .lnk,.nk-box .row .lnk{flex:none;min-height:38px;padding:0 12px;font-size:14px}
+.nk-pad{padding:0 22px 20px}
+.tx-open #k-due{display:none}.tx-open #k-days .nk-wrow>span{flex:1 1 100%}.tx-open #k-days .nk-wrow{flex-wrap:wrap}
+.tp .box.nk-sec{padding:0;overflow:clip}
+.nk-grid{display:grid;grid-template-columns:170px minmax(0,1fr) 84px 96px;gap:12px;padding:4px 22px 0}
+.nk-grid label{display:grid;gap:5px;font-size:14px;color:var(--tx-sub);min-width:0}.nk-grid input{width:100%;min-height:44px;border-radius:8px;border-color:var(--tx-line-2)}
+.nk-grid input:disabled,.nk-sc:disabled{background:var(--tx-ground);color:var(--tx-sub)}
+.nk-last{margin:12px 22px 0;font-size:14px;color:var(--tx-sub);line-height:1.7}.nk-last b{color:var(--tx-ink)}
+.nk-none{margin:12px 22px 0;padding:10px 14px;border-radius:8px;background:var(--tx-warn-bg);color:var(--tx-warn);font-size:14px;font-weight:700;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.nk-none[hidden]{display:none}.nk-none.on{background:var(--tx-ground);color:var(--tx-sub)}
+.nk-none span{flex:1 1 220px}
+.nk-mini{border:1px solid var(--tx-line-2);background:#fff;border-radius:8px;min-height:34px;padding:0 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--tx-ink);margin:4px 6px 0 0}.nk-none .nk-mini{margin:0}.nk-mini:hover{border-color:var(--tx-blue)}.nk-mini.nk-del{color:var(--tx-bad);border-color:#efbdb7}
+.nk-rounds{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 22px 20px;font-size:14px;color:var(--tx-sub)}.nk-rounds:empty{padding:0 0 20px}
+.nk-rounds button{border:1px solid var(--tx-line-2);background:#fff;border-radius:8px;min-height:36px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--tx-ink)}.nk-rounds button[aria-pressed=true]{background:var(--tx-navy);border-color:var(--tx-navy);color:#fff}
+.nk-sr{border-top:1px solid var(--tx-line);padding:8px 22px}.nk-sr:first-child{border-top:0}
+.nk-ln{display:flex;align-items:center;gap:12px;min-height:44px}
+.nk-nm{flex:1 1 auto;min-width:0;font-weight:700;font-size:17px;line-height:1.25}.nk-nm small{display:block;font-weight:500;font-size:12.5px;color:var(--tx-sub)}
+.tp input.nk-sc{width:86px;flex:none;text-align:right;font:700 20px var(--f-num);padding:6px 12px;min-height:44px;border-radius:8px;border-color:var(--tx-line-2)}
+.tp input.nk-sc.nk-bad{border-color:var(--tx-bad);color:var(--tx-bad);background:var(--tx-bad-bg)}
+.nk-of{font-size:15px;color:var(--tx-sub);min-width:38px;flex:none}
+.nk-wbtn{flex:none;min-width:112px;height:42px;padding:0 10px;border:1px solid var(--tx-line-2);border-radius:8px;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:var(--tx-sub);white-space:nowrap}.nk-wbtn.nk-has{color:var(--tx-warn);border-color:#e9bd8b;font-weight:700}.nk-wbtn:disabled{opacity:.5;cursor:default}
+.nk-abs{flex:none;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--tx-sub);cursor:pointer;min-height:42px;border:1px solid var(--tx-line-2);border-radius:8px;padding:0 12px;background:#fff}
+.tp .nk-abs input{width:18px;height:18px;padding:0;margin:0;accent-color:var(--tx-bad)}.nk-abs:has(:checked){background:var(--tx-bad-bg);color:var(--tx-bad);border-color:#efbdb7}
+.nk-sr.nk-absent .nk-nm{color:var(--tx-mute)}
+.nk-units{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.nk-units button{border:1px solid var(--tx-line-2);background:#fff;border-radius:8px;min-height:36px;padding:0 12px;font:inherit;font-size:14px;cursor:pointer;color:inherit}.nk-units button[aria-pressed=true]{background:var(--tx-warn-bg);border-color:var(--tx-warn);color:var(--tx-warn);font-weight:700}
+.tp .nk-units input{width:160px;min-height:36px;padding:4px 12px;border-radius:8px}
+.nk-live{font-size:14px;color:var(--tx-sub);margin:0;padding:12px 22px 18px;border-top:1px solid var(--tx-line)}
+.nk-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0 0 14px;border-block:1px solid var(--tx-line)}.nk-kpi div{padding:12px 14px;border-left:1px solid var(--tx-line)}.nk-kpi div:first-child{border-left:0;padding-left:0}
+.nk-kpi small{display:block;font-size:13.5px;color:var(--tx-sub)}.nk-kpi small.nk-in{display:inline}.nk-kpi b{font:700 24px var(--f-num);font-variant-numeric:tabular-nums}
+.nk-rk{width:100%;border-collapse:collapse;font-size:15px}.nk-rk :is(th,td){border-bottom:1px solid var(--tx-line);padding:9px 8px;text-align:left;white-space:nowrap}.nk-rk th{font-size:13.5px;color:var(--tx-sub);font-weight:700}
+.nk-rk .nk-r{text-align:right;font-variant-numeric:tabular-nums}.nk-rk td.nk-r{font-weight:700}.nk-rk .nk-b{font-weight:700}.nk-rk td.nk-w{font-size:14px;color:var(--tx-warn);white-space:normal;word-break:keep-all}.nk-rk td.nk-mut{color:var(--tx-mute)}
+.nk-st{display:inline-block;font-size:14px;font-weight:700;border-radius:6px;padding:3px 9px;margin-left:10px;vertical-align:3px;letter-spacing:0;background:#f1ecfd;color:var(--tx-vio)}.nk-st.ok{background:var(--tx-ok-bg);color:var(--tx-ok)}
+.nk-openrow{display:flex;gap:10px 14px;align-items:center;margin:0 0 16px;flex-wrap:wrap}.nk-openrow .tx-btn{min-height:50px;font-size:16px}.nk-openrow .msg{margin:0;min-height:0;flex:1 1 200px}
+.nk-miss{margin:0 0 14px;padding:10px 14px;border-radius:8px;background:var(--tx-warn-bg);color:var(--tx-warn);font-size:14px;font-weight:700;line-height:1.6}.nk-miss[hidden]{display:none}
+.nk-pvn{font-size:14px;color:var(--tx-sub);line-height:1.7;margin-top:12px}.nk-pvn p{margin:0}
+.tx-cnt .bad b{color:var(--tx-bad)!important}.tx-cnt .warn b{color:var(--tx-warn)!important}.tx-cnt [data-k=n] b{color:var(--tx-blue);font-size:28px}
+#k-side .savebar .sync:empty{min-height:0}
+@media (max-width:1239px){.tx-open #k-test{grid-template-columns:260px minmax(0,1fr)}.tx-open #k-test .tx-side{position:static;grid-column:2}}
+@media (max-width:860px){
+  #k-test,.tx-open #k-test{grid-template-columns:minmax(0,1fr);gap:14px}.tx-open #k-days{display:none}.tx-open #k-test .tx-side{grid-column:auto;display:block}
+  .tx-app:not(.tx-open) #k-classes .cls{grid-template-columns:minmax(0,1fr)}
+  .nk-pad{padding:0 14px 16px}.nk-grid{grid-template-columns:1fr 1fr;padding:4px 14px 0;gap:10px}.nk-grid .nk-wide{grid-column:1/-1;order:-1}.nk-grid label:first-child{grid-column:1/-1}
+  .nk-last,.nk-none{margin-inline:14px}.nk-rounds{padding:10px 14px 16px}.nk-live{padding:10px 14px 14px}
+  .nk-sr{padding:6px 10px}.nk-ln{gap:6px}.nk-nm{font-size:15.5px}.tp input.nk-sc{width:66px;font-size:18px;padding:6px 8px}.nk-of{min-width:30px;font-size:13.5px}.nk-wl{display:none}.nk-wbtn{min-width:62px;padding:0 6px;font-size:13.5px}.nk-abs{padding:0 8px;font-size:13.5px;gap:4px}
+  .nk-kpi{grid-template-columns:1fr 1fr}.nk-kpi div{padding:10px 8px}.nk-kpi div:nth-child(odd){border-left:0;padding-left:0}.nk-kpi div:nth-child(n+3){border-top:1px solid var(--tx-line)}
+  .nk-rk :is(th,td){padding:8px 5px;font-size:14px}.nk-wrow{flex-wrap:wrap}.nk-wrow>span{flex:1 1 100%}
+  .nk-st{margin-left:6px;font-size:13px}.tx-cnt [data-k=n] b{font-size:16px}
+}
+  html.k-in .tx-work,html.k-in #k-reload{display:none}html.k-in .tp{padding-top:18px}#t-admin{display:none!important}
 </style>
 <script>try { if (localStorage.getItem("t_token") && Number(localStorage.getItem("t_exp") || 0) > Date.now()) document.documentElement.classList.add("tx-in"); } catch (e) {}</script>
 </head>
 <body data-page="" class="tpage">
+<script>try { if (self !== top && parent.ADM && parent.location.origin === location.origin) document.documentElement.classList.add("k-in"); } catch (e) {}</script>
 <div class="tx-work"><div class="in">
   <a href="index.html" aria-label="더원 수학·과학학원 홈"><img src="img/logo_h80_white.png" alt="THE ONE" width="137" height="28"></a>
   <span class="ti">선생님 업무</span>
   <nav class="tx-seg" id="t-seg" aria-label="업무 고르기" hidden>
     <button type="button" id="t-attbtn" aria-pressed="true">출석부</button>
+    <button type="button" id="t-tstbtn" aria-pressed="false">주간 테스트</button>
     <button type="button" id="t-outbtn" aria-pressed="false" hidden>자료 출력</button>
   </nav>
   <div class="me" id="t-me" hidden><span class="who" id="t-who"></span><button type="button" class="out" id="t-out">로그아웃</button></div>
@@ -316,6 +378,7 @@ html,body{overscroll-behavior-y:contain}
     <div id="t-att">
       <section id="t-days">
         <div id="t-vod" hidden></div>
+        <section class="nk-box" id="k-home" hidden></section>
         <div class="tx-day"><h1 id="t-dayh">출석부</h1><input type="date" id="t-date" aria-label="날짜"><button type="button" class="lnk" id="t-reload">새로고침</button></div>
         <div id="t-classes" class="empty">불러오는 중…</div>
         <p class="msg" id="t-home-msg" role="status"></p>
@@ -334,13 +397,60 @@ html,body{overscroll-behavior-y:contain}
         </div></div>
         <section class="box tx-boss" id="t-boss" hidden>
           <h2>원장 · 실장 업무</h2>
-          <a id="t-papply" href="member-admin.html" hidden>학부모 신청 확인</a>
-          <a id="t-fee" href="fee.html" hidden>수강료 정산</a>
-          <a id="t-counsel" href="counsel.html" hidden>수강 상담</a>
-          <a id="t-notice" href="notice.html" hidden>학부모 공지</a>
-          <a id="t-vodadm" href="vod-admin.html" hidden>수업 영상</a>
+          <a id="t-papply" href="admin.html#ok" hidden>관리 화면</a>
+          <a id="t-fee" href="admin.html#fee" hidden>수강료 정산</a>
+          <a id="t-counsel" href="admin.html#counsel/log" hidden>수강 상담</a>
+          <a id="t-notice" href="admin.html#notice" hidden>학부모 공지</a>
+          <a id="t-vodadm" href="admin.html#vod" hidden>수업 영상</a>
           <button type="button" id="t-admin" hidden>관리 바로가기</button>
         </section>
+      </aside>
+    </div>
+    <!-- 01-02 주간 테스트: 반 → 시험(지난 회차 이어 채움) → 점수 → 저장(서버가 반평균 · 등수) → 원장 · 실장이 확인하고 공개 -->
+    <div id="k-test" hidden>
+      <section id="k-days">
+        <div class="tx-day"><h1>주간 테스트</h1><button type="button" class="lnk" id="k-reload">새로고침</button></div>
+        <section class="nk-box hold" id="k-waits" hidden></section>
+        <section class="nk-box" id="k-due" hidden></section>
+        <div id="k-classes" class="empty">불러오는 중…</div>
+      </section>
+      <div id="k-main" hidden>
+        <button type="button" class="tx-back" id="k-back">‹ 반 목록</button>
+        <section class="box nk-sec" id="k-pv" hidden>
+          <div class="tx-sh"><h2 id="k-pvh"></h2><p class="meta" id="k-pvw"></p></div>
+          <div class="nk-pad">
+            <div class="nk-openrow" id="k-orow"><button type="button" class="tx-btn tx-pri" id="k-open">확인하고 학부모께 공개</button><p class="msg" id="k-omsg" role="status"></p></div>
+            <p class="nk-miss" id="k-miss" hidden></p>
+            <div class="nk-kpi" id="k-kpi"></div>
+            <table class="nk-rk"><thead><tr><th>등수</th><th>학생</th><th class="nk-r">점수</th><th>틀린 단원</th></tr></thead><tbody id="k-rk"></tbody></table>
+            <div class="nk-pvn" id="k-pvn"></div>
+          </div>
+        </section>
+        <section class="box nk-sec">
+          <div class="tx-sh"><h2 id="k-h"></h2></div>
+          <div class="nk-grid">
+            <label>날짜<input type="date" id="k-d"></label>
+            <label class="nk-wide">시험 이름<input id="k-e" list="k-names" maxlength="40" autocomplete="off"></label>
+            <label>회차<input id="k-no" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+            <label>만점<input id="k-max" inputmode="decimal" maxlength="6" autocomplete="off"></label>
+          </div>
+          <datalist id="k-names"></datalist>
+          <p class="nk-last" id="k-last"></p>
+          <div class="nk-none" id="k-none" hidden></div>
+          <div class="nk-rounds" id="k-rounds"></div>
+        </section>
+        <section class="box nk-sec">
+          <p class="hint">점수만 넣어도 됩니다. 안 본 학생은 「결시」를 누르세요. 틀린 단원은 학부모 화면에 보이며, 비워도 됩니다.</p>
+          <div id="k-list"></div>
+          <p class="nk-live" id="k-live"></p>
+        </section>
+      </div>
+      <aside class="tx-side" id="k-side" hidden>
+        <div class="savebar" id="k-bar"><div class="in">
+          <div class="tx-cnt" id="k-cnt"></div>
+          <button type="button" class="tx-btn tx-pri" id="k-save">저장</button>
+          <span class="sync" id="k-sync" role="status" aria-live="polite"></span>
+        </div></div>
       </aside>
     </div>
     <!-- 12-15 자료 출력: 내 출력 과목의 단원 → 단원평가·모의고사 주문 → WIN PC 가 만든 PDF 받기. 12-27 출처 고르기 -->
@@ -392,7 +502,7 @@ html,body{overscroll-behavior-y:contain}
   function dropToken() { ls.del("t_token"); ls.del("t_exp"); }
 
   const ADM = window.AdminLinks ? AdminLinks.mount({ btn: $("t-admin"), panel: $("t-admin-panel"), token: () => token(),
-                                  onWait: n => { $("t-papply").textContent = "학부모 신청 확인" + (n ? " (" + n + ")" : ""); } })
+                                  onWait: n => { $("t-papply").textContent = "관리 화면" + (n ? " (학부모 신청 " + n + ")" : ""); } })
                                 : { reset() {} };
   let kcfg = null;
   async function loadCfg() {
@@ -402,9 +512,9 @@ html,body{overscroll-behavior-y:contain}
     return kcfg;
   }
   const kakaoReady = c => !!c && /^[0-9a-f]{32}$/i.test(c.id) && /^https:\/\//.test(c.redirect);
-  let OUTON = false;                                        // 12-15 자료 출력 보기면 저장 줄 숨김
+  let OUTON = false, MODE = "att";                                        // 12-15 자료 출력 보기면 저장 줄 숨김
   const APP = document.querySelector("main.tp");
-  function openView(on) { $("t-sheet").hidden = !on; APP.classList.toggle("tx-open", on); }   // 반을 열면: 왼쪽 반 목록 · 가운데 명단 · 오른쪽 저장
+  function openView(on) { $("t-sheet").hidden = !on; kFit(); }   // 반을 열면: 왼쪽 반 목록 · 가운데 명단 · 오른쪽 저장
   function show(which) { document.documentElement.classList.remove("tx-in"); $("t-seg").hidden = $("t-me").hidden = which !== "main"; ["login", "apply", "wait", "main"].forEach(w => { $("t-" + w).hidden = w !== which; }); $("t-bar").hidden = which !== "main" || !S.ban || OUTON; }
 
   $("t-kakao").onclick = async () => {
@@ -427,7 +537,10 @@ html,body{overscroll-behavior-y:contain}
     say("t-msg", "확인하는 중… (처음엔 10초쯤 걸릴 수 있어요)");
     try {
       const r = await apiPost({ action: "teacher_login", code: q.get("code") || "" }, 40000);
-      if (r.ok) { setToken(r.token, r.ttl); say("t-msg", ""); return useBoot(r.boot); }   // 로그인 응답에 처음 자료가 같이 옴
+      if (r.ok) { setToken(r.token, r.ttl); say("t-msg", "");
+        let bk = null; try { bk = JSON.parse(ss.get("t_back")); } catch (e) { bk = null; } ss.del("t_back");      // 01-02 관리 화면에서 로그인하러 온 길이면 그리로
+        if (bk && Date.now() - bk.t < 900000 && /^admin\.html(#[a-z\/]{1,30})?$/.test(bk.u)) { leaving = true; location.replace(bk.u); return; }
+        return useBoot(r.boot); }   // 로그인 응답에 처음 자료가 같이 옴
       if (r.error === "need_apply") { ticket = r.ticket; say("t-msg", ""); show("apply"); const i = $("t-apply-form").querySelector("input"); if (i) i.focus(); return; }
       if (r.error === "pending") { waitScreen(r.name); return; }
       say("t-msg", ERR[r.error] || "로그인하지 못했습니다. 다시 눌러 주세요.");
@@ -546,20 +659,20 @@ html,body{overscroll-behavior-y:contain}
   function lock(msg) {
     S.gen = (S.gen || 0) + 1; S.boot = S.view = null; S.by = {}; S.people = {}; S.sg = {}; S.marks = {}; S.ban = S.loading = S.tok = ""; S.dirty = false;
     ["t-classes", "t-list", "t-sheet-h", "t-last", "t-cnt", "t-who", "t-home-msg", "t-q"].forEach(i => $(i).replaceChildren());
-    openView(false); $("t-admin").hidden = $("t-papply").hidden = true; ADM.reset(); outReset();
-    show("login"); say("t-msg", msg);
+    openView(false); $("t-admin").hidden = $("t-papply").hidden = true; ADM.reset(); outReset(); kReset();
+    show("login"); say("t-msg", msg); if (KIN) { leaving = true; try { parent.ADM.session(); } catch (e) {} return; }
     const n = navAt().n; if (n > 0) { NAV.skip = 0; history.go(-n); }
   }
 
   /* ── 12-29 뒤로 가기: 반 목록(0) 위에 반 · 자료 출력을 한 칸씩 쌓음(주소는 그대로). 새로고침해도 보던 날짜와 화면으로.
    * 기록 칸에는 화면 이름과 반 이름만, t_view(이 탭)에는 날짜만 둠 — 학생 이름 · 출결은 안 둠 ── */
   const NAV = { skip: null, n: 0 };
-  const navAt = () => (history.state && history.state.t) ? history.state : { t: "list", ban: "", n: 0 };
+  const navAt = () => (history.state && history.state.t) ? history.state : { t: "list", ban: "", n: 0, b: 0 };
   function navTo(t, ban) {
-    const a = navAt(), same = a.t === t, st = { t, ban: ban || "", n: same ? a.n : a.n + 1 };
+    const a = navAt(), same = a.t === t, n = same ? a.n : a.n + 1, st = { t, ban: ban || "", n, b: t === "list" || t === "ban" ? n : a.b || 0 };
     history[same ? "replaceState" : "pushState"](st, "", location.pathname); NAV.n = st.n;
   }
-  function navSet(t, ban) { NAV.n = navAt().n; history.replaceState({ t, ban: ban || "", n: NAV.n }, "", location.pathname); }   // 칸을 늘리지 않고 지금 화면만 적음
+  function navSet(t, ban) { NAV.n = navAt().n; history.replaceState({ t, ban: ban || "", n: NAV.n, b: t === "list" || t === "ban" ? NAV.n : navAt().b || 0 }, "", location.pathname); }   // 칸을 늘리지 않고 지금 화면만 적음
   const viewSave = () => ss.set("t_view", JSON.stringify({ d: S.date, on: S.boot.today }));      // on: 다음 날 열면 어제가 아니라 오늘로
   function viewLoad(today) { try { const v = JSON.parse(ss.get("t_view") || "null"); return v && v.on === today && /^\d{4}-\d{2}-\d{2}$/.test(v.d) && v.d <= today ? v.d : ""; } catch (e) { return ""; } }
   function closeBan() { S.ban = ""; S.dirty = false; S.view = null; S.marks = {}; openView(false); $("t-bar").hidden = true; drawClasses(); syncUI(); }
@@ -568,11 +681,16 @@ html,body{overscroll-behavior-y:contain}
     if (!S.boot) return;                                    // 로그인 화면: 아무것도 열지 않음
     if (token() !== S.tok) { NAV.n = to.n; return sync(); }  // 만료 · 다른 탭에서 로그아웃
     if (skip === to.n) return;
-    if (!leaveOk()) { NAV.skip = NAV.n; history.go(NAV.n - to.n); return; }
+    if (K.busy) toast("저장하는 중입니다. 끝난 뒤 다시 눌러 주세요.");
+    if (K.busy || !leaveOk()) { NAV.skip = NAV.n; history.go(NAV.n - to.n); return; }
     NAV.n = to.n; S.dirty = false;
     if (to.t === "out" && !$("t-outbtn").hidden) { if (!OUTON) outMode(true); }
+    else if (to.t === "test" || to.t === "tban") {
+      if (MODE !== "test") { K.want = to.t === "tban" ? to.ban : ""; if (!K.want && K.ban) kClose(); setMode("test"); }
+      else if (to.t === "tban") { if (key(to.ban) !== key(K.ban)) kPick(to.ban); } else kClose();
+    }
     else {
-      if (OUTON) outMode(false);
+      if (MODE !== "att") outMode(false);
       if (to.t === "ban" && S.by[key(to.ban)]) { if (!S.view || S.view.ban !== to.ban || S.view.date !== S.date) openBan(to.ban, true); }
       else { closeBan(); if (to.t !== "list") navSet("list"); }
     }
@@ -609,14 +727,17 @@ html,body{overscroll-behavior-y:contain}
   const ready = (c, d) => !!c && (c.full || (!!c.s && d === S.boot.today));
   /* 12-29 저장이 끝난 반·날짜(보낸 차례 번호와 함께). 새로 받으면 지워서 받은 값을 씀 — 안 지우면 저장한 기록이 「모두 출석」으로 보임 */
   const okNow = () => { const o = {}; Object.keys(Q).forEach(k => { if (Q[k].state === "ok") o[k] = Q[k].no; }); return o; };
+  /* 01-02 관리 화면(admin.html) 안: 주간 테스트만 보임 */
+  const KIN = document.documentElement.classList.contains("k-in");
   function useBoot(r, done) {
     if (!r || !r.ok) return home();
+    if (KIN && navAt().t === "list") history.replaceState({ t: "test", ban: "", n: 0, b: 0 }, "", location.pathname);
     if (window.vodTodo) vodTodo(token());
     done = done || okNow();
     Object.keys(done).forEach(k => { if (Q[k] && Q[k].state === "ok" && Q[k].no === done[k]) delete Q[k]; });
     const rolled = !!S.boot && r.today !== S.boot.today && S.date === S.boot.today;     // 켜 둔 채 날이 바뀜 → 오늘 반 목록으로
     S.gen = (S.gen || 0) + 1;
-    const w = mark(r.me); if (S.w && S.w !== w) { Object.keys(Q).forEach(k => delete Q[k]); S.ban = ""; }   // 다른 선생님
+    const w = mark(r.me); if (S.w && S.w !== w) { Object.keys(Q).forEach(k => delete Q[k]); S.ban = ""; kReset(); }   // 다른 선생님
     S.tok = token(); S.w = w;
     S.boot = r; S.by = {}; S.people = Object.assign({}, r.people || {}); S.sg = Object.assign({}, r.sg || {});
     (r.classes || []).forEach(c => { c.got = {}; c.r = c.r || {}; c.l = c.l || {}; c.s = c.s || null; c.full = false; S.by[key(c.ban)] = c; });
@@ -646,10 +767,11 @@ html,body{overscroll-behavior-y:contain}
     drawClasses();
     if (S.ban && S.by[key(S.ban)]) openBan(S.ban, true); else { S.ban = ""; openView(false); $("t-bar").hidden = true; }
     if (at.t === "out" && r.me.out) { if (!OUTON) outMode(true); navSet("out"); }
-    else { if (OUTON) outMode(false); navSet(S.ban ? "ban" : "list", S.ban); }
+    else if (at.t === "test" || at.t === "tban") { navSet(at.t, at.ban); K.want = at.t === "tban" ? at.ban : ""; if (MODE !== "test") setMode("test"); else if (!K.dirty) kLoad(true); }   // 새로고침 · 다시 로그인: 보던 점수 화면
+    else { if (MODE !== "att") outMode(false); navSet(S.ban ? "ban" : "list", S.ban); }
     syncUI();
     Object.keys(Q).forEach(k => { const q = Q[k]; if (q.state === "fail" && q.err === "session") retry(k); });   // 다시 로그인했으면 이어 보냄
-    loadRest(S.gen);
+    const g0 = S.gen; loadRest(g0).then(() => { if (g0 === S.gen && MODE !== "test") kLoad(true); });   // 안 넣은 점수 표시는 출석 자료를 다 받은 뒤에
   }
   /* 반 여러 개의 명단 + 14일 출결을 받아 붙임. 내가 저장한(줄에 있는) 반·날짜는 받은 값으로 덮지 않음 */
   async function fetchMore(bans) {
@@ -828,7 +950,7 @@ html,body{overscroll-behavior-y:contain}
   const dayKo = d => (+d.slice(5, 7)) + "월 " + (+d.slice(8)) + "일(" + DAYS[new Date(d + "T00:00:00").getDay()] + ")";
   /* 12-29 켜 둔 채 날이 바뀌었으면 새로 받아 오늘로. 고치는 중 · 보내는 중 · 자료 출력 중에는 건드리지 않음. back = 화면을 다시 켬(반을 열어 둔 채여도 옮김) */
   function dayCheck(back) {
-    if (!S.boot || $("t-main").hidden || kst() <= S.boot.today || S.dirty || OUTON || (S.ban && !back) || !token()) return;
+    if (!S.boot || $("t-main").hidden || kst() <= S.boot.today || S.dirty || MODE !== "att" || K.busy || (S.ban && !back) || !token()) return;
     if (Object.values(Q).some(q => q.running || q.next)) return;
     home();
   }
@@ -977,10 +1099,348 @@ html,body{overscroll-behavior-y:contain}
   $("t-out").onclick = async () => {
     if (unsent() && !confirm("아직 보내지 못한 저장이 있습니다. 이 기기에 남겨 두고 다음 로그인 때 이어 보냅니다. 로그아웃할까요?")) return;
     if (!leaveOk()) return;
+    kStash(); if (Object.keys(drafts()).length && !confirm("저장하지 않은 주간 테스트 점수가 있습니다. 로그아웃하면 지워집니다. 로그아웃할까요?")) return;
+    ls.del(DRAFT); K.dirty = false;
     const t = token(); dropToken(); ss.del("t_view"); lock("로그아웃했습니다.");
     if (t) { try { await apiPost({ action: "teacher_logout", token: t }); } catch (e) {} }
   };
-  window.addEventListener("beforeunload", e => { if (!leaving && (S.dirty || unsent())) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if (!leaving && (S.dirty || K.dirty || K.busy || unsent())) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* ── 01-02 주간 테스트 점수 ────────────────────────────────────
+   * teacher_test_boot(반별 명단 · 지난 회차 · 단원 · 확인 기다리는 묶음 · 휴강일) → 반 · 시험 · 점수 넣기 → teacher_test_save → 서버가 셈한 반평균 · 등수로 미리 보기
+   *   → 원장 · 실장이 teacher_test_open 으로 공개. 권한 · 기한 · 만점 검사는 서버가 다시 함.
+   * 친 값은 화면에 두고 이 기기에도 잠깐(하루) 둠 — 학생코드 · 점수 · 단원만, 이름 없음. 저장되면 · 로그아웃하면 · 다른 사람이 로그인하면 지움.
+   * 안 넣은 반: 수업 요일(sched) − 휴강일로 그 주의 마지막 수업 날을 구하고, 그날부터 점수도 「시험 없음」도 없으면 표시. 이번 주와 지난주만 봄 */
+  const KERR = { session: "로그인이 끝났습니다. 다시 로그인하면 친 점수를 이어 놓습니다.", forbidden: "이 반 점수를 넣을 권한이 없습니다.", net: "연결이 늦거나 끊겼습니다",
+                 busy: "서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요", maint: "점검 중입니다. 조금 뒤 다시 눌러 주세요", server: "서버 오류입니다. 잠시 뒤 다시 눌러 주세요",
+                 future: ERR.future, date: ERR.date, old: "두 달이 지난 회차입니다. 실장님께 문의해 주세요.", locked_day: ERR.locked_day,
+                 opened: "이미 학부모께 공개한 회차입니다. 원장님이나 실장님께 말씀해 주세요.", has: "그 주에 넣은 점수가 있습니다.",
+                 exam: "시험 이름을 넣어 주세요.", no: "회차는 숫자로 넣어 주세요.", max: "만점을 1~1000 사이 숫자로 넣어 주세요.",
+                 score: "점수는 0부터 만점까지 숫자만 됩니다(소수 둘째 자리까지).", student: "반 명단이 바뀌었습니다. 「반 목록」의 「새로고침」을 누르면 친 점수는 두고 명단만 다시 받습니다.",
+                 setup: "점수를 담을 시트가 아직 준비되지 않았습니다. 원장님께 알려 주세요.", sheet: "주간 테스트 시트 머리줄을 확인해야 합니다. 원장님께 알려 주세요.",
+                 "not found": "그 회차를 찾지 못했습니다. 새로고침해 주세요.", bad: "다시 시도해 주세요." };
+  const HOLD = "대기", ABSENT = "결시", NUM = /^\d{1,4}(\.\d{1,2})?$/, DRAFT = "t_tdraft", DRAFT_MS = 24 * 3600e3;
+  const K = { boot: null, at: 0, ban: "", f: { e: "", no: "", max: "", d: "" }, fix: null, base: {}, codes: [], rows: {}, open: "", dirty: false, ver: 0, busy: false, pv: null, edit: true, msg: null };
+  const kCls = ban => K.boot && K.boot.classes.find(c => key(c.ban) === key(ban));
+  const kMd = d => String(d || "").slice(5).replace("-", "/");
+  const kNm = ban => banParts(ban).base || ban;
+  const kOk = s => NUM.test(s) && Number(s) <= (Number(K.f.max) || 0);
+  const kAdd = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const kMon = d => kAdd(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+
+  /* 이 기기에 잠깐 두는 칸 */
+  function drafts() {
+    if (!S.boot) return {};                                   // 누구인지 모를 땐(로그인 앞) 건드리지 않음
+    let o = null; try { o = JSON.parse(ls.get(DRAFT) || "null"); } catch (e) { o = null; }
+    if (!o || !o.d || o.who !== S.w) { ls.del(DRAFT); return {}; }                          // 다른 사람이 쓰던 기기
+    Object.keys(o.d).forEach(k => { if (!(Date.now() - o.d[k].at < DRAFT_MS)) delete o.d[k]; });
+    return o.d;
+  }
+  function draftSet(ban, v) {
+    const d = drafts(); if (v) d[key(ban)] = v; else delete d[key(ban)];
+    if (Object.keys(d).length) ls.set(DRAFT, JSON.stringify({ who: S.w, d })); else ls.del(DRAFT);
+  }
+  const kStash = () => { if (K.ban && K.dirty && S.boot) draftSet(K.ban, { at: Date.now(), ban: K.ban, f: K.f, fix: K.fix, base: K.base, rows: K.rows }); };
+  function kTouch() { K.dirty = true; K.ver++; K.msg = null; kStash(); }
+  function kReset() {                                         // 로그아웃 · 세션 끝 · 다른 사람: 받아 둔 것과 화면 글을 모두 지움
+    Object.assign(K, { boot: null, at: 0, ban: "", fix: null, base: {}, codes: [], rows: {}, open: "", dirty: false, busy: false, pv: null, msg: null, want: "" }); K.ver++;
+    ["k-classes", "k-list", "k-waits", "k-due", "k-home", "k-rk", "k-kpi", "k-pvn", "k-h", "k-last", "k-rounds", "k-names", "k-cnt", "k-sync", "k-live", "k-miss", "k-pvh", "k-pvw"].forEach(i => $(i).replaceChildren());
+    ["k-e", "k-no", "k-max", "k-d"].forEach(i => { $(i).value = ""; }); ["k-waits", "k-due", "k-home", "k-pv", "k-none"].forEach(i => { $(i).hidden = true; }); kView(false);
+  }
+  function kView(on) { $("k-main").hidden = $("k-side").hidden = !on; kFit(); }
+  function kFit() { APP.classList.toggle("tx-open", MODE === "test" ? !$("k-main").hidden : !$("t-sheet").hidden); }
+  const pvHide = () => { $("k-pv").hidden = true; };
+
+  async function kCall(data) {
+    const t = token(); if (!t) { bad({ error: "session" }); throw new Error("session"); }
+    let r; try { r = await apiPost(Object.assign({ token: t }, data), 40000); } catch (e) { throw new Error("net"); }
+    if (t !== S.tok) throw new Error("session");              // 그 사이 로그아웃 · 다른 로그인 → 받은 것은 버림
+    if (!r || !r.ok) { if (r && r.error === "session") bad(r); const e = new Error((r && r.error) || "bad"); e.r = r; throw e; }
+    return r;
+  }
+  /* 받기: 첫 화면을 그린 뒤 뒤에서(quiet) 한 번 — 안 넣은 반 · 확인 기다리는 점수를 첫 화면에 보이려고. 로그인은 늦추지 않음 */
+  async function kLoad(quiet) {
+    if (!quiet) { $("k-classes").className = "empty"; $("k-classes").textContent = "불러오는 중…"; }
+    const n = K.req = (K.req || 0) + 1; let r;
+    try { r = await kCall({ action: "teacher_test_boot" }); }
+    catch (e) { if (e.message !== "session" && !K.boot) $("k-classes").textContent = (KERR[e.message] || KERR.bad) + " 「새로고침」을 눌러 주세요."; return; }
+    if (n !== K.req || (quiet && (K.dirty || K.busy))) return;
+    K.boot = r; K.at = Date.now(); Object.assign(S.people, r.people); Object.assign(S.sg, r.sg);
+    kWaits(); kClasses(); kHome();
+    const want = K.want || (quiet ? "" : K.ban); K.want = "";
+    if (MODE === "test" && want) { if (kCls(want)) kPick(want); else kClose(); } else if (K.ban && kCls(K.ban)) kNoneRow();
+  }
+  $("k-reload").onclick = () => { if (K.busy) return; kStash(); K.dirty = false; K.boot = null; kLoad(); };
+
+  /* 그 반이 안 넣은 주들 [{t, mon}] */
+  function kDue(c) {
+    const B = K.boot; if (B.duty !== "both" || !c.s.length || c.skip) return [];
+    const m0 = kMon(B.today), none = c.none || [], off = c.off || [], days = sched(c.ban, "").days;
+    return [[-7, "지난주"], [0, "이번 주"]].map(([n, t]) => {
+      const mon = kAdd(m0, n), end = kAdd(mon, 6); let last = "";
+      for (let i = 0; i < 7; i++) { const d = kAdd(mon, i); if (days.includes(DAYS[new Date(d + "T00:00:00Z").getUTCDay()]) && !off.includes(d)) last = d; }
+      return !last || last > B.today || mon < B.dutyFrom || none.includes(mon) || c.g.some(g => g.d >= mon && g.d <= end) ? null : { t, mon };
+    }).filter(Boolean);
+  }
+  function kClasses() {
+    if (!K.boot) return;
+    const box = $("k-classes"), list = K.boot.classes; box.replaceChildren();
+    if (!list.length) { box.className = "empty"; box.textContent = "담당 반이 아직 없습니다. 원장님께 담당 반을 정해 달라고 말씀해 주세요."; return; }
+    const day = DAYS[new Date(K.boot.today + "T00:00:00Z").getUTCDay()], D = drafts(), m0 = kMon(K.boot.today); box.className = "";
+    const items = list.map(c => Object.assign({ c, due: kDue(c) }, sched(c.ban, day)));
+    const on = items.filter(x => x.days.includes(day)), off = items.filter(x => !x.days.includes(day));
+    const sort = (a, b) => (mins(a.t) == null) - (mins(b.t) == null) || (mins(a.t) || 0) - (mins(b.t) || 0) || a.c.ban.localeCompare(b.c.ban, "ko");
+    const grid = arr => { const w = el("div", null, "cls"); arr.sort(sort).forEach(({ c, due, days }) => {
+      const b = el("button"), g = c.g[0], p = banParts(c.ban); b.type = "button"; b.dataset.ban = c.ban; b.title = c.ban; b.setAttribute("aria-pressed", String(key(c.ban) === key(K.ban)));
+      b.append(el("b", p.base || c.ban), el("span", c.s.length + "명", "n"), el("small", [days.join(" "), p.tc.map(x => x + "T").join(" + ")].filter(Boolean).join(" · ")));
+      const s = D[key(c.ban)] && key(c.ban) !== key(K.ban) ? ["저장하지 않은 점수가 있음", ""] : due.length ? [due.map(x => x.t).join(" · ") + " 점수 안 넣음", ""]
+        : g && g.st === HOLD ? [g.no + "회 · " + kMd(g.d) + " · 확인 기다림", " hold"] : (c.none || []).includes(m0) ? ["이번 주 시험 없음", " ok"] : g ? [g.no + "회 · " + kMd(g.d) + " · 공개함", " ok"] : null;
+      if (s) b.append(el("span", s[0], "ls" + s[1]));
+      b.onclick = () => { if (K.busy) { toast("저장하는 중입니다. 끝난 뒤 반을 바꿔 주세요."); return; } navTo("tban", c.ban); kPick(c.ban); window.scrollTo(0, 0); };
+      w.appendChild(b); }); return w; };
+    if (on.length) box.append(el("h3", "오늘(" + day + ") 수업 " + on.length + "개"), grid(on));
+    if (off.length) box.append(el("h3", on.length ? "다른 반" : "반"), grid(off));
+  }
+  /* 위 상자 둘: 확인 기다리는 점수(원장 · 실장) · 안 넣은 반 */
+  function kWaits() {
+    const box = $("k-waits"), W = (K.boot && K.boot.waits) || []; if (KIN && K.boot) try { parent.ADM.badge("score", W.length); } catch (e) {}
+    box.replaceChildren(); box.hidden = !K.boot || !K.boot.boss || !W.length;
+    if (!box.hidden) {
+      box.append(el("h2", "확인 기다리는 점수 " + W.length + "건"), el("p", "「보기」로 점수를 확인한 뒤 공개하세요. 그 전에는 학부모 화면에 안 보입니다."));
+      W.forEach(g => box.appendChild(kLine(g.ban, g.e + " " + g.no + "회 · " + kMd(g.d) + " · " + g.of + "명" + (g.abs ? " · 결시 " + g.abs : "") + (g.avg !== "" ? " · 평균 " + g.avg : "") + (g.by ? " · " + g.by + " 넣음" : ""),
+        [["보기", () => { if (K.busy) return; navTo("tban", g.ban); kOpenRound(g.ban, g.e, g.no); window.scrollTo(0, 0); }]])));
+    }
+    const due = $("k-due"); due.replaceChildren(); const L = K.boot ? kDueAll() : []; due.hidden = !L.length; if (due.hidden) return;
+    due.append(el("h2", "점수를 안 넣은 반 " + new Set(L.map(x => x.c.ban)).size + "개"), el("p", "그 주의 마지막 수업 날부터 보입니다. 시험을 안 본 주는 「시험 없음」을 누르세요."));
+    ["지난주", "이번 주"].forEach(t => { const P = L.filter(x => x.t === t); if (!P.length) return;
+      const d = el("details"); d.open = P.length <= 6; d.append(el("summary", t + " " + P.length + "개")); due.append(d);
+      P.forEach(x => d.append(kLine(x.c.ban, sched(x.c.ban, "").days.join(" ") + " · " + kMd(x.mon) + " ~ " + kMd(kAdd(x.mon, 6)),
+        [["점수 넣기", () => { if (K.busy) return; navTo("tban", x.c.ban); kPick(x.c.ban); window.scrollTo(0, 0); }], ["시험 없음", b => kNone(x.c.ban, x.mon, x.t, false, b)]]))); });
+  }
+  const kDueAll = () => K.boot.classes.flatMap(c => kDue(c).map(x => Object.assign({ c }, x))).sort((a, b) => a.mon < b.mon ? -1 : a.mon > b.mon ? 1 : a.c.ban.localeCompare(b.c.ban, "ko"));
+  function kLine(ban, sub, acts) {
+    const d = el("div", null, "nk-wrow"), t = el("span"), p = banParts(ban); t.append(el("b", (p.base || ban) + (p.tc.length ? " (" + p.tc.map(x => x + "T").join(" + ") + ")" : "")), el("small", sub)); d.append(t);
+    acts.forEach(([x, f]) => { const b = el("button", x, "lnk"); b.type = "button"; b.setAttribute("aria-label", ban + " " + x); b.onclick = () => f(b); d.append(b); }); return d;
+  }
+  /* 첫 화면(출석부) 위: 안 넣은 반 · 확인 기다리는 점수 · 저장하지 않은 점수 */
+  function kHome() {
+    const box = $("k-home"); box.replaceChildren(); box.hidden = true; if (!K.boot) return;
+    const L = kDueAll(), W = K.boot.boss ? K.boot.waits.length : 0, D = Object.values(drafts()); if (!L.length && !W && !D.length) return;
+    const n = new Set(L.map(x => x.c.ban)).size, r = el("div", null, "row"); box.hidden = false; box.classList.toggle("hold", !L.length && !!W);
+    const go = ban => { if (!leaveOk()) return; if (S.dirty) { S.dirty = false; S.view = null; S.ban = ""; openView(false); $("t-bar").hidden = true; } K.want = ban; if (!ban && K.ban) kClose(); navTo("test"); if (ban) navTo("tban", ban); setMode("test"); window.scrollTo(0, 0); };
+    box.append(el("h2", [L.length ? "주간 테스트 점수를 안 넣은 반 " + n + "개" : "", W ? "확인 기다리는 점수 " + W + "건" : "", !L.length && !W ? "저장하지 않은 주간 테스트 점수가 있습니다" : ""].filter(Boolean).join(" · ")));
+    if (L.length) box.append(el("p", L.slice(0, 6).map(x => kNm(x.c.ban) + "(" + x.t + ")").join(", ") + (L.length > 6 ? " 등" : "")));
+    if (D.length) box.append(el("p", "이 기기에 저장하지 않은 점수: " + D.map(x => kNm(x.ban) + (x.f.no !== "" ? " " + x.f.no + "회" : "")).join(", ")));
+    const b = el("button", D.length ? "이어서 넣기" : K.boot.boss ? "확인하러 가기" : "점수 넣기", "lnk"); b.type = "button"; b.onclick = () => go(D.length ? D[0].ban : n === 1 && !K.boot.boss ? L[0].c.ban : ""); r.append(b); r.style.marginTop = "10px"; box.append(r);
+  }
+  async function kNone(ban, mon, t, undo, b) {
+    if (K.busy || (!undo && !confirm(kNm(ban) + " · " + t + "(" + kMd(mon) + " ~ " + kMd(kAdd(mon, 6)) + ")에 시험이 없었습니까?\n「시험 없음」으로 적습니다."))) return;
+    if (b) b.disabled = true; K.busy = true;
+    try { await kCall({ action: "teacher_test_none", 반: ban, 주: mon, 끄기: undo }); K.busy = false; const c = kCls(ban); if (!c) return; c.none = (c.none || []).filter(x => x !== mon); if (!undo) c.none.push(mon);
+      toast(undo ? "「시험 없음」을 취소했습니다" : "「시험 없음」으로 적었습니다"); }
+    catch (e) { K.busy = false; if (e.message === "session") return; if (b) b.disabled = false; toast(KERR[e.message] || KERR.bad); return; }
+    kWaits(); kClasses(); kHome(); if (key(K.ban) === key(ban)) { kNoneRow(); kBar(); }
+  }
+  function kNoneRow() {
+    const box = $("k-none"), c = kCls(K.ban); box.replaceChildren(); box.hidden = true; if (!c || K.fix) return;
+    const m0 = kMon(K.boot.today), due = kDue(c), off = (c.none || []).filter(m => m === m0 || m === kAdd(m0, -7)), nm = m => m === m0 ? "이번 주" : "지난주";
+    if (!due.length && !off.length) return; box.hidden = false; box.className = "nk-none" + (due.length ? "" : " on");
+    box.append(el("span", due.length ? due.map(x => x.t).join("와 ") + " 점수를 아직 안 넣었습니다." : off.map(nm).join("와 ") + "는 「시험 없음」으로 적었습니다."));
+    (due.length ? due.map(x => [x.t + " 시험 없음", b => kNone(c.ban, x.mon, x.t, false, b)]) : off.map(m => [nm(m) + " 것 취소", b => kNone(c.ban, m, nm(m), true, b)]))
+      .forEach(([t, f]) => { const b = el("button", t, "nk-mini"); b.type = "button"; b.onclick = () => f(b); box.append(b); });
+  }
+
+  function kClose() { kStash(); K.dirty = false; K.ban = ""; K.pv = null; K.msg = null; K.ver++; kView(false); kClasses(); kWaits(); }
+  $("k-back").onclick = () => history.back();
+  function kPick(ban) {
+    kStash(); const c = kCls(ban); if (!c) return;
+    const dr = drafts()[key(ban)]; K.ver++; K.ban = c.ban; K.open = ""; K.pv = null; K.edit = true; K.dirty = false; K.msg = K.boot.ready ? null : ["fail", KERR.setup];
+    if (dr) {
+      K.f = dr.f; K.fix = dr.fix; K.base = dr.base || {}; K.rows = dr.rows || {}; K.dirty = true;
+      if (K.boot.ready) K.msg = ["sending", "저장하지 않은 점수를 이어 놓았습니다", ["버리기", () => { if (confirm("이어 놓은 점수를 버릴까요?")) { draftSet(K.ban, null); K.dirty = false; kPick(K.ban); kHome(); } }]];
+    } else kNew(c);
+    kCodes(c); kDraw();
+  }
+  function kNew(c) {                                          // 지난 회차 이어 채움
+    const g = c.g[0]; K.fix = null; K.base = {}; K.rows = {}; K.dirty = false; K.pv = null; K.edit = true;
+    K.f = g ? { e: g.e, no: /^\d+$/.test(g.no) ? String(Number(g.no) + 1) : "", max: String(g.max || ""), d: K.boot.today }
+            : { e: (c.u ? c.u + " " : "") + "주간 테스트", no: "1", max: "100", d: K.boot.today };
+  }
+  function kCodes(c) { K.codes = c.s.slice(); Object.keys(K.base).concat(Object.keys(K.rows)).forEach(x => { if (!K.codes.includes(x)) K.codes.push(x); }); }
+  const kRow = c => K.rows[c] || (K.rows[c] = { s: "", a: false, w: [] });
+  async function kOpenRound(ban, e, no) {                     // 이미 넣은 회차 다시 열기
+    kStash(); const want = K.ban = kCls(ban).ban, v = ++K.ver; K.fix = null; K.base = {}; K.rows = {}; K.codes = []; K.dirty = false; K.pv = null; K.edit = false; K.msg = ["sending", "불러오는 중…"];
+    kView(true); say("k-h", kNm(want)); $("k-list").replaceChildren(el("p", "불러오는 중…", "empty")); pvHide(); $("k-none").hidden = true; say("k-last", ""); $("k-rounds").replaceChildren(); kClasses(); kBar();
+    try { const r = await kCall({ action: "teacher_test_boot", 반: want, 시험: e, 회차: no }); if (K.ver !== v) return; kUse(r); K.msg = null; }
+    catch (x) { if (x.message === "session" || K.ver !== v) return; kPick(want); K.msg = ["fail", KERR[x.message] || KERR.bad]; }
+    kDraw();
+  }
+  function kUse(r) {                                          // 서버가 준 묶음 → 넣는 칸 + 미리 보기
+    Object.assign(S.people, r.people); Object.assign(S.sg, r.sg);
+    K.fix = { e: r.g.e, no: r.g.no }; K.f = { e: r.g.e, no: r.g.no, max: String(r.g.max), d: r.g.d }; K.base = {}; K.rows = {}; K.edit = r.g.edit; K.dirty = false; K.pv = r;
+    r.rows.forEach(x => { K.base[x.c] = 1; K.rows[x.c] = { s: x.sc === ABSENT || x.sc === "" ? "" : String(x.sc), a: x.sc === ABSENT, w: x.w.slice() }; });
+    kCodes(kCls(K.ban));
+  }
+
+  function kDraw() {
+    const c = kCls(K.ban); if (!c) return; kView(true); kClasses();
+    const lock = !!K.fix, off = !K.edit, p = banParts(c.ban), h = $("k-h"); h.title = c.ban; h.replaceChildren(document.createTextNode(p.base || c.ban), el("small", [sched(c.ban, "").days.join(" "), p.tc.map(x => x + "T").join(" + ")].filter(Boolean).join(" · ")));
+    $("k-d").value = K.f.d; $("k-d").max = K.boot.today; if (K.boot.editDays) $("k-d").min = kAdd(K.boot.today, -K.boot.editDays); else $("k-d").removeAttribute("min");
+    $("k-e").value = K.f.e; $("k-no").value = K.f.no; $("k-max").value = K.f.max;
+    $("k-e").disabled = $("k-no").disabled = lock; $("k-d").disabled = $("k-max").disabled = off;
+    const names = [...new Set(c.g.map(g => g.e).concat((c.u ? c.u + " " : "") + "주간 테스트"))]; $("k-names").replaceChildren(...names.map(t => { const o = el("option"); o.value = t; return o; }));
+    const L = $("k-last"), g = c.g[0]; L.replaceChildren();
+    if (lock) {
+      const sh = K.pv && K.pv.g.st !== HOLD;
+      L.append(el("b", K.fix.e + " " + K.fix.no + "회"), off ? (sh ? " 학부모께 공개한 회차라 원장님 · 실장님만 고칠 수 있습니다. " : " 7일이 지나 원장님 · 실장님만 고칠 수 있습니다. ") : " 저장한 회차입니다. 고치면 반평균과 등수를 다시 셉니다. ", el("br"));
+      const b = el("button", "새 회차 넣기", "nk-mini"); b.type = "button"; b.onclick = () => { if (K.busy || (K.dirty && !confirm("고친 점수를 저장하지 않았습니다. 버리고 새 회차를 넣을까요?"))) return; draftSet(K.ban, null); K.msg = null; K.ver++; kNew(c); kCodes(c); kDraw(); }; L.appendChild(b);
+      if (!off) { const x = el("button", "이 회차 지우기", "nk-mini nk-del"); x.type = "button"; x.onclick = () => kErase(); L.appendChild(x); }
+    } else if (g) L.append("지난 회차: ", el("b", g.e + " " + g.no + "회"), " · " + kMd(g.d) + " · 만점 " + g.max + (g.avg !== "" ? " · 반평균 " + g.avg : "") + " · " + g.of + "명" + (K.f.no && !K.dirty ? ". " + K.f.no + "회로 이어 채웠습니다. 다르면 고치세요." : ""));
+    else L.append("이 반은 첫 주간 테스트입니다. 시험 이름과 만점을 정해 두면 다음 회차부터 이어 채웁니다.");
+    const R = $("k-rounds"), rs = c.g.filter(x => !x.old).slice(0, 6); R.replaceChildren();
+    if (rs.length) { R.append(el("span", "다시 열기")); rs.forEach(x => { const b = el("button", x.no + "회 · " + kMd(x.d) + (x.st === HOLD ? " · 확인 기다림" : "")); b.type = "button"; b.title = x.e + " " + x.no + "회";
+      b.setAttribute("aria-pressed", String(!!K.fix && K.fix.e === x.e && K.fix.no === x.no));
+      b.onclick = () => { if (K.busy || (K.dirty && !confirm("저장하지 않은 점수가 있습니다. 버리고 그 회차를 열까요?"))) return; draftSet(K.ban, null); K.dirty = false; kOpenRound(K.ban, x.e, x.no); }; R.appendChild(b); }); }
+    kNoneRow(); kList(); kPreview(); kLive();
+  }
+  function kList() {
+    const box = $("k-list"), cnt = {}, inCls = kCls(K.ban).s; box.replaceChildren();
+    if (!K.codes.length) { box.appendChild(el("p", "이 반에 등록된 재원 학생이 없습니다.", "empty")); return; }
+    K.codes.forEach(c => { const n = S.people[c] || ""; cnt[n] = (cnt[n] || 0) + 1; });
+    K.codes.forEach(c => {
+      const v = kRow(c), nm = S.people[c] || "(명단 밖)", row = el("div", null, "nk-sr" + (v.a ? " nk-absent" : "")), ln = el("div", null, "nk-ln"), n = el("span", nm, "nk-nm"); row.dataset.c = c;
+      const sub = [cnt[S.people[c] || ""] > 1 ? S.sg[c] : "", inCls.includes(c) ? "" : "지금 명단 밖"].filter(Boolean).join(" · "); if (sub) n.appendChild(el("small", sub));
+      const i = el("input", null, "nk-sc" + (v.s !== "" && !kOk(v.s) ? " nk-bad" : "")); i.inputMode = "decimal"; i.maxLength = 7; i.autocomplete = "off"; i.value = v.s; i.disabled = v.a || !K.edit; i.setAttribute("aria-label", nm + " 점수"); i.enterKeyHint = "next";
+      const w = el("button", null, "nk-wbtn" + (v.w.length ? " nk-has" : "")); w.type = "button"; w.disabled = v.a || !K.edit; w.setAttribute("aria-expanded", String(K.open === c)); w.setAttribute("aria-label", nm + " 틀린 단원 " + v.w.length + "개");
+      w.append(el("span", "틀린 ", "nk-wl"), "단원" + (v.w.length ? " " + v.w.length : "") + (K.open === c ? " ▴" : " ▾"));
+      const a = el("label", null, "nk-abs"), k = el("input"); k.type = "checkbox"; k.checked = v.a; k.disabled = !K.edit; k.setAttribute("aria-label", nm + " 결시"); a.append(k, ABSENT);
+      ln.append(n, i, el("span", "/" + (K.f.max || "—"), "nk-of"), w, a); row.appendChild(ln);
+      if (K.open === c && !v.a) {
+        const u = el("div", null, "nk-units"), base = K.boot.units[kCls(K.ban).u] || [], more = [...new Set(K.codes.flatMap(x => (K.rows[x] || { w: [] }).w))].filter(x => !base.includes(x));
+        base.concat(more).forEach(t => { const b = el("button", t); b.type = "button"; b.dataset.u = t; b.setAttribute("aria-pressed", String(v.w.includes(t))); u.appendChild(b); });
+        const t = el("input", null, "nk-uadd"); t.maxLength = 30; t.placeholder = "직접 넣기 (Enter)"; t.setAttribute("aria-label", nm + " 틀린 단원 직접 넣기"); u.appendChild(t); row.appendChild(u);
+      }
+      box.appendChild(row);
+    });
+  }
+  function kSum() {
+    const r = { n: 0, sum: 0, abs: 0, empty: 0, bad: 0, del: 0 };
+    K.codes.forEach(c => { const v = K.rows[c] || { s: "" }; if (v.a) r.abs++; else if (v.s === "") { r.empty++; if (K.base[c]) r.del++; } else if (!kOk(v.s)) r.bad++; else { r.n++; r.sum += Number(v.s); } });
+    return r;
+  }
+  function kLive() {
+    const r = kSum(), p = $("k-live"); p.replaceChildren();
+    if (r.n) p.append("지금 넣은 " + r.n + "명 평균 ", el("b", Math.round(r.sum / r.n * 10) / 10), " / " + (K.f.max || "—") + " (저장하면 서버가 다시 셉니다)"); else p.textContent = "점수를 넣으면 평균이 여기 보입니다.";
+    kBar();
+  }
+  function kBar() {
+    const c = $("k-cnt"), s = $("k-sync"), sv = $("k-save"); c.replaceChildren(); s.replaceChildren(); s.className = "sync"; if (!K.ban || !K.boot) return;
+    const r = kSum(), put = (t, n, k, cls) => { const x = el("span", t, cls || (n ? "" : "z")); x.dataset.k = k; x.append(el("b", n)); c.append(x); };
+    put("점수 넣음", r.n, "n"); put("결시", r.abs, "a"); put("빈칸", r.empty, "e", r.empty ? "warn" : "z"); if (r.bad) put("점수 확인", r.bad, "b", "bad");
+    if (K.msg) { s.textContent = K.msg[1]; s.classList.add(K.msg[0]); K.msg.slice(2).forEach(([t, f]) => { const b = el("button", t); b.type = "button"; b.onclick = f; s.appendChild(b); }); }
+    else if (K.dirty && !K.busy) { s.textContent = "저장 단추를 눌러야 들어갑니다"; s.classList.add("sending"); }
+    const done = !K.dirty && !!K.pv, fail = K.msg && K.msg[0] === "fail" && K.dirty;
+    sv.className = "tx-btn tx-pri" + (K.busy ? "" : done ? " tx-done" : fail ? " tx-fail" : ""); if (K.busy) sv.setAttribute("aria-busy", "true"); else sv.removeAttribute("aria-busy");
+    sv.textContent = K.busy ? "저장하는 중" : done ? "저장됨" : fail ? "저장 못 함" : "저장";
+    sv.disabled = !K.busy && (!K.edit || !K.boot.ready || !!r.bad || !(r.n + r.abs) || !K.f.e.trim() || !/^\d{1,3}$/.test(K.f.no) && !K.fix || !(NUM.test(K.f.max) && Number(K.f.max) > 0) || !K.f.d || (!!K.fix && !K.dirty));
+  }
+
+  /* 넣기 */
+  [["k-d", "d"], ["k-e", "e"], ["k-no", "no"], ["k-max", "max"]].forEach(([id, k]) => $(id).addEventListener("input", e => {
+    K.f[k] = k === "d" ? e.target.value : e.target.value.trim(); kTouch(); pvHide();
+    if (k === "max") kList();
+    const hit = !K.fix && kCls(K.ban).g.find(g => g.no === String(Number(K.f.no)) && g.e === K.f.e.replace(/\s+/g, " "));
+    if (hit) K.msg = ["fail", hit.no + "회는 " + kMd(hit.d) + "에 이미 넣은 회차입니다", ["그 회차 열기", () => kSwap(hit)]];
+    kLive(); }));
+  function kSwap(g) { if (K.busy || (kSum().n && !confirm("지금 친 점수는 버리고 " + g.no + "회에 저장된 점수를 엽니다. 열까요?"))) return; draftSet(K.ban, null); K.dirty = false; kOpenRound(K.ban, g.e, g.no); }
+  $("k-list").addEventListener("input", e => {
+    if (!e.target.classList.contains("nk-sc")) return; const c = e.target.closest(".nk-sr").dataset.c; kRow(c).s = e.target.value.trim();
+    e.target.classList.toggle("nk-bad", kRow(c).s !== "" && !kOk(kRow(c).s)); kTouch(); pvHide(); kLive();
+  });
+  $("k-list").addEventListener("change", e => {
+    if (e.target.type !== "checkbox") return; const c = e.target.closest(".nk-sr").dataset.c, v = kRow(c); v.a = e.target.checked; if (v.a) { v.s = ""; v.w = []; if (K.open === c) K.open = ""; }
+    kTouch(); pvHide(); kList(); kLive();
+  });
+  const kUnit = (c, t, on) => { const v = kRow(c), i = v.w.indexOf(t); if (i < 0) { if (v.w.length >= 12) { toast("단원은 12개까지입니다."); return; } v.w.push(t); } else if (!on) v.w.splice(i, 1); kTouch(); pvHide(); kList(); kLive(); };
+  $("k-list").addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    if (e.target.classList.contains("nk-sc")) { e.preventDefault(); const all = [...$("k-list").querySelectorAll(".nk-sc:not([disabled])")], i = all.indexOf(e.target); if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } else e.target.blur(); }
+    else if (e.target.classList.contains("nk-uadd")) { e.preventDefault(); const t = e.target.value.replace(/[,\s]+/g, " ").trim(), c = e.target.closest(".nk-sr").dataset.c; if (t) { kUnit(c, t, true); const n = $("k-list").querySelector(".nk-uadd"); if (n) n.focus(); } }
+  });
+  $("k-list").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const c = b.closest(".nk-sr").dataset.c;
+    if (b.classList.contains("nk-wbtn")) { K.open = K.open === c ? "" : c; kList(); const n = $("k-list").querySelector('[data-c="' + c + '"] .nk-wbtn'); if (n) n.focus(); return; }
+    if (b.dataset.u) kUnit(c, b.dataset.u);
+  });
+
+  /* 저장: 끝날 때까지 친 값을 지우지 않음. 실패하면 그대로 두고 이유를 저장 줄에 */
+  async function kSave(all) {
+    if (K.busy) return; const r = kSum();
+    if (!all && r.del && !confirm("점수를 비운 학생 " + r.del + "명은 이 회차에서 지워집니다. 저장할까요?")) return;
+    const rows = K.codes.map(c => { const v = K.rows[c] || { s: "", w: [] }; if (all) return K.base[c] ? { c, 점수: "" } : null; return v.a ? { c, 점수: ABSENT } : v.s !== "" ? { c, 점수: v.s, 틀린단원: v.w } : K.base[c] ? { c, 점수: "" } : null; }).filter(Boolean);
+    const ban = K.ban, ver = K.ver, f = Object.assign({}, K.f), net = ["net", "busy", "maint", "server", "bad"]; K.busy = true; K.msg = null; kBar();
+    try {
+      const x = await kCall({ action: "teacher_test_save", 반: ban, 날짜: f.d, 시험: f.e, 회차: f.no, 만점: f.max, rows, 고침: !!K.fix });
+      K.busy = false; const same = ver === K.ver;
+      if (x.gone) { draftSet(ban, null); kMerge(ban, { e: f.e, no: f.no }, true); K.dirty = false; kNew(kCls(ban)); kCodes(kCls(ban)); K.msg = ["ok", f.no + "회를 지웠습니다"]; kDraw(); return; }
+      kMerge(ban, x.g);
+      if (same) { draftSet(ban, null); kUse(x); K.open = ""; K.msg = ["ok", !x.changed ? "바뀐 것이 없습니다" : x.g.st === HOLD ? (K.boot.boss ? "점수를 보고 「확인하고 학부모께 공개」를 눌러 주세요" : "원장님 · 실장님 확인 뒤 학부모께 보입니다") : "학부모 화면에 보입니다"]; kDraw(); window.scrollTo(0, 0); }
+      else { K.fix = { e: x.g.e, no: x.g.no }; K.f.e = x.g.e; K.f.no = x.g.no; x.rows.forEach(y => { K.base[y.c] = 1; }); kStash(); kDraw(); K.msg = ["sending", "저장했습니다. 그 뒤 고친 점수는 다시 저장해 주세요"]; kBar(); }
+    } catch (e) {
+      if (e.message === "session") return; K.busy = false; const er = e.r || {};
+      if (e.message === "exists") {
+        const g = { e: f.e.replace(/\s+/g, " "), no: String(Number(f.no)), d: er.d };
+        K.msg = ["fail", g.no + "회는 " + kMd(er.d) + "에 이미 넣은 회차입니다(" + er.n + "명)", ["그 회차 열기", () => kSwap(g)],
+          ["친 점수로 고치기", () => { if (!confirm(g.no + "회(" + er.d + ")에 저장된 점수를 지금 친 점수로 고칩니다. 날짜는 " + K.f.d + " 이 됩니다. 고칠까요?")) return; K.fix = { e: g.e, no: g.no }; K.f.no = g.no; K.f.e = g.e; kTouch(); kSave(); }]];
+      } else K.msg = ["fail", (KERR[e.message] || KERR.bad) + (net.includes(e.message) ? ". 친 점수는 그대로 있습니다" : ""), ...(net.includes(e.message) ? [["다시 저장", () => kSave(all)]] : [])];
+      kBar();
+    }
+  }
+  $("k-save").onclick = () => kSave();
+  function kErase() { if (K.busy || !confirm(K.fix.e + " " + K.fix.no + "회의 점수를 모두 지웁니다(" + Object.keys(K.base).length + "명). 되돌릴 수 없습니다. 지울까요?")) return; kSave(true); }
+  function kMerge(ban, g, gone) {                             // 반 단추 · 확인 목록을 새 묶음으로
+    const c = kCls(ban), not = x => !(x.e === g.e && x.no === g.no); c.g = c.g.filter(not); if (!gone) c.g.push(Object.assign({}, g, { ban: c.ban }));
+    c.g.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (Number(b.no) || 0) - (Number(a.no) || 0));
+    K.boot.waits = K.boot.waits.filter(x => key(x.ban) !== key(ban) || not(x)); if (!gone && K.boot.boss && g.st === HOLD) K.boot.waits.push(Object.assign({}, g, { ban: c.ban }));
+    kWaits(); kHome();
+  }
+
+  /* 미리 보기 = 서버가 저장한 그대로 */
+  function kPreview() {
+    const P = K.pv, box = $("k-pv"); box.hidden = !P || K.dirty; if (box.hidden) return; const g = P.g, hold = g.st === HOLD, sc = P.rows.map(x => x.sc).filter(x => typeof x === "number");
+    $("k-pvh").replaceChildren(document.createTextNode(kNm(K.ban) + " " + g.no + "회"), el("span", hold ? "확인 기다림" : "학부모께 공개함", "nk-st" + (hold ? "" : " ok")));
+    say("k-pvw", [g.e + " · " + kMd(g.d), g.by ? "넣은 사람 " + g.by + " " + kMd(g.at) : "", g.oby ? "확인한 사람 " + g.oby + " " + kMd(g.oat) : ""].filter(Boolean).join(" · "));
+    $("k-kpi").replaceChildren(...[["반평균", g.avg === "" ? "—" : g.avg, "/ " + g.max], ["본 학생", g.of, "명" + (g.abs ? " · 결시 " + g.abs : "")], ["최고", sc.length ? Math.max(...sc) : "—", ""], ["최저", sc.length ? Math.min(...sc) : "—", ""]].map(([t, v, s]) => { const d = el("div"); d.append(el("small", t), el("b", v)); if (s) d.append(" ", el("small", s, "nk-in")); return d; }));
+    $("k-rk").replaceChildren(...P.rows.map(x => { const tr = el("tr"), a = x.sc === ABSENT; tr.append(el("td", a ? ABSENT : x.rk + " / " + g.of, a ? "nk-mut" : ""), el("td", S.people[x.c] || "(명단 밖)", "nk-b"), el("td", a ? "—" : x.sc, "nk-r"), el("td", x.w.join(" · ") || "—", "nk-w" + (x.w.length ? "" : " nk-mut"))); return tr; }));
+    const miss = kCls(K.ban).s.filter(c => !P.rows.some(x => x.c === c)), M = $("k-miss"); M.hidden = !miss.length;   // 공개하기 전에 빠뜨린 학생을 알림
+    M.textContent = miss.length ? "점수도 결시도 없는 학생 " + miss.length + "명: " + miss.map(c => S.people[c] || "").join(", ") + ". 안 봤으면 「결시」로 적어 주세요." : "";
+    const boss = K.boot.boss;
+    $("k-pvn").replaceChildren(el("p", !hold ? "학부모 화면 「주간 테스트 성적」에 자기 아이의 점수 · 반평균 · 등수 · 틀린 단원만 보입니다." + (boss && K.boot.open === "confirm" ? " 점수를 고치면 다시 공개할 때까지 이 회차가 학부모 화면에서 빠집니다." : "")
+        : boss ? "아직 학부모 화면에 안 보입니다." : "원장님이나 실장님이 확인하면 학부모 화면에 보입니다. 그 전에는 보이지 않습니다."),
+      el("p", "결시는 반평균 · 등수 · 인원에서 빠지고, 같은 점수는 같은 등수입니다."));
+    $("k-orow").hidden = !(boss && hold); $("k-open").disabled = false; $("k-open").removeAttribute("aria-busy"); say("k-omsg", "");
+  }
+  $("k-open").onclick = async () => {
+    const P = K.pv; if (!P || K.busy || !confirm(kNm(K.ban) + " · " + P.g.e + " " + P.g.no + "회\n" + P.g.of + "명의 점수를 학부모 화면에 공개할까요?")) return;
+    const ban = K.ban, v = K.ver; $("k-open").setAttribute("aria-busy", "true"); K.busy = true;
+    const show = r => { kMerge(ban, r.g); if (K.ver === v) { kUse(r); K.msg = null; kDraw(); } else kClasses(); };
+    try { const r = await kCall({ action: "teacher_test_open", 반: ban, 시험: P.g.e, 회차: P.g.no, mark: P.g.mark }); K.busy = false; show(r); toast("학부모 화면에 공개했습니다"); }
+    catch (e) { if (e.message === "session") return; K.busy = false; $("k-open").removeAttribute("aria-busy"); if (e.message === "changed") { show(e.r); say("k-omsg", "그 사이 점수가 바뀌었습니다. 새로 받은 점수를 다시 확인해 주세요."); } else say("k-omsg", "공개하지 못했습니다. " + (KERR[e.message] || KERR.bad)); }
+  };
+
+  /* 화면 셋: att 출석부 · test 주간 테스트 · out 자료 출력. 칸을 바꿔도 친 점수는 남음 */
+  function setMode(m) {
+    const was = MODE; MODE = m; OUTON = m === "out"; $("t-att").hidden = m !== "att"; $("t-outv").hidden = !OUTON; $("k-test").hidden = m !== "test";
+    [["t-attbtn", "att"], ["t-tstbtn", "test"], ["t-outbtn", "out"]].forEach(([i, v]) => $(i).setAttribute("aria-pressed", String(v === m)));
+    $("t-bar").hidden = m !== "att" || !S.ban; clearTimeout(O.timer); kFit();
+    if (OUTON) { if (!O.cat) outLoad(); else outDraw(); outList(); }
+    if (m === "test") { if (!K.boot) kLoad(); else { const w = K.want; K.want = ""; if (w) kPick(w); if (!K.dirty && Date.now() - K.at > 60000) kLoad(true); } }
+    else if (was === "test") { kStash(); if (m === "att" && S.boot) { kHome(); } }
+  }
+  $("t-tstbtn").onclick = () => {
+    if (MODE === "test") { if (navAt().t === "tban") history.back(); return; }
+    if (!leaveOk()) return; if (S.dirty) { S.dirty = false; S.view = null; } if (K.ban && !K.busy) kClose(); navTo("test"); setMode("test"); window.scrollTo(0, 0);
+  };
 
   /* ── 12-15 자료 출력 ──────────────────────────────────────────
    * 원장님 12-05 「자료는 각 파트별 선생님이 본인 수업 영역 자료만」 · 12-15 「선생님용 자료 출력 시스템 반영해서 시작하자」
@@ -1005,15 +1465,9 @@ html,body{overscroll-behavior-y:contain}
   const oSubj = () => O.cat && (O.cat.subjects || []).find(x => x.k === O.subj);
   const oR = () => O.kind === "unit" ? 1 : O.rounds;
   function outReset() { outMode(false); O.cat = null; O.list = null; O.subj = ""; O.picked = new Set(); O.src = null; O.old = false; $("t-outbtn").hidden = true; $("o-list").textContent = ""; $("o-checks").textContent = ""; }   // 로그아웃·세션 끝: 앞 사람 자료를 남기지 않음
-  function outMode(on) {
-    OUTON = on; $("t-att").hidden = on; $("t-outv").hidden = !on;
-    $("t-outbtn").setAttribute("aria-pressed", String(on)); $("t-attbtn").setAttribute("aria-pressed", String(!on));
-    $("t-bar").hidden = on || !S.ban;
-    clearTimeout(O.timer);
-    if (on) { if (!O.cat) outLoad(); else outDraw(); outList(); }
-  }
-  $("t-outbtn").onclick = () => { if (OUTON || !leaveOk()) return; if (S.dirty) { S.dirty = false; S.view = null; } navTo("out"); outMode(true); window.scrollTo(0, 0); };
-  $("t-attbtn").onclick = () => { if (OUTON) history.back(); };   // 출석부로: 한 칸 뒤(보던 반이나 목록)
+  function outMode(on) { setMode(on ? "out" : "att"); }
+  $("t-outbtn").onclick = () => { if (OUTON || !leaveOk() || K.busy) return; if (S.dirty) { S.dirty = false; S.view = null; } navTo("out"); outMode(true); window.scrollTo(0, 0); };
+  $("t-attbtn").onclick = () => { const a = navAt(); if (MODE !== "att" && !K.busy) history.go(Math.min(-1, (a.b || 0) - a.n)); };   // 출석부로: 보던 반이나 목록까지 뒤로
   $("t-back").onclick = () => history.back();   // 휴대폰: 반 목록으로
   async function outCall(data) {
     const t = token(); if (!t) { bad({ error: "session" }); throw new Error("session"); }

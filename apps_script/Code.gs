@@ -52,15 +52,12 @@ function doPost(e) {
     if (action.indexOf('lab_') === 0) return out_(lab_(action, body));   // 12-23 겨울 탐구 실험 선착순 신청 — lab.gs
     if (action.indexOf('member_') === 0) return out_(member_(action, body));   // 12-22 입시 자료실 — 회원(카카오·세션 토큰)
     if (action.indexOf('madmin_') === 0) return out_(madmin_(action, body));   // 12-22 입시 자료실 관리 (출석부 세션 · 원장·실장만)
-    // 아래는 관리 화면 전용 — 비밀번호가 맞을 때만
+    if (action.indexOf('adm_') === 0) return out_(adm_(action, body));   // 01-02 관리 화면 하나로 (출석부 세션 · 원장·실장만)
+    // 아래는 비상용 — 카카오 로그인이 안 될 때 비밀번호로 상담 신청을 「보기만」. 승인 · 고치기 · 정산 · 성적은 모두 카카오 로그인 뒤에만(01-02)
     if (!checkPw_(body.pw)) return out_({ ok: false, error: 'auth' });
     if (action === 'login') return out_({ ok: true });
     if (action === 'list') return out_(list_());
-    if (action === 'update') return out_(update_(body));
-    if (action === 'reviews_list') return out_(reviewsList_());
-    if (action === 'review_update') return out_(reviewUpdate_(body));
-    if (action === 'tadmin_list') return out_(tAdmin_(tAdminList_, body));        // 선생님 계정 (teacher_ 로 시작하지 않게 — 위 분기에 안 걸리게)
-    if (action === 'tadmin_update') return out_(tAdmin_(tAdminUpdate_, body));
+    if (/^(update|reviews_list|review_update|tadmin_list|tadmin_update)$/.test(action)) return out_({ ok: false, error: 'kakao' });
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) {
     console.error(err);
@@ -406,7 +403,9 @@ function setup() {
 var PH = {
   학생: ['학생코드', '표시이름', '지점', '학교', '학년', '이름해시', '보호자번호해시', '학생번호해시', '반들', '상태', '퇴원일', '성적요약', '출결요약', '고친때', '보호자번호'],   // 12-03 보호자번호 = 알림톡 발송용 원문(창구가 붙임) — 학부모 화면 응답엔 안 나감
   연결: ['카카오해시', '학생코드', '연결시각', '마지막로그인', '상태', '맞춤'],
-  주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원', '반'],   // 12-04 반(평균·등수 묶음) 더함 — testImport
+  주간테스트: ['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원', '반', '공개', '넣은사람', '넣은시각', '확인한사람', '확인한시각'],
+  시험없음: ['주', '반', '적은사람', '적은시각'],   // 01-02 「이번 주 시험 없음」 — 주 = 그 주 월요일
+    // 12-04 반(평균·등수 묶음) 더함 — testImport · 12-23 공개(대기 = 학부모에게 안 보임 · 빈 칸·공개 = 보임)
   출결: ['학생코드', '날짜', '지점', '반', '상태', '메모', '적은사람', '적은시각'],   // 12-03 뒤 두 칸 더함(선생님 출석부) — parentSetup 이 있는 탭에도 머리를 더함
   공지: ['공지ID', '날짜', '지점', '반', '제목', '본문', '보임', '끝날짜'],
   면접피드백: ['학생코드', '날짜', '회차', '제목', '요약', '파일ID', '피드백ID'],   // 12-04 피드백ID 더함 — notice.html 에서 고치기·지우기
@@ -421,6 +420,8 @@ var PH = {
   정산_결제선생: ['ID', '자료', '고친때', '누가'],   // 12-05 결제선생 내려받은 파일 줄(발송수납내역 gb_ · 결제내역 gp_) — 첫 화면 요약 카드·입금 맞대기. 번호는 해시·끝 4자리만
   정산_별칭: ['ID', '자료', '고친때', '누가'],   // 12-05 입금자 별칭: 결제자 이름·번호해시 → 학생코드들 (번호 원문 없음)
   정산_기록: ['때', '누가', '무엇', '곳', '요지'],
+  정산_승인대기: ['ID', '때', '누구', '누구표', '무엇', '요지', '바뀜', '지문', '남길말', '상태', '결정한때', '결정한사람', '결정말'],   // 01-02 원장님 승인을 기다리는 고침(승인 전에는 위 정산 탭에 안 들어감)
+  정산_승인자료: ['ID', '차례', '자료'],   // 승인하면 그대로 넣을 요청 원문(길면 여러 줄). 결정하면 지움
   // 12-15 선생님 자료 출력 — 주문 한 줄 = 주문 하나(요청 = 감시기 요청 json 글자) · 색인 = PC(mk_out_catalog.py)가 out_catalog_put 으로 덮음(수만, 출처 이름 없음)
   출력주문: ['주문ID', '접수시각', '선생님', '이름', '역할', '과목', '종류', '요청글', '요청', '학생코드들', '상태', '시작', '끝', '걸린초', '결과파일', '문항수', '까닭', '색인시각', '확인'],
   출력색인: ['과목키', '과목', '과정', '소단원코드', '소단원', '소주제코드', '소주제', '객하', '객중', '객상', '서하', '서중', '서상', '갱신시각', '출처', '옛']
@@ -620,7 +621,7 @@ function parentData_(b) {
     ok: true,
     picks: sess.n,
     student: { n: String(st['표시이름'] || ''),   /* 12-03 원장님: 학부모 화면엔 전체 이름 */ br: String(st['지점']), g: pGradeLabel_(st['학교'], st['학년']), tests: String(st['성적요약'] || ''), attend: String(st['출결요약'] || '') },
-    tests: mine('주간테스트').map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; })
+    tests: mine('주간테스트').filter(tTestShown_).map(function (r) { return { d: pDay_(r['날짜']), no: r['회차'], e: String(r['시험']), sc: r['점수'], max: r['만점'], avg: r['반평균'], rk: r['등수'], of: r['인원'], miss: String(r['틀린단원'] || '') }; })
                             .sort(function (a, c) { return a.d < c.d ? 1 : a.d > c.d ? -1 : 0; }),
     attend: mine('출결').filter(function (r) { return pDay_(r['날짜']) >= since; })
                        .map(function (r) { return { d: pDay_(r['날짜']), ban: String(r['반']), s: String(r['상태']), m: String(r['메모'] || '') }; }),
@@ -865,6 +866,10 @@ function teacherRoute_(action, b) {
   if (action === 'teacher_more') return tMore_(b);
   if (action === 'teacher_roster') return tRoster_(b);
   if (action === 'teacher_save') return tSave_(b);
+  if (action === 'teacher_test_boot') return tTestBoot_(b);     // 12-23 주간 테스트 점수
+  if (action === 'teacher_test_save') return tTestSave_(b);
+  if (action === 'teacher_test_open') return tTestOpen_(b);
+  if (action === 'teacher_test_none') return tTestNone_(b);     // 01-02 이번 주 시험 없음
   if (action === 'teacher_logout') { var t = str_(b.token, 80); if (/^[0-9a-f]{64}$/.test(t)) CacheService.getScriptCache().remove('tt_' + t); return { ok: true }; }
   return { ok: false, error: 'unknown action' };
 }
@@ -1201,20 +1206,351 @@ function tSave_(b) {
   return { ok: true, saved: saved, last: { by: me.name, at: fmt_(now) } };
 }
 
-/* ── 관리 화면(admin.html, 비밀번호 뒤) ── */
-function tAdmin_(fn, b) {
+/* ══ 주간 테스트 점수 (teacher.html 「주간 테스트」) — 12-23 ══════════════════════════════
+ * 원본 = 학부모용 시트 「주간테스트」 탭 하나(testImport·parentData_ 와 같은 탭). 한 줄 = 학생 한 명의 한 회차.
+ * 같은 줄 = 학생코드 + 시험 + 회차 + 반(반은 tBanKey_ 로 맞춤 — 이름·회차가 같아도 다른 반이면 다른 묶음).
+ * 묶음 = 시험 + 회차 + 반. 반평균·등수·인원은 저장할 때마다 묶음 전체를 서버가 다시 셈(tTestStat_ — testImport 와 한 함수).
+ * 결시 = 점수 칸에 「결시」 글자. 평균·인원·등수에서 빠지고 등수 칸은 빔.
+ * 공개 칸: 「대기」 = 학부모 화면·성적 알림에서 뺌 · 「공개」 또는 빈 칸(옛 줄) = 보임. 판정은 tTestShown_ 하나로.
+ *   값이 하나라도 바뀌어 저장되면 묶음 전체가 다시 대기(평균·등수가 같이 바뀌므로). 바뀐 것이 없으면 그대로 둠(다시 보내기로 공개가 풀리지 않게).
+ * 권한 = 출석과 같음: 선생님·조교 = 담당반·7일 안, 실장·원장 = 모든 반. 공개는 실장·원장만, 공개한 점수를 고치는 것도 실장·원장만.
+ * 안 넣은 반: 수업 요일(화면이 셈)과 휴강일로 그 주에 넣어야 하는지 가름. 시험이 없는 주는 「시험없음」 탭에 한 줄. */
+var T_TEST_OPEN = 'confirm';   // 'confirm' = 원장·실장이 「확인하고 공개」 해야 학부모에게 보임 · 'now' = 저장하면 바로 보임
+var T_DUTY = 'both';           // 「점수를 안 넣은 반」 표시: 'both' 보임 · 'none' 안 보임 (어느 값이든 입력은 막지 않음)
+var T_DUTY_FROM = '2027-01-11';   // 이 날(월요일)이 든 주부터 셈 — 올리는 날에 맞춰 고침(앞 주까지 「안 넣음」으로 뜨지 않게)
+var T_DUTY_SKIP = /클리닉|면접/;   // 주간 테스트를 보지 않는 반(반 이름으로 가름) — 표시에서만 뺌, 점수는 넣을 수 있음
+var T_ABSENT = '결시', T_TEST_HOLD = '대기', T_TEST_SHOWN = '공개';
+var T_TEST_MAX = 1000, T_TEST_UNITS = 12, T_TEST_RECENT = 12;
+// 과목 단원(고르는 칸에만 씀 — 고쳐도 이미 저장한 줄은 그대로). re = 반 이름에서 과목을 알아보는 꼴, 위에서부터 먼저 맞는 것. 못 알아보면 선생님의 「과목」 칸으로
+var T_UNITS = [
+  { k: '통합과학', re: /통합과학|통과/, u: ['물질의 규칙성', '자연의 구성 물질', '역학적 시스템', '지구 시스템', '생명 시스템', '화학 변화', '생물 다양성', '에너지 전환'] },
+  { k: '물리', re: /물리|역학|전자기/, u: ['힘과 운동', '운동량·충격량', '역학적 에너지', '열역학', '전기장', '자기장·전자기 유도', '파동', '빛과 물질'] },
+  { k: '화학', re: /화학/, u: ['몰과 화학식량', '화학 반응식', '원자 구조', '전자 배치·주기율', '화학 결합', '분자 구조와 성질', '화학 평형', '산과 염기', '산화 환원'] },
+  { k: '생명', re: /생명|생물|유전/, u: ['세포와 물질대사', '소화·순환·호흡·배설', '신경계', '호르몬·항상성', '방어 작용', '염색체와 세포 분열', '유전', '진화와 분류', '생태계'] },
+  { k: '지구과학', re: /지구|지학|천문/, u: ['판 구조론', '암석과 지질 구조', '지층과 화석', '대기와 날씨', '해양', '기후 변화', '태양계', '별', '은하와 우주'] },
+  { k: '확률과 통계', re: /확통|확률/, u: ['경우의 수', '확률', '통계'] },
+  { k: '미적분', re: /미적/, u: ['함수의 극한과 연속', '미분', '적분'] },
+  { k: '공통수학', re: /공수|공통수학/, u: ['다항식', '방정식과 부등식', '경우의 수', '행렬', '도형의 방정식', '집합과 명제', '함수와 그래프'] },
+  { k: '대수', re: /대수/, u: ['지수함수와 로그함수', '삼각함수', '수열'] }
+];
+function tUnitKey_(ban, subj) {
+  var hit = function (t) { for (var i = 0; i < T_UNITS.length; i++) if (T_UNITS[i].re.test(String(t || ''))) return T_UNITS[i].k; return ''; };
+  return hit(ban) || hit(subj);
+}
+// 학부모에게 보여도 되는 줄인가(학부모 화면·성적 알림이 함께 씀)
+function tTestShown_(r) { return String(r['공개'] === undefined || r['공개'] === null ? '' : r['공개']).trim() !== T_TEST_HOLD; }
+// 회차 글자 맞춤: 숫자면 앞 0 을 뗌(「06」 = 6)
+function tTestNo_(v) { var t = String(v === undefined || v === null ? '' : v).trim(); return /^\d{1,3}$/.test(t) ? String(Number(t)) : t; }
+function tTestName_(v) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function tTestKey_(ban, ex, no) { return tBanKey_(ban) + '|' + tTestName_(ex) + '|' + tTestNo_(no); }
+function tTestScored_(v) { return v !== '' && v !== null && v !== undefined && !isNaN(Number(v)); }
+// 점수 있는 줄들(배열)의 반평균·인원·등수 칸을 채움. 같은 점수 = 같은 등수. testImport 와 tTestSave_ 가 같이 씀
+function tTestStat_(mem, col) {
+  var scores = mem.map(function (v) { return Number(v[col['점수']]); }), avg = scores.reduce(function (s, x) { return s + x; }, 0) / (scores.length || 1);
+  mem.forEach(function (v) { var s = Number(v[col['점수']]);
+    v[col['반평균']] = Math.round(avg * 10) / 10; v[col['인원']] = scores.length; v[col['등수']] = 1 + scores.filter(function (o) { return o > s; }).length; });
+  return { avg: scores.length ? Math.round(avg * 10) / 10 : '', of: scores.length };
+}
+// 시트에 다시 쓸 때: 날짜·숫자꼴·수식꼴 글자는 글자 그대로 남게 앞에 '
+function tTestCells_(v, head) { return v.map(function (c, i) { return typeof c === 'string' && c && (/^(날짜|넣은시각|확인한시각)$/.test(head[i]) || /^[=+\-@0-9]/.test(c)) ? "'" + c : c; }); }
+// 묶음의 지금 모습 도장 — 원장·실장이 「본 그대로」만 공개되게(보는 사이 고쳤으면 다시 봄)
+function tTestMark_(g, rows) {
+  return pHash_('test:' + g.max + '|' + g.d + '|' + rows.map(function (x) { return [x.c, x.sc, x.w.join('/')].join(':'); }).sort().join('|')).slice(0, 16);
+}
+// 묶음 하나 → 화면 자료. list = 머리 이름으로 읽은 줄들
+function tTestGroup_(list) {
+  var g = { e: '', no: '', d: '', d0: '', max: '', avg: '', of: 0, abs: 0, st: '', ban: '' }, rows = [], hold = false, shown = false;
+  list.forEach(function (r) {
+    var sc = r['점수'] === T_ABSENT ? T_ABSENT : (tTestScored_(r['점수']) ? Number(r['점수']) : ''), d = pDay_(r['날짜']);
+    if (d >= g.d) g.d = d;                                             // d = 가장 늦은 날(화면에 보임) · d0 = 가장 이른 날(고칠 수 있는지)
+    if (!g.d0 || d < g.d0) g.d0 = d;
+    g.e = tTestName_(r['시험']); g.no = tTestNo_(r['회차']); g.ban = String(r['반'] || '').trim();
+    var at = tTestAt_(r['넣은시각']); if (r['넣은사람'] && at >= (g.at || '')) { g.by = String(r['넣은사람']); g.at = at; }
+    if (r['확인한사람']) { g.oby = String(r['확인한사람']); g.oat = tTestAt_(r['확인한시각']); }
+    if (r['만점'] !== '' && g.max === '') g.max = Number(r['만점']) || '';
+    if (sc === T_ABSENT) g.abs++; else if (sc !== '') { g.of++; g.avg = r['반평균']; }
+    if (tTestShown_(r)) shown = true; else hold = true;
+    rows.push({ c: String(r['학생코드'] || '').trim(), sc: sc, rk: r['등수'] === undefined ? '' : r['등수'], w: tBans_(r['틀린단원']) });
+  });
+  g.st = hold ? T_TEST_HOLD : (shown ? T_TEST_SHOWN : '');
+  g.mark = tTestMark_(g, rows);
+  rows.sort(function (a, b) { return (Number(a.rk) || 9999) - (Number(b.rk) || 9999); });
+  return { g: g, rows: rows };
+}
+function tTestAt_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : String(v || '').trim(); }
+function tTestNow_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
+// 그 날이 든 주의 월요일
+function tTestMon_(d) { var t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); }
+function tTestAge_(d) { return Math.round((new Date(tToday_() + 'T00:00:00Z').getTime() - new Date(d + 'T00:00:00Z').getTime()) / 86400000); }
+function tTestEdit_(me, d) { return me.all || !/^\d{4}-\d{2}-\d{2}$/.test(d) || tTestAge_(d) <= T_EDIT_DAYS; }
+
+/* 받는 값 {token} → 볼 반 명단 + 반별 지난 회차 + 단원 + (실장·원장) 확인 기다리는 묶음
+ *        {token, 반, 시험, 회차} → 그 묶음 하나(다시 열기) */
+function tTestBoot_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  var one = b['시험'] !== undefined;
+  if (one) {
+    var k1 = tBanKey_(str_(b['반'], 60));
+    if (!k1 || !tCan_(me, k1)) return { ok: false, error: 'forbidden' };
+    var want = tTestKey_(k1, str_(b['시험'], 60), str_(b['회차'], 10));
+    var list = pRowsT_('주간테스트').filter(function (r) { return r['학생코드'] && tTestKey_(r['반'], r['시험'], r['회차']) === want; });
+    if (!list.length) return { ok: false, error: 'not found' };
+    var G = tTestGroup_(list);
+    if (!me.all && tTestAge_(G.g.d) > T_VIEW_DAYS) return { ok: false, error: 'old' };
+    return tTestOut_(me, G);
+  }
+  var all = tAllowed_(me), cls = {}, people = {}, sg = {}, units = {};
+  Object.keys(all).forEach(function (k) { cls[k] = { ban: all[k].ban, s: [], u: tUnitKey_(all[k].ban, me.all ? '' : me.subj), g: [] }; });
+  pRowsT_('학생').forEach(function (r) {
+    var c = String(r['학생코드'] || ''); if (r['상태'] === '퇴원' || !c) return;
+    tBans_(r['반들']).forEach(function (bn) { var x = cls[tBanKey_(bn)]; if (!x) return; if (x.s.indexOf(c) < 0) x.s.push(c); people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']); });
+  });
+  var by = {};
+  pRowsT_('주간테스트').forEach(function (r) {
+    var k = tBanKey_(r['반']); if (!cls[k] || !r['학생코드']) return;
+    var gk = tTestKey_(k, r['시험'], r['회차']); (by[gk] = by[gk] || { k: k, l: [] }).l.push(r);
+  });
+  var waits = [];
+  Object.keys(by).forEach(function (gk) {
+    var g = tTestGroup_(by[gk].l).g, x = cls[by[gk].k]; g.edit = tTestEdit_(me, g.d0) && tTestFree_(me, g); g.old = !me.all && tTestAge_(g.d) > T_VIEW_DAYS; delete g.mark; g.ban = x.ban; x.g.push(g);
+    if (me.all && g.st === T_TEST_HOLD) waits.push(g);
+  });
+  var newer = function (a, c) { return a.d < c.d ? 1 : a.d > c.d ? -1 : (Number(c.no) || 0) - (Number(a.no) || 0); };
+  var list2 = Object.keys(cls).map(function (k) {
+    var x = cls[k]; x.g.sort(newer); x.g = x.g.slice(0, T_TEST_RECENT); if (x.u) units[x.u] = 1;
+    x.s.sort(function (a, c) { return String(people[a]).localeCompare(String(people[c]), 'ko'); }); return x; });
+  list2.sort(function (a, c) { return a.ban.localeCompare(c.ban, 'ko'); });
+  T_UNITS.forEach(function (u) { if (units[u.k]) units[u.k] = u.u; });
+  waits.sort(newer);
+  // 안 넣은 반을 가리는 재료: 지난주 월요일부터 휴강일 · 「시험 없음」으로 적은 주. 휴강일은 정산 달력 것(날짜만 나감)
+  var mon = tTestMon_(tToday_()), from = tDayAdd_(mon, -7), to = tDayAdd_(mon, 6);
+  if (T_DUTY === 'both') {
+    pRowsT_('시험없음').forEach(function (r) { var x = cls[tBanKey_(r['반'])], w = pDay_(r['주']); if (x && w >= from) (x.none = x.none || []).push(w); });
+    var cal = fRows_('cal').reduce(function (a, x) { return a.concat(Array.isArray(x.doc.휴강일) ? x.doc.휴강일 : []); }, []).filter(function (q) { return q && q.날 >= from && q.날 <= to; });
+    var codes = cal.some(function (q) { return q.반들 && q.반들.length; }) ? fAbsBan_(fRows_('plan')) : {};
+    Object.keys(cls).forEach(function (k) {
+      if (T_DUTY_SKIP.test(cls[k].ban)) cls[k].skip = true;
+      cal.forEach(function (q) { if (!q.반들 || !q.반들.length || (codes[k] || []).some(function (c) { return q.반들.indexOf(c) >= 0; })) (cls[k].off = cls[k].off || []).push(q.날); });
+    });
+  }
+  return { ok: true, today: tToday_(), editDays: me.all ? 0 : T_EDIT_DAYS, boss: me.all, open: T_TEST_OPEN, duty: T_DUTY, dutyFrom: tTestMon_(T_DUTY_FROM),
+           ready: tTestReady_(), classes: list2, people: people, sg: sg, units: units, waits: waits };
+}
+// 선생님·조교는 확인 전(대기) 묶음만 고침 — 공개한 점수는 실장·원장만
+function tTestFree_(me, g) { return me.all || T_TEST_OPEN === 'now' || g.st === T_TEST_HOLD; }
+// 「공개」 칸이 있나(parentSetup 을 다시 돌렸나). 없으면 대기를 적을 수 없어 저장을 받지 않음 — 확인 전 점수가 그대로 보이는 일을 막음
+function tTestReady_() { return T_TEST_OPEN === 'now' || pHead_(pSheet_('주간테스트')).indexOf('공개') >= 0; }
+// 묶음 하나 답(다시 열기·저장·공개 뒤 같은 꼴): 지금 명단 밖 학생 이름도 같이
+function tTestOut_(me, G, more) {
+  var people = {}, sg = {}, need = {};
+  G.rows.forEach(function (x) { need[x.c] = 1; });
+  pRowsT_('학생').forEach(function (r) { var c = String(r['학생코드'] || ''); if (need[c]) { people[c] = String(r['표시이름'] || ''); sg[c] = pGradeLabel_(r['학교'], r['학년']); } });
+  G.g.edit = tTestEdit_(me, G.g.d0) && tTestFree_(me, G.g);
+  var out = { ok: true, g: G.g, rows: G.rows, people: people, sg: sg };
+  Object.keys(more || {}).forEach(function (k) { out[k] = more[k]; });
+  return out;
+}
+
+/* 저장. 받는 값 {token, 반, 날짜, 시험, 회차, 만점, rows: [{c, 점수: 숫자|'결시'|'', 틀린단원: []}], 고침}
+ *   점수 '' = 이미 있던 줄이면 지움(비움), 없던 학생이면 건너뜀. 고침 = 이미 있는 회차를 열어서 고친다는 표시
+ *   고침 없이 이미 있는 회차에 다른 점수·날짜를 보내면 'exists' (회차를 안 올려 지난 회차를 덮는 일을 막음) */
+function tTestSave_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  var key = tBanKey_(str_(b['반'], 60));
+  if (!key || !tCan_(me, key)) return { ok: false, error: 'forbidden' };
+  var day = tDay_(b['날짜'], me);
+  if (!day.ok) return { ok: false, error: day.error };
+  if (!day.edit) return { ok: false, error: 'locked_day' };
+  var ex = tTestName_(str_(b['시험'], 40)), no = tTestNo_(str_(b['회차'], 10)), num = /^\d{1,4}(\.\d{1,2})?$/;
+  if (!ex) return { ok: false, error: 'exam' };
+  var mxs = str_(b['만점'], 10), mx = num.test(mxs) ? Number(mxs) : 0;
+  if (!(mx > 0 && mx <= T_TEST_MAX)) return { ok: false, error: 'max' };
+  if (!Array.isArray(b.rows) || !b.rows.length || b.rows.length > T_ROWS_MAX) return { ok: false, error: 'bad' };
+  var list = [], seen = {};
+  for (var j = 0; j < b.rows.length; j++) {
+    var x = b.rows[j], c = x ? str_(x.c, 40) : '';
+    if (!c || seen[c]) return { ok: false, error: 'bad' };
+    seen[c] = 1;
+    var raw = typeof x['점수'] === 'number' || typeof x['점수'] === 'string' ? String(x['점수']).trim() : (x['점수'] === null || x['점수'] === undefined ? '' : 'x'), sc;
+    if (raw === '' || raw === T_ABSENT) sc = raw;
+    else { if (!num.test(raw) || Number(raw) > mx) return { ok: false, error: 'score', c: c }; sc = Number(raw); }
+    var w = [];
+    if (sc !== '' && sc !== T_ABSENT) (Array.isArray(x['틀린단원']) ? x['틀린단원'] : []).slice(0, T_TEST_UNITS).forEach(function (u) {
+      u = str_(u, 30).replace(/[,\s]+/g, ' ').trim(); if (u && w.indexOf(u) < 0) w.push(u); });
+    list.push({ c: c, sc: sc, w: w.join(', ') });
+  }
+  var info = {}; tStudents_(key).forEach(function (s) { info[s.c] = s; });
+  var banName = (tClasses_()[key] || {}).ban || str_(b['반'], 60);
+  var lock = LockService.getScriptLock();
+  console.time('lock wait');
+  var got = lock.tryLock(T_LOCK_MS);
+  console.timeEnd('lock wait');
+  if (!got) return { ok: false, error: 'busy' };
+  var G = null, changed = false;
+  try {
+    console.time('read 주간테스트(lock)');
+    var sh = pSheet_('주간테스트'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [];
+    console.timeEnd('read 주간테스트(lock)');
+    if (['학생코드', '날짜', '회차', '시험', '점수', '만점', '반평균', '등수', '인원', '틀린단원', '반'].some(function (h) { return col[h] === undefined; })) return { ok: false, error: 'sheet' };
+    if (T_TEST_OPEN !== 'now' && col['공개'] === undefined) return { ok: false, error: 'setup' };
+    var want = tTestKey_(key, ex, no), mine = {}, idx = [], last = '';
+    vals.forEach(function (v, i) {
+      var c0 = String(v[col['학생코드']]).trim(); if (!c0 || tTestKey_(v[col['반']], v[col['시험']], v[col['회차']]) !== want) return;
+      if (mine[c0] === undefined) mine[c0] = i;
+      idx.push(i); var d0 = pDay_(v[col['날짜']]); if (d0 > last) last = d0;
+    });
+    if (!idx.length && !/^\d{1,3}$/.test(no)) return { ok: false, error: 'no' };
+    if (idx.some(function (i) { return !tTestEdit_(me, pDay_(vals[i][col['날짜']])); })) return { ok: false, error: 'locked_day' };   // 오늘 날짜로 보내 옛 회차를 고치는 길도 막음
+    for (var q = 0; q < list.length; q++) if (!info[list[q].c] && mine[list[q].c] === undefined) return { ok: false, error: 'student' };   // 이 반 명단(또는 이 회차에 이미 있는 학생)만
+    var same = function (v, y) { var o = v[col['점수']]; return (tTestScored_(o) ? Number(o) : String(o).trim()) === y.sc && tBans_(v[col['틀린단원']]).join(', ') === y.w; };
+    if (idx.length && !b['고침'] && (last !== day.d || list.some(function (y) { return mine[y.c] !== undefined && y.sc !== '' && !same(vals[mine[y.c]], y); })))
+      return { ok: false, error: 'exists', d: last, n: idx.length };
+    var shown = idx.some(function (i) { return tTestShown_(tTestObj_(head, vals[i])); }), now = tTestNow_();
+    var put = function (v, h, x) { if (col[h] !== undefined) v[col[h]] = x; };
+    var stamp = function (v) { put(v, '넣은사람', me.name); put(v, '넣은시각', now); };
+    var touch = {}, adds = [];
+    list.forEach(function (y) {
+      var i = mine[y.c];
+      if (y.sc === '') { if (i !== undefined) { vals[i] = head.map(function () { return ''; }); touch[i] = 1; idx.splice(idx.indexOf(i), 1); changed = true; } return; }
+      var v = i !== undefined ? vals[i] : head.map(function () { return ''; });
+      if (i === undefined || !same(v, y)) { changed = true; stamp(v); }
+      v[col['학생코드']] = y.c; v[col['점수']] = y.sc; v[col['틀린단원']] = y.w;
+      if (i === undefined) { v[col['날짜']] = day.d; adds.push(v); }
+    });
+    var grp = idx.map(function (i) { return vals[i]; });
+    grp.concat(adds).forEach(function (v) {                              // 묶음 공통 칸(날짜는 바꿨을 때만 — 늦게 본 학생의 자기 날짜를 지키려고)
+      if (last !== day.d && pDay_(v[col['날짜']]) !== day.d) { v[col['날짜']] = day.d; changed = true; stamp(v); }
+      if (Number(v[col['만점']]) !== mx) { v[col['만점']] = mx; changed = true; stamp(v); }
+      v[col['회차']] = no; v[col['시험']] = ex; v[col['반']] = banName;
+    });
+    grp = grp.concat(adds);
+    if (grp.some(function (v) { return tTestScored_(v[col['점수']]) && Number(v[col['점수']]) > mx; })) return { ok: false, error: 'score' };   // 안 보낸 줄이 새 만점을 넘음
+    if (!grp.length && !Object.keys(touch).length) return { ok: false, error: 'bad' };
+    if (changed && !me.all && T_TEST_OPEN !== 'now' && shown) return { ok: false, error: 'opened' };
+    if (changed) {
+      var st = tTestStat_(grp.filter(function (v) { return tTestScored_(v[col['점수']]); }), col);
+      grp.forEach(function (v) {
+        if (!tTestScored_(v[col['점수']])) { v[col['반평균']] = st.avg; v[col['인원']] = st.of; v[col['등수']] = ''; }
+        if (col['공개'] !== undefined) v[col['공개']] = T_TEST_OPEN === 'now' ? T_TEST_SHOWN : T_TEST_HOLD;
+        put(v, '확인한사람', ''); put(v, '확인한시각', '');
+      });
+      console.time('write 주간테스트');
+      idx.forEach(function (i) { touch[i] = 1; });
+      tTestWrite_(sh, head, vals, Object.keys(touch).map(Number));
+      if (adds.length) sh.getRange(n + 1, 1, adds.length, head.length).setValues(adds.map(function (v) { return tTestCells_(v, head); }));
+      SpreadsheetApp.flush();
+      console.timeEnd('write 주간테스트');
+    }
+    G = grp.length ? tTestGroup_(grp.map(function (v) { return tTestObj_(head, v); })) : null;
+  } finally { lock.releaseLock(); }
+  if (changed) pLog_('t_test_save');
+  if (!G) return { ok: true, gone: true, saved: 0 };
+  return tTestOut_(me, G, { saved: G.rows.length, changed: changed });
+}
+function tTestObj_(head, v) { var o = {}; head.forEach(function (h, i) { o[h] = typeof v[i] === 'string' ? v[i].trim() : v[i]; }); return o; }
+// 바뀐 줄만, 붙어 있는 줄은 한 덩어리로
+function tTestWrite_(sh, head, vals, idx) {
+  idx.sort(function (a, b) { return a - b; });
+  for (var i = 0; i < idx.length;) {
+    var j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
+    sh.getRange(idx[i] + 2, 1, j - i + 1, head.length).setValues(vals.slice(idx[i], idx[j] + 1).map(function (v) { return tTestCells_(v, head); }));
+    i = j + 1;
+  }
+}
+
+/* 확인하고 공개(원장·실장). 받는 값 {token, 반, 시험, 회차, mark} — mark = 미리 보기 때 받은 도장. 그 사이 점수가 바뀌었으면 'changed' + 새 모습 */
+function tTestOpen_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  if (!me.all) return { ok: false, error: 'forbidden' };
+  var key = tBanKey_(str_(b['반'], 60)), want = tTestKey_(key, str_(b['시험'], 60), str_(b['회차'], 10));
+  if (!key) return { ok: false, error: 'bad' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
+  var G = null;
+  try {
+    var sh = pSheet_('주간테스트'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow();
+    if (col['공개'] === undefined) return { ok: false, error: 'setup' };
+    var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [], idx = [];
+    vals.forEach(function (v, i) { if (String(v[col['학생코드']]).trim() && tTestKey_(v[col['반']], v[col['시험']], v[col['회차']]) === want) idx.push(i); });
+    if (!idx.length) return { ok: false, error: 'not found' };
+    var look = function () { return tTestGroup_(idx.map(function (i) { return tTestObj_(head, vals[i]); })); };
+    G = look();
+    if (str_(b.mark, 20) !== G.g.mark) { var now = tTestOut_(me, G); now.ok = false; now.error = 'changed'; return now; }
+    var hold = idx.filter(function (i) { return String(vals[i][col['공개']]).trim() === T_TEST_HOLD; });
+    if (hold.length) {
+      var now2 = tTestNow_();
+      hold.forEach(function (i) { vals[i][col['공개']] = T_TEST_SHOWN; if (col['확인한사람'] !== undefined) vals[i][col['확인한사람']] = me.name; if (col['확인한시각'] !== undefined) vals[i][col['확인한시각']] = now2; });
+      tTestWrite_(sh, head, vals, hold);
+      SpreadsheetApp.flush(); pLog_('t_test_open'); G = look();
+    }
+  } finally { lock.releaseLock(); }
+  return tTestOut_(me, G);
+}
+
+/* 「이번 주 시험 없음」. 받는 값 {token, 반, 주(월요일), 끄기} — 이번 주와 지난주만(실장·원장도). 그 주에 넣은 점수가 있으면 'has' */
+function tTestNone_(b) {
+  var me = tMe_(b.token);
+  if (!me) return { ok: false, error: 'session' };
+  var key = tBanKey_(str_(b['반'], 60)), w = str_(b['주'], 10), mon = tTestMon_(tToday_());
+  if (!key || !tCan_(me, key)) return { ok: false, error: 'forbidden' };
+  if (w !== mon && w !== tDayAdd_(mon, -7)) return { ok: false, error: 'date' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(T_LOCK_MS)) return { ok: false, error: 'busy' };
+  try {
+    var ban = (tClasses_()[key] || {}).ban; if (!ban) return { ok: false, error: 'forbidden' };
+    var end = tDayAdd_(w, 6);
+    if (!b['끄기'] && pRows_(pSheet_('주간테스트')).some(function (r) { var d = pDay_(r['날짜']); return r['학생코드'] && tBanKey_(r['반']) === key && d >= w && d <= end; })) return { ok: false, error: 'has' };
+    var sh = pSheet_('시험없음'), head = pHead_(sh), at = [];
+    pRows_(sh).forEach(function (r, i) { if (tBanKey_(r['반']) === key && pDay_(r['주']) === w) at.push(i + 2); });
+    if (b['끄기']) at.reverse().forEach(function (i) { sh.deleteRow(i); });
+    else if (!at.length) { var v = { 주: "'" + w, 반: ban, 적은사람: me.name, 적은시각: "'" + tTestNow_() }; sh.appendRow(head.map(function (h) { return v[h] === undefined ? '' : v[h]; })); }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  pLog_('t_test_none');
+  return { ok: true, 반: ban, 주: w, none: !b['끄기'] };
+}
+
+/* ── 관리 화면(admin.html) — 01-02 하나로: 원장·실장의 출석부 세션(카카오). 누가 했는지 알 수 있게 비밀번호로는 못 바꿈 ──
+ * 원장님 본인: 권한 이름(「원장」)은 실장님 계정에도 있어 가를 수 없음 → 원장님 카카오 계정의 표시(해시)를 스크립트 속성 OWNER_KEY 에 한 번 넣고 그것만 봄.
+ *   넣는 법: 속성 OWNER_NAME 에 원장님 이름(「선생님」 탭의 이름과 같게) → 편집기에서 ownerSet() 한 번(OWNER_NAME 은 저절로 지움). 화면·응답에는 값이 안 나감.
+ *   값이 없으면 아무도 원장님으로 보지 않음(정산 승인 · 역할 바꾸기가 모두 막힘). */
+function owner_(me) { var v = prop_('OWNER_KEY'); return !!(v && me && me.k && v === pHash_('owner|' + me.k)); }
+function ownerSet() {
+  var n = pName_(prop_('OWNER_NAME') || ''), hit = pRows_(pSheet_('선생님')).filter(function (r) { return n && r['상태'] === '승인' && r['역할'] === '원장' && pName_(r['이름']) === n && /^[0-9a-f]{64}$/.test(String(r['카카오해시'])); });
+  if (hit.length !== 1) { console.log('못 정함: 속성 OWNER_NAME 과 이름이 같은 「원장 · 승인」 계정이 ' + hit.length + '개입니다(한 개여야 함)'); return false; }
+  var P = PropertiesService.getScriptProperties();
+  P.setProperty('OWNER_KEY', pHash_('owner|' + String(hit[0]['카카오해시']))); P.deleteProperty('OWNER_NAME');
+  console.log('원장님 계정을 정했습니다'); return true;
+}
+function adm_(action, b) {
   if (!prop_('PARENT_SHEET_ID') || !prop_('PARENT_SALT')) return { ok: false, error: 'not_ready' };
   P_REQ = { on: true, book: null, sh: {}, rows: {}, log: [], links: [] };
-  console.time('tadmin');
-  try { return fn(b || {}); }
-  finally { pFlush_(); console.timeEnd('tadmin'); P_REQ.on = false; }
+  console.time('adm ' + action);
+  try {
+    b = b || {};
+    var me = tMe_(b.token);
+    if (!me) return { ok: false, error: 'session' };
+    if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
+    if (action === 'adm_me') return { ok: true, name: me.name, role: me.role, owner: owner_(me), ownerSet: !!prop_('OWNER_KEY') };
+    if (action === 'adm_apply') return list_();
+    if (action === 'adm_apply_set') return update_(b);
+    if (action === 'adm_reviews') return reviewsList_();
+    if (action === 'adm_review_set') return reviewUpdate_(b);
+    if (action === 'adm_teachers') return tAdminList_();
+    if (action === 'adm_teacher_set') return tAdminUpdate_(b, me);
+    return { ok: false, error: 'unknown action' };
+  } finally { pFlush_(); console.timeEnd('adm ' + action); P_REQ.on = false; }
 }
 // 줄 id = 카카오해시 앞 16자(해시 전체·카카오 값은 화면에 안 보냄)
 function tAdminList_() {
   var rows = pRowsT_('선생님').filter(function (r) { return /^[0-9a-f]{64}$/.test(String(r['카카오해시'] || '')); }).map(function (r) {
     return { id: String(r['카카오해시']).slice(0, 16), name: String(r['이름'] || ''), subj: String(r['과목'] || ''),
              role: String(r['역할'] || '선생님'), status: String(r['상태'] || '대기'), at: fmt_(r['신청시각']), okAt: fmt_(r['승인시각']),
-             bans: tBans_(r['담당반']), osubj: tBans_(r['출력과목']) };
+             bans: tBans_(r['담당반']), osubj: tBans_(r['출력과목']), own: owner_({ k: String(r['카카오해시']) }) };
   });
   rows.reverse();
   var m = tClasses_(), classes = Object.keys(m).map(function (k) { return { ban: m[k].ban, n: m[k].n, clinic: tIsClinic_(k) }; });
@@ -1222,7 +1558,7 @@ function tAdminList_() {
   return { ok: true, rows: rows, classes: classes, roles: T_ROLES, status: T_STATUS,
            osubjAll: OUT_SUBJ.map(function (x) { return { k: x.k, n: x.n, c: x.c, g: x.g }; }) };   // 12-15 「출력 과목 고르기」 목록
 }
-function tAdminUpdate_(b) {
+function tAdminUpdate_(b, me) {
   var id = str_(b.id, 16);
   if (!/^[0-9a-f]{16}$/.test(id)) return { ok: false, error: 'bad' };
   if (T_STATUS.indexOf(b.status) < 0 || T_ROLES.indexOf(b.role) < 0) return { ok: false, error: 'bad' };
@@ -1240,7 +1576,9 @@ function tAdminUpdate_(b) {
     var vals = sh.getRange(2, 1, n - 1, head.length).getValues(), at = -1;
     for (var i = 0; i < vals.length; i++) if (String(vals[i][col['카카오해시']]).slice(0, 16) === id) { if (at >= 0) return { ok: false, error: 'dup' }; at = i; }
     if (at < 0) return { ok: false, error: 'not found' };
-    var row = vals[at];
+    var row = vals[at], boss = /^(실장|원장)$/;
+    if (owner_({ k: String(row[col['카카오해시']]) })) return { ok: false, error: 'own' };                 // 01-02 원장님 계정은 화면에서 못 바꿈(스스로 막히지 않게)
+    if (!owner_(me) && (boss.test(String(row[col['역할']])) || boss.test(b.role))) return { ok: false, error: 'owner_only' };   // 실장·원장 역할은 원장님 본인만 주고 뺌
     if (b.status === '승인' && row[col['상태']] !== '승인' && col['승인시각'] !== undefined) row[col['승인시각']] = new Date();
     row[col['상태']] = b.status; row[col['역할']] = b.role;
     if (col['담당반'] !== undefined) row[col['담당반']] = bans.join(', ');
@@ -1414,13 +1752,17 @@ function fee_(action, b) {
     if (!me) return { ok: false, error: 'session' };
     if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
     var boss = me.role === '원장';
-    if (action === 'fee_load') return fLoad_(boss);
+    if (action === 'fee_load') { var L = fLoad_(boss, owner_(me)); L.owner = owner_(me); L.asks = boss ? faRows_().filter(function (r) { return r['상태'] === FA_WAIT; }).length : 0; return L; }
+    if (action === 'fee_ask_list') return boss ? faList_(me) : { ok: false, error: 'forbidden' };
+    if (action === 'fee_ask_do') return boss ? faDo_(b, me) : { ok: false, error: 'forbidden' };
     var res = fDo_(action, b, me, boss);
     if (res && res.ok) fViewsAfter_(action, b, res);                  // 12-05 5단계: 「보기_」 읽기 전용 탭(바뀐 것만, 실패해도 저장은 그대로)
     return res;
   } finally { fAuditFlush_(); pFlush_(); console.timeEnd('fee ' + action); P_REQ.on = false; }
 }
 function fDo_(action, b, me, boss) {
+    if (action === 'fee_save' && b.t === 'tpay' && !owner_(me)) return { ok: false, error: boss ? 'owner_only' : 'forbidden' };   // 01-02 강사 정산은 원장님 본인만(보지도 고치지도 않음)
+    if (!owner_(me) && (boss || action === 'fee_pay_undo') && faNeed_(action, b)) return faAsk_(action, b, me);   // 01-02 원장님 본인이 아니면 승인 뒤에 반영
     if (action === 'fee_pay') return fPay_(b, me);
     if (action === 'fee_pay_many') return fPayMany_(b, me);        // 결제선생 맞대기 = 수납 입력이라 실장도
     if (action === 'fee_gs_save') return fGsSave_(b, me);          // 12-05 결제선생 파일 줄 저장(요약 카드) — 실장도
@@ -1435,6 +1777,122 @@ function fDo_(action, b, me, boss) {
     if (action === 'fee_adjust') return fAdjust_(b, me);
     if (action === 'fee_gs_tel') return fGsTel_(b, me);            // 12-05 결제선생 청구서 올리기 파일 — 원장만
     return { ok: false, error: 'unknown action' };
+}
+/* ── 01-02 정산 승인(원장님 본인) ── 셈과 저장 함수는 그대로. 원장님이 아닌 「원장」 권한이 고치면 여기서 멈춰 「정산_승인대기」에만 쌓음.
+ *   바로 저장: 수납 넣기 · 결제선생 파일과 맞추기 · 입금자 별칭 · 결석 ↔ 영상 · 청구 초안. 나머지(수강료표 · 등록 · 달력 · 특별 값 · 청구 확정 · 환불 · 조정 · 마감 · 수납 취소)는 승인 뒤. 강사 정산은 원장님 본인만(승인으로도 못 올림).
+ *   요청 때: 같은 저장 함수를 「쓰지 않고」 한 번 돌려(P_REQ.dry) 잘못된 것은 바로 돌려주고, 바뀔 줄(지금 값 → 고친 값)과 바탕 값의 지문을 적음.
+ *   승인 때: 다시 한 번 쓰지 않고 돌려 지문이 같을 때만 그대로 저장. 그사이 바탕 값이 바뀌었으면 'changed' 로 멈춤. 알림톡도 승인 때 나감. */
+var FA_ACT = { fee_save: '', fee_bill: '월 청구 확정', fee_refund: '환불', fee_close: '월 마감', fee_adjust: '조정', fee_pay_undo: '수납 취소' };
+var FA_TAB = { plan: '수강료표', enroll: '수강 등록', cal: '휴강 · 달력', run: '월 청구', tpay: '강사 정산', stu: '특별 수강료' };
+var FA_WAIT = '대기중', FA_CELL = 45000, FA_MAX = 3000000, FA_LINES = 60, FA_PAST = 30;
+var FA_SKIP = { 고친때: 1, 누가: 1, 만든때: 1, id: 1, _id: 1, 확정때: 1, 잠근때: 1, 잠근이: 1, pay: 1, 학생: 1, 학생코드: 1, run: 1, 확정: 1, 갈: 1 };
+function faRows_() { return pRowsT_('정산_승인대기').filter(function (r) { return r['ID']; }); }
+function faNeed_(action, b) {
+  if (FA_ACT[action] === undefined) return false;
+  if (action !== 'fee_save' || b.t !== 'run') return true;
+  var R = fOpen_('run');                                                // 청구 초안만 바로 — 확정한 줄을 초안으로 덮는 것은 승인
+  return !(Array.isArray(b.docs) && b.docs.every(function (x) { var old = x && fDocAt_(R, str_(x.id, 180)); return !!x && !!x.doc && x.doc.상태 === '초안' && (!old || old.상태 === '초안'); }));
+}
+function faRun_(action, b, me) {
+  return action === 'fee_save' ? fSave_(b, me) : action === 'fee_bill' ? fBill_(b, me) : action === 'fee_refund' ? fRefund_(b, me) : action === 'fee_close' ? fClose_(b, me)
+       : action === 'fee_adjust' ? fAdjust_(b, me) : action === 'fee_pay_undo' ? fPayUndo_(b, me) : { ok: false, error: 'bad' };
+}
+function faBad_(r) { return !r || !r.ok ? (r || { ok: false, error: 'bad' }) : (r.closed || []).length ? { ok: false, error: 'closed' } : (r.stale || []).length ? { ok: false, error: 'stale' } : null; }
+function faDry_(action, b, me) {
+  var c = JSON.parse(JSON.stringify(b)), n = P_REQ.log.length, r, recs; c.notify = false;
+  P_REQ.dry = [];
+  try { r = faRun_(action, c, me); } finally { recs = P_REQ.dry; P_REQ.dry = null; P_REQ.log.length = n; }
+  return { bad: faBad_(r) || (recs.length && !(action === 'fee_bill' && !recs.some(function (x) { return x.t === 'pay'; })) ? null : { ok: false, error: 'same' }), recs: recs };
+}
+// 바탕 값의 지문: 바뀔 줄의 지금 값 + 그 셈이 딛고 있는 줄들
+function faMark_(action, recs) {
+  var out = recs.map(function (x) { return x.t + '/' + (x.old || action === 'fee_save' || action === 'fee_bill' ? x.id : '새') + '=' + (x.old ? JSON.stringify(x.old) : ''); }).sort();
+  var pick = function (t, f) { var T = fOpen_(t); Object.keys(T.at).sort().forEach(function (id) { var v = String(T.vals[T.at[id]][T.col['자료']]); if (!f || f(id, v)) out.push(t + '|' + id + '|' + v); }); };
+  var who = {}, mine = function (id) { return !!who[id.split('_')[0]]; };
+  recs.forEach(function (x) { if (x.t === 'pay' && x.doc.학생) { who[x.doc.학생] = 1; if (x.doc.학생코드) who[x.doc.학생코드] = 1; } });
+  if (action === 'fee_bill') {
+    var bans = {}, mon = ''; recs.forEach(function (x) { if (x.t === 'pay') { mon = x.doc.월 || mon; (x.doc.줄 || []).forEach(function (z) { bans[z.반] = 1; }); } });
+    pick('enroll', mine); pick('pay', mine); pick('stu', mine); pick('cal', function (id) { return id === mon; }); pick('plan', function (id, v) { var d = fParse_(v); return !!d && !!bans[d.코드]; });
+    fAbsRows_().forEach(function (q) { if (who[q.c]) out.push('abs|' + [q.c, q.b, q.d, q.s].join('|')); });
+  } else if (action === 'fee_close') { pick('pay'); pick('tpay'); }
+  else if (action !== 'fee_save') pick('pay', mine);
+  return pHash_(out.join('\n'));
+}
+function faTxt_(v) { var s = v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v).replace(/[{}"\[\]]/g, '').replace(/,/g, ', ').replace(/:/g, ' ') : String(v); return s.length > 90 ? s.slice(0, 90) + '…' : s; }
+function faLines_(recs) {
+  var nm = {}, L = [];
+  if (recs.some(function (x) { return x.t === 'stu'; })) pRowsT_('학생').forEach(function (r) { nm[String(r['학생코드'])] = String(r['표시이름'] || ''); });
+  recs.forEach(function (x) {
+    if (x.t === 'run' && recs.length > 1) return;                       // 청구 확정의 묶음 줄은 사람에게 안 보임
+    if (x.t === 'pay' && x.old && recs.some(function (y) { return y.t === 'pay' && y.doc.갈 === '환불' && y.doc.원청구 === x.id; })) return;   // 환불은 새 환불 줄 하나로 보임
+    var d = x.doc, o = x.old || {}, c = [], fresh = !x.old && x.t === 'pay';
+    Object.keys(d).concat(Object.keys(o).filter(function (k) { return !(k in d); })).forEach(function (k) {
+      if (FA_SKIP[k] || k === '이름' || k === '학교' || (fresh && ['월', '반', '갈', '학생', '학생코드', '원청구', '법정최소'].indexOf(k) >= 0)) return;
+      var a = faTxt_(o[k]), z = faTxt_(d[k]); if (a !== z) c.push([k, a, z]); });
+    if (!x.old) c = c.filter(function (q) { return q[2] !== '' && q[2] !== '0' && q[2] !== 'false' && ['검산', '손', '줄', '제안이월', '비고', '경고'].indexOf(q[0]) < 0; });
+    L.push({ t: x.t, n: String(d.이름 || d.반이름 || nm[x.id] || d.코드 || x.id), s: String(d.학교 || ''), m: String(d.월 || ''), b: String(d.반 || ''), c: c.slice(0, 8), add: !x.old && !(fresh && d.갈 !== '청구') });
+  });
+  return L;
+}
+function faAsk_(action, b, me) {
+  return fLocked_(function () {
+    var body = JSON.parse(JSON.stringify(b)); delete body.token; delete body.남길말; delete body.action;
+    var D = faDry_(action, body, me); if (D.bad) return D.bad;
+    var raw = JSON.stringify({ a: action, b: body }); if (raw.length > FA_MAX) return { ok: false, error: 'big' };
+    var L = faLines_(D.recs), what = FA_ACT[action] || FA_TAB[b.t] || '정산', mark = faMark_(action, D.recs), who = me.k.slice(0, 16), old = faRows_();
+    var sum = action === 'fee_bill' ? L.reduce(function (a, x) { var q = x.c.filter(function (z) { return z[0] === '청구'; })[0]; return a + (q ? Number(q[2]) || 0 : 0); }, 0) : 0;
+    var txt = JSON.stringify({ n: L.length, 합: sum, 월: str_((b.run && b.run.doc && b.run.doc.월) || b.월, 7), 알림: action === 'fee_bill' && !!b.notify, same: pHash_(raw) });
+    var twin = old.filter(function (r) { return r['상태'] === FA_WAIT && r['누구표'] === who && (fParse_(r['요지']) || {}).same === pHash_(raw); })[0];
+    if (twin) return { ok: false, error: 'asked', ask: String(twin['ID']) };                  // 같은 것을 두 번 누름
+    if (old.filter(function (r) { return r['상태'] === FA_WAIT; }).length >= 200) return { ok: false, error: 'full' };
+    while (L.length && JSON.stringify(L).length > FA_CELL) L = L.slice(0, Math.floor(L.length * 0.7));
+    var id = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), rows = [];
+    for (var i = 0; i * FA_CELL < raw.length; i++) rows.push([cTxt_(id), i, cTxt_(raw.slice(i * FA_CELL, (i + 1) * FA_CELL))]);
+    var S2 = pSheet_('정산_승인자료'); S2.getRange(S2.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
+    var v = { ID: id, 때: new Date(), 누구: me.name, 누구표: who, 무엇: what, 요지: txt, 바뀜: JSON.stringify(L.slice(0, FA_LINES)), 지문: mark, 남길말: str_(b.남길말, 300), 상태: FA_WAIT };
+    var sh = pSheet_('정산_승인대기'); sh.appendRow(pHead_(sh).map(function (h) { return v[h] === undefined ? '' : v[h] instanceof Date ? v[h] : cTxt_(v[h]); }));
+    fAudit_(me, '승인 요청', 'ask/' + id, what);
+    return { ok: false, error: 'asked', ask: id };
+  });
+}
+function faList_(me) {
+  var own = owner_(me), rows = faRows_().filter(function (r) { return own || r['무엇'] !== FA_TAB.tpay; }).map(function (r) { var x = fParse_(r['요지']) || {}, L = []; try { L = JSON.parse(String(r['바뀜'] || '[]')); } catch (err) { L = []; }
+    if (!own) L.forEach(function (q) { q.c = (q.c || []).filter(function (z) { return z[0] !== '요약'; }); });   // 마감 요약에 강사 지급 합이 있음
+    return { id: String(r['ID']), at: fmt_(r['때']), who: String(r['누구']), mine: r['누구표'] === me.k.slice(0, 16), what: String(r['무엇']), n: x.n || 0, sum: x.합 || 0, mon: x.월 || '', alim: !!x.알림, lines: L, why: String(r['남길말'] || ''),
+             st: String(r['상태']), dAt: fmt_(r['결정한때']), dBy: String(r['결정한사람'] || ''), dWhy: String(r['결정말'] || '') }; });
+  return { ok: true, owner: owner_(me), ownerSet: !!prop_('OWNER_KEY'), wait: rows.filter(function (r) { return r.st === FA_WAIT; }), past: rows.filter(function (r) { return r.st !== FA_WAIT; }).slice(-FA_PAST).reverse() };
+}
+function faDo_(b, me) {
+  var id = str_(b.id, 30), act = str_(b.do, 6), own = owner_(me), after = null;
+  if (['승인', '거절', '취소'].indexOf(act) < 0 || !/^q[a-z0-9]{6,24}$/.test(id)) return { ok: false, error: 'bad' };
+  if (act !== '취소' && !own) return { ok: false, error: 'owner_only' };
+  var res = fLocked_(function () {
+    P_REQ.rows['정산_승인대기'] = null;
+    var sh = pSheet_('정산_승인대기'), head = pHead_(sh), col = colIndex_(head), n = sh.getLastRow(), at = -1, vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [];
+    vals.forEach(function (v, i) { if (String(v[col['ID']]) === id) at = i; });
+    if (at < 0) return { ok: false, error: 'not found' };
+    var row = vals[at]; if (row[col['상태']] !== FA_WAIT) return { ok: false, error: 'done' };
+    if (act === '취소' && row[col['누구표']] !== me.k.slice(0, 16)) return { ok: false, error: 'forbidden' };
+    var S2 = pSheet_('정산_승인자료'), m = S2.getLastRow(), all = m > 1 ? S2.getRange(2, 1, m - 1, 3).getValues() : [], mine = [], out = { ok: true, st: act };
+    all.forEach(function (v, i) { if (String(v[0]) === id) mine.push({ i: i + 2, n: Number(v[1]), v: String(v[2]) }); });
+    if (act === '승인') {
+      var q = fParse_(mine.slice().sort(function (x, y) { return x.n - y.n; }).map(function (x) { return x.v; }).join(''));
+      if (!q || FA_ACT[q.a] === undefined) return { ok: false, error: 'bad' };
+      var by = { name: String(row[col['누구']]), role: '원장', k: '' }, D = faDry_(q.a, q.b, by);
+      if (D.bad) return { ok: false, error: D.bad.error === 'closed' ? 'closed' : 'changed' };
+      if (faMark_(q.a, D.recs) !== String(row[col['지문']])) return { ok: false, error: 'changed' };
+      var r = faRun_(q.a, q.b, by), bad = faBad_(r); if (bad) return bad;
+      after = { a: q.a, b: q.b, r: r }; out.sent = r.sent || 0; out.nocode = r.nocode || 0;
+    }
+    var put = { 상태: act, 결정한때: new Date(), 결정한사람: cTxt_(me.name), 결정말: cTxt_(str_(b.why, 300)) };
+    Object.keys(put).forEach(function (h) { sh.getRange(at + 2, col[h] + 1).setValue(put[h]); });
+    mine.sort(function (x, y) { return y.i - x.i; }).forEach(function (x) { S2.deleteRow(x.i); });
+    fAudit_(me, act === '취소' ? '승인 요청 취소' : act, 'ask/' + id, String(row[col['무엇']]) + ' (' + String(row[col['누구']]) + ')');
+    return out;
+  });
+  if (res.ok && after) fViewsAfter_(after.a, after.b, after.r);
+  pLog_('f_ask');
+  return res;
 }
 // 12-05 원장님 「우리 홈피에서도 양식 다운로드해서 결제선생에 입력가능하게」: 학생코드들 → 보호자 번호(010-1234-5678 꼴). 퇴원·번호 없음은 뺌. 원장만, 감사 기록에 수만 남김
 function fGsTel_(b, me) {
@@ -1468,6 +1926,7 @@ function fDocAt_(T, id) {
   return null;
 }
 function fPut_(T, id, doc, who, now) {
+  if (P_REQ.dry) P_REQ.dry.push({ t: T.t, id: id, old: fDocAt_(T, id), doc: JSON.parse(JSON.stringify(doc)) });   // 01-02 승인 요청: 쓰지 않고 바뀔 것만 모음
   var m = { ID: cTxt_(id), 자료: cTxt_(JSON.stringify(doc)), 고친때: now, 누가: cTxt_(who) };
   var row = T.head.map(function (h) { return m[h] !== undefined ? m[h] : ''; });
   if (T.at[id] !== undefined) { T.vals[T.at[id]] = row; T.dirty[T.at[id]] = 1; }
@@ -1477,6 +1936,7 @@ function fPut_(T, id, doc, who, now) {
 // 바뀐 줄만 쓰기: 이어진 줄은 한 번에, 새 줄은 끝에 한 번에
 function fWrite_(T) {
   if (T.col['ID'] === undefined || T.col['자료'] === undefined) throw new Error('fee sheet head');
+  if (P_REQ.dry) return;
   console.time('write ' + T.t);
   var idx = Object.keys(T.dirty).map(Number).sort(function (a, b) { return a - b; });
   for (var i = 0; i < idx.length;) {
@@ -1488,14 +1948,16 @@ function fWrite_(T) {
   console.timeEnd('write ' + T.t);
 }
 function fLocked_(fn) {
+  if (P_REQ.held) return fn();                                          // 01-02 승인: 이미 잠근 채 안쪽 저장을 부름(안에서 먼저 풀리지 않게)
   var lock = LockService.getScriptLock();
   console.time('lock wait');
   var got = lock.tryLock(T_LOCK_MS);
   console.timeEnd('lock wait');
   if (!got) return { ok: false, error: 'busy' };
-  try { return fn(); } finally { lock.releaseLock(); }
+  P_REQ.held = true;
+  try { return fn(); } finally { P_REQ.held = false; lock.releaseLock(); }
 }
-function fAudit_(me, what, where, why) { (P_REQ.fa = P_REQ.fa || []).push([new Date(), cTxt_(me.name), what, cTxt_(where), cTxt_(str_(why, 300))]); }
+function fAudit_(me, what, where, why) { if (!P_REQ.dry) (P_REQ.fa = P_REQ.fa || []).push([new Date(), cTxt_(me.name), what, cTxt_(where), cTxt_(str_(why, 300))]); }
 function fAuditFlush_() {
   var a = P_REQ.fa || []; P_REQ.fa = [];
   if (!a.length) return;
@@ -1516,14 +1978,17 @@ function fClosed_() {
   P_REQ.fc = m;
   return m;
 }
-function fLoad_(boss) {
+// 01-02 강사 몫(정산_강사)은 원장님 본인 계정에만 내려감. 다른 계정에는 마감 요약의 강사 · 남음도 빼고, 저장된 달 이름만 보냄
+function fLoad_(boss, own) {
   var rows = {};
-  (boss ? ['plan', 'enroll', 'pay', 'cal', 'run', 'tpay', 'close', 'stu'] : ['pay', 'close']).forEach(function (t) { rows[t] = fRows_(t); });
+  (boss ? ['plan', 'enroll', 'pay', 'cal', 'run', 'close', 'stu'].concat(own ? ['tpay'] : []) : ['pay', 'close']).forEach(function (t) { rows[t] = fRows_(t); });
+  if (!own) rows.close.forEach(function (x) { if (x.doc.요약) F_OWN_SUM.forEach(function (k) { delete x.doc.요약[k]; }); });
   var since = new Date(Date.now() + 9 * 3600e3 - 400 * 864e5).toISOString().slice(0, 10);       // 결제선생 줄은 13달 남짓만(무거워지지 않게)
   rows.gs = fRows_('gs').filter(function (x) { return String(x.doc.때 || '') >= since; });
   rows.alias = fRows_('alias');
   var res = { ok: true, role: boss ? '원장' : '실장', rows: rows, feat: F_FEAT, gsSalt: pHash_('fee-gs-salt').slice(0, 32) };
   res.abs = fAbs_(boss);
+  if (boss && !own) res.tsaved = fRows_('tpay').map(function (x) { return x.id; }).filter(function (v) { return /^\d{4}-\d{2}$/.test(v); });
   if (boss) res.students = pRowsT_('학생').filter(function (r) { return r['학생코드'] && r['상태'] !== '퇴원'; }).map(function (r) {
     return { c: String(r['학생코드']), n: String(r['표시이름'] || ''), s: String(r['학교'] || ''), g: pGradeLabel_(r['학교'], r['학년']) }; });
   return res;
@@ -2169,7 +2634,7 @@ function feeKeyFix(mode) {
 }
 
 // 12-04 ⑦ 월 마감(Q12 ①): 끝난 달만. 요약 = 화면이 셈한 숫자들(이름 없음). 그 뒤 그달 고침은 서버가 거절 → 다음 달 「조정」 줄
-var F_SUM_KEYS = ['청구', '할인', '이월', '조정', '수납', '환불', '미수', '강사', '남음', '줄수'];
+var F_SUM_KEYS = ['청구', '할인', '이월', '조정', '수납', '환불', '미수', '강사', '남음', '줄수'], F_OWN_SUM = ['강사', '남음'];
 function fClose_(b, me) {
   var mon = str_(b.월, 7), src = (b.doc && b.doc.요약) || {}, sum = {};
   if (!/^\d{4}-\d{2}$/.test(mon)) return { ok: false, error: 'bad' };
@@ -2178,6 +2643,7 @@ function fClose_(b, me) {
   var res = fLocked_(function () {
     var T = fOpen_('close'), old = fDocAt_(T, mon) || {}, now = new Date(), iso = now.toISOString();
     if (old.잠금) return { ok: false, error: 'closed' };
+    sum.강사 = Math.round(Number((fDocAt_(fOpen_('tpay'), mon) || {}).합계)) || 0; sum.남음 = (sum.수납 || 0) - (sum.환불 || 0) - sum.강사;   // 01-02 화면이 모를 수 있어 서버가 셈
     var doc = { 월: mon, 잠금: true, 요약: sum, 잠근때: iso, 잠근이: me.name, 푼기록: Array.isArray(old.푼기록) ? old.푼기록 : [], 만든때: old.만든때 || iso, 고친때: iso, 누가: me.name };
     fPut_(T, mon, doc, me.name, now); fWrite_(T);
     fAudit_(me, '마감', 'close/' + mon, '청구 ' + (sum.청구 || 0) + '원 · 수납 ' + (sum.수납 || 0) + '원');
@@ -2460,15 +2926,17 @@ function alimtalkTests(day, exam) {
   day = String(day || ''); exam = String(exam || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { console.log('날짜를 2026-12-05 꼴로 주세요'); return 0; }
   var names = {}; pRowsT_('학생').forEach(function (r) { if (r['상태'] !== '퇴원') names[r['학생코드']] = String(r['표시이름'] || ''); });
-  var n = 0;
+  var n = 0, wait = 0;
   pRowsT_('주간테스트').forEach(function (r) {
     if (pDay_(r['날짜']) !== day || (exam && String(r['시험']).trim() !== exam) || names[r['학생코드']] === undefined) return;
+    if (!tTestShown_(r)) { wait++; return; }                          // 12-23 확인 대기 점수는 알림도 안 나감
+    if (r['점수'] === T_ABSENT) return;                                // 결시는 점수가 없음
     var sc = String(r['점수']) + (r['만점'] ? ' / ' + r['만점'] : '') + '점';
     atQueue_(r['학생코드'], '성적', atTelOf_(r['학생코드']), { 학생: names[r['학생코드']], 시험: String(r['시험'] || ''), 점수: sc, 날짜: atDayLabel_(day) }, day + '|' + String(r['시험'] || ''));
     n++;
   });
   atFlush_();
-  console.log('성적 알림 ' + n + '명 모음(이미 보낸 학생은 빠짐)');
+  console.log('성적 알림 ' + n + '명 모음(이미 보낸 학생은 빠짐)' + (wait ? ' · 확인 대기라 뺀 줄 ' + wait + '개' : ''));
   return n;
 }
 /* 정산에서 부름: 수강료 청구 · 입금 확인. amount = 숫자(원), due = '12월 10일' 같은 글자 */
@@ -2787,6 +3255,14 @@ function testImport() {
   var vals = n > 1 ? sh.getRange(2, 1, n - 1, head.length).getValues() : [];
   var key = function (code, ex, no) { return code + '|' + String(ex).trim() + '|' + String(no).trim(); }, at = {};
   vals.forEach(function (v, i) { at[key(String(v[col['학생코드']]).trim(), v[col['시험']], v[col['회차']])] = i; });
+  // 12-23 선생님 화면이 넣은 줄(「공개」 칸이 참)이 있는 학생·시험·회차는 반까지 맞을 때만 덮음 — 이름·회차가 같은 다른 반 점수를 빼앗지 않게. 옛 줄만 있으면 지금처럼
+  var own = {};
+  if (col['공개'] !== undefined) vals.forEach(function (v) { if (String(v[col['공개']] || '').trim()) own[key(String(v[col['학생코드']]).trim(), v[col['시험']], v[col['회차']])] = 1; });
+  vals.forEach(function (v, i) { var k0 = key(String(v[col['학생코드']]).trim(), v[col['시험']], v[col['회차']]); if (own[k0]) at[k0 + '|' + tBanKey_(v[col['반']])] = i; });
+  // 01-02 PC 에서 채점해 넣은 점수도 확인 뒤 공개: 값이 바뀐 묶음만 「대기」(같은 것을 다시 넣으면 공개가 안 풀림)
+  var members = function (g) { return vals.filter(function (v) { return String(v[col['시험']]).trim() + '|' + String(v[col['회차']]).trim() + '|' + String(v[col['반']]).trim() === g; }); };
+  var sig = function (g) { return members(g).map(function (v) { return [v[col['학생코드']], pDay_(v[col['날짜']]), v[col['점수']], v[col['만점']], v[col['틀린단원']]].join('~'); }).sort().join('|'); }, sigs = {};
+  vals.forEach(function (v) { var g = [v[col['시험']], v[col['회차']], v[col['반']]].map(function (z) { return String(z).trim(); }).join('|'); if (sigs[g] === undefined) sigs[g] = sig(g); });
   var put = 0, miss = 0, groups = {};
   src.forEach(function (x) {
     var code = String(x['학생코드'] || '').trim();
@@ -2798,6 +3274,7 @@ function testImport() {
     var ex = String(x['시험'] || '').trim(), no = String(x['회차'] || '').trim(), sc = Number(x['점수']);
     if (!ex || isNaN(sc)) { miss++; return; }
     var row = head.map(function () { return ''; }), k = key(code, ex, no);
+    if (own[k]) k += '|' + tBanKey_(x['반']);
     if (at[k] !== undefined) row = vals[at[k]];
     row[col['학생코드']] = code; row[col['날짜']] = pDay_(x['날짜']); row[col['회차']] = no; row[col['시험']] = ex; row[col['반']] = String(x['반'] || '').trim();
     row[col['점수']] = sc; row[col['만점']] = Number(x['만점']) || ''; row[col['틀린단원']] = String(x['틀린단원'] || '');
@@ -2807,11 +3284,11 @@ function testImport() {
   // 묶음마다 반평균·등수·인원 다시 셈
   Object.keys(groups).forEach(function (g) {
     var mem = vals.filter(function (v) { return String(v[col['시험']]).trim() + '|' + String(v[col['회차']]).trim() + '|' + String(v[col['반']]).trim() === g && v[col['점수']] !== '' && !isNaN(Number(v[col['점수']])); });
-    var scores = mem.map(function (v) { return Number(v[col['점수']]); }), avg = scores.reduce(function (s, x) { return s + x; }, 0) / (scores.length || 1);
-    mem.forEach(function (v) { var s = Number(v[col['점수']]);
-      v[col['반평균']] = Math.round(avg * 10) / 10; v[col['인원']] = scores.length; v[col['등수']] = 1 + scores.filter(function (o) { return o > s; }).length; });
+    tTestStat_(mem, col);                                              // 12-23 선생님 화면 저장(tTestSave_)과 한 함수
+    if (T_TEST_OPEN !== 'now' && col['공개'] !== undefined && sig(g) !== sigs[g]) members(g).forEach(function (v) { var t = { 공개: T_TEST_HOLD, 넣은사람: 'PC 채점', 넣은시각: tTestNow_(), 확인한사람: '', 확인한시각: '' };
+      Object.keys(t).forEach(function (h) { if (col[h] !== undefined) v[col[h]] = t[h]; }); });
   });
-  var out = vals.map(function (v) { return v.map(function (c, i) { return typeof c === 'string' && c && (head[i] === '날짜' || /^[=+\-@0-9]/.test(c)) ? "'" + c : c; }); });
+  var out = vals.map(function (v) { return tTestCells_(v, head); });
   if (out.length) sh.getRange(2, 1, out.length, head.length).setValues(out);
   raw.getRange(2, 1, raw.getLastRow() - 1, Math.max(1, raw.getLastColumn())).clearContent();
   console.log('주간 테스트 ' + put + '줄 넣음 · 못 맞춘 줄 ' + miss + '개 · 묶음 ' + Object.keys(groups).length + '개 평균·등수 다시 셈 · 가져오기 탭 비움');
@@ -2841,8 +3318,8 @@ function attendCompact() {
  * 바꾸기: 편집기에서 codeRemap() — 「코드_바꿈」 탭(머리 옛코드 · 새코드, 이름 없음)대로 학생코드를 한 번에 바꿈.
  *   codeRemap('back') = 새 → 옛(되돌리기). 같은 방향으로 두 번 돌려도 이미 바뀐 칸은 그대로(두 번째는 0개).
  *   MAINT=on 일 때만 돎. 로그에는 탭별 줄 수·바꾼 수·표에 없는 코드 수만(이름·코드 원문 없음). 바꿈 탭은 지우지 않음(되돌리기에 씀). */
-var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, consult_save: 1, consult_delete: 1,
-  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1, fee_absent: 1,
+var MAINT_WRITES = { parent_login: 1, parent_register: 1, teacher_apply: 1, teacher_save: 1, teacher_test_save: 1, teacher_test_open: 1, teacher_test_none: 1, consult_save: 1, consult_delete: 1,
+  fee_save: 1, fee_bill: 1, fee_pay: 1, fee_refund: 1, fee_pay_many: 1, fee_close: 1, fee_adjust: 1, fee_absent: 1, fee_pay_undo: 1, fee_ask_do: 1, adm_teacher_set: 1,
   vod_apply: 1, vod_agree: 1, vod_open: 1, vod_beat: 1, vod_close: 1, vod_acc_set: 1, vod_up_start: 1, vod_up_check: 1, vod_set: 1,   // 수업 영상
   notice_save: 1, notice_delete: 1, fb_save: 1, fb_delete: 1, tadmin_update: 1,
   member_login: 1, member_apply: 1, madmin_update: 1, madmin_act_save: 1, madmin_prog_add: 1, madmin_db_sync: 1, madmin_promo_off: 1, madmin_promo_send: 1,   // 12-22 입시 자료실
@@ -2980,7 +3457,7 @@ function adminLinks_(b) {
     var me = tMe_((b || {}).token);
     if (!me) return { ok: false, error: 'session' };
     if (me.role !== '원장' && me.role !== '실장') return { ok: false, error: 'forbidden' };
-    return { ok: true, links: aLinks_(), wait: pRowsT_('회원신청').filter(function (r) { return r['상태'] === '기다림'; }).length };   // wait = 「학부모 신청 확인」 단추에 보일 수
+    return { ok: true, links: owner_(me) ? aLinks_() : [], wait: pRowsT_('회원신청').filter(function (r) { return r['상태'] === '기다림'; }).length };   // wait = 「학부모 신청 확인」 단추에 보일 수
   } finally { console.timeEnd('admin_links'); P_REQ.on = false; }
 }
 function aId_(v) { v = String(v || '').trim(); return /^[\w-]{10,}$/.test(v) ? v : ''; }

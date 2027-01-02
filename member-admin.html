@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<script src="js/inadm.js?v=0102a" data-to="ok/parents" data-hash='{"#act":"notice/acts","#promo":"notice/promo","#sync":"notice/promo","#renew":"ok/parents"}'></script>
 <meta name="referrer" content="no-referrer">
 <title>학부모 신청 · 활동 관리 | 더원 수학·과학학원</title>
 <link rel="icon" href="img/mark128.png">
@@ -148,9 +149,9 @@
   }
   async function loadPromo() { try { promo = await call({ action: "madmin_promo_list" }); } catch (e) { promo = { rows: [], err: 1 }; msg = "홍보 명단을 불러오지 못했습니다."; } draw(); }
   function draw() {
-    let h = '<div class="w"><div class="fl" style="margin-top:26px"><h1 style="margin:0;font-size:23px">학부모 신청 · 활동 관리</h1><span style="flex:1"></span><a class="m" href="counsel.html">수강 상담 기록</a> · <a class="m" href="teacher.html">출석부</a></div>';
+    let h = '<div class="w"><div class="fl inadm-hide" style="margin-top:26px"><h1 style="margin:0;font-size:23px">학부모 신청 · 활동 관리</h1><span style="flex:1"></span><a class="m" href="counsel.html">수강 상담 기록</a> · <a class="m" href="teacher.html">출석부</a></div>';
     if (gate) { $.innerHTML = h + `<div class="box">${E(gate)} <a href="teacher.html">출석부에서 로그인</a></div></div>`; return; }
-    h += `<nav class="tabs2"><div class="in"><button type="button" class="tab ${tab === "mem" ? "s" : ""}" data-t="mem">학부모 신청</button><button type="button" class="tab ${tab === "act" ? "s" : ""}" data-t="act">활동 관리</button><button type="button" class="tab ${tab === "promo" ? "s" : ""}" data-t="promo">홍보 문자</button></div></nav><div class="msg" role="status">${E(msg)}</div>`;
+    h += `<nav class="tabs2 inadm-hide"><div class="in"><button type="button" class="tab ${tab === "mem" ? "s" : ""}" data-t="mem">학부모 신청</button><button type="button" class="tab ${tab === "act" ? "s" : ""}" data-t="act">활동 관리</button><button type="button" class="tab ${tab === "promo" ? "s" : ""}" data-t="promo">홍보 문자</button></div></nav><div class="msg" role="status">${E(msg)}</div>`;
     $.innerHTML = h + (tab === "mem" ? mem() : tab === "promo" ? promoV() : act()) + "</div>";
   }
   const say = t => { msg = t || ""; const m = $.querySelector(".msg"); if (m) m.textContent = msg; };

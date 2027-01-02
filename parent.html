@@ -447,7 +447,7 @@ body{background:var(--tx-ground)}
     lastTests = T; const box = $("p-sum"); box.replaceChildren(); if (!T.length) return;
     const S = T.slice().sort((a, b) => String(a.d).localeCompare(String(b.d))), z = S[S.length - 1], w = el("div", null, "tx-now");
     w.append(el("p", z.d + " · " + z.e + (z.no ? " " + z.no + "회" : ""), "cap"));
-    const b = el("div", z.sc, "big"); if (z.max) b.append(el("small", "/ " + z.max)); w.append(b);
+    const b = el("div", z.sc, "big"); if (z.max && num(z.sc) != null) b.append(el("small", "/ " + z.max)); w.append(b);
     const dl = el("dl"); [["반 평균", z.avg], ["등수", rank(z.rk, z.of)]].forEach(([k, v]) => { if (v == null || v === "") return; const d = el("div"); d.append(el("dt", k), el("dd", v)); dl.append(d); }); w.append(dl); box.append(w);
     const G = S.filter(t => t.e === z.e).slice(-10), pct = (t, v) => num(v) == null ? null : num(v) / (num(t.max) || 100) * 100;
     if (G.filter(t => pct(t, t.sc) != null).length < 2) return;
@@ -463,7 +463,7 @@ body{background:var(--tx-ground)}
     if (e1 != null) { let y1 = Y(e1) + 5, y2 = e2 == null ? null : Y(e2) + 5; if (y2 != null && Math.abs(y1 - y2) < 18) { if (y1 <= y2) y2 = y1 + 18; else y2 = y1 - 18; } s += `<text class="v" x="${X(n - 1) + 14}" y="${y1}">점수</text>` + (y2 == null ? "" : `<text x="${X(n - 1) + 14}" y="${y2}">반 평균</text>`); }
     c.innerHTML = s + `</svg><div class="tx-tip"></div>`;
     const tip = c.querySelector(".tx-tip"), hit = ev => { const r = c.getBoundingClientRect(), x = ev.clientX - r.left, i = Math.max(0, Math.min(n - 1, Math.round((x - X(0)) / (X(n - 1) - X(0)) * (n - 1)))), t = G[i], v = pct(t, t.sc);
-      tip.replaceChildren(el("b", t.sc + (t.max ? " / " + t.max : "")), el("br"), document.createTextNode(t.d + " · 반 평균 " + t.avg)); tip.style.left = Math.max(74, Math.min(W - 74, X(i))) + "px"; tip.style.top = Math.max(50, Y(v == null ? 100 : v) - 14) + "px"; tip.classList.add("on"); };
+      tip.replaceChildren(el("b", t.sc + (t.max && num(t.sc) != null ? " / " + t.max : "")), el("br"), document.createTextNode(t.d + " · 반 평균 " + t.avg)); tip.style.left = Math.max(74, Math.min(W - 74, X(i))) + "px"; tip.style.top = Math.max(50, Y(v == null ? 100 : v) - 14) + "px"; tip.classList.add("on"); };
     c.onpointermove = hit; c.onpointerdown = hit; c.onpointerleave = () => tip.classList.remove("on");
     box.append(c);
     const lg = el("div", null, "tx-leg"); lg.innerHTML = '<span><i></i>점수</span><span class="a"><i></i>반 평균</span>'; box.append(lg);
@@ -483,7 +483,7 @@ body{background:var(--tx-ground)}
     const sel = $("p-pick"); sel.replaceChildren(...picks.map((p, i) => { const b = el("button", String(p).split(" · ")[0]); b.type = "button"; b.title = p; b.setAttribute("aria-pressed", String(i === pick)); b.onclick = () => { if (i !== pick) { pick = i; load(); } }; return b; }));
     sel.hidden = picks.length < 2; drawSum(r.tests || []); drawAt(r.attend || []);
     table($("p-tests"), ["날짜", "회차", "시험", "점수", "반 평균", "등수", "틀린 단원"],
-      (r.tests || []).map(t => [t.d, t.no, t.e, t.sc + (t.max ? " / " + t.max : ""), t.avg, rank(t.rk, t.of), t.miss]));
+      (r.tests || []).map(t => [t.d, t.no, t.e, t.sc + (t.max && num(t.sc) != null ? " / " + t.max : ""), t.avg, rank(t.rk, t.of), t.miss]));
     table($("p-attend"), ["날짜", "반", "출결", "메모"], (r.attend || []).map(a => [a.d, a.ban, a.s, a.m]));
     const nb = $("p-notices"); nb.replaceChildren();
     if (!(r.notices || []).length) { nb.className = "empty"; nb.textContent = "자료 없음"; }

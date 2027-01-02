@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<script src="js/inadm.js?v=0102a" data-to="fee/all"></script>
 <meta name="referrer" content="no-referrer">
 <title>수강료 정산 | 더원 수학·과학학원</title>
 <link rel="icon" href="img/mark128.png">
@@ -108,7 +109,7 @@ body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
 <body data-page="" class="cpage">
 <div id="site-header"></div>
 <main id="feview"><div class="in">
-  <div class="줄" style="margin:0"><h1>수강료 정산</h1><span style="flex:1"></span><button type="button" data-act="reload">새로고침</button><a href="teacher.html" class="작">출석부로</a></div>
+  <div class="줄" style="margin:0"><h1>수강료 정산</h1><span style="flex:1"></span><button type="button" data-act="reload">새로고침</button><a href="teacher.html" class="inadm-hide 작">출석부로</a></div>
   <div class="card" id="fe-lock"><span id="fe-lock-t">확인하는 중…</span></div>
   <div id="fe-body" hidden>
     <div class="sub" id="fe-sub" style="margin-bottom:8px"></div>
@@ -120,10 +121,11 @@ body.cpage .mbar,body.cpage .float,body.cpage .draft{display:none!important}
       <button type="button" data-p="pay" aria-pressed="false">④ 수납·환불</button>
       <button type="button" data-p="abs" aria-pressed="false">결석 이월</button>
       <button type="button" data-p="due" aria-pressed="false">⑤ 미수·연체</button>
-      <button type="button" data-p="tpay" data-boss="1" aria-pressed="false">⑥ 강사 정산</button>
+      <button type="button" data-p="tpay" data-boss="1" data-own="1" aria-pressed="false">⑥ 강사 정산</button>
       <button type="button" data-p="close" data-boss="1" aria-pressed="false">⑦ 월 마감</button>
     </div>
-    <div id="fe-msg" role="status" style="margin-top:8px"></div>
+    <div class="card" id="fe-ask" hidden style="background:#eef4fc;border-color:#c9dcf5"><b>여기서 고친 값은 원장님이 승인하면 반영됩니다.</b> <span class="작">수납 넣기, 결제선생 맞추기, 결석 이월 바꾸기, 청구 초안은 바로 저장됩니다.</span><div class="줄" style="margin-top:8px"><label class="작" style="flex:1 1 320px;display:flex;gap:8px;align-items:center">원장님께 남길 말 <input id="fe-why" maxlength="300" placeholder="예) 학부모님 요청으로 반을 옮김 (비워도 됩니다)" style="flex:1;min-width:0"></label></div></div>
+<div id="fe-msg" role="status" style="margin-top:8px"></div>
     <div id="fe-panel" style="display:flex;flex-direction:column;gap:14px;margin-top:6px"></div>
   </div>
 </div></main>
@@ -434,12 +436,16 @@ var 정산셈=(function(){
   function 새id(k,머){ return k+'_'+머+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
   function 문서id(s){ var o=''; Array.from(String(s)).forEach(function(c){ if(/[A-Za-z0-9_.~-]/.test(c)){ o+=c; return; }
       var u=encodeURIComponent(c); o+='_'+(u.charAt(0)==='%' ? u.replace(/%/g,'') : c.charCodeAt(0).toString(16)).toLowerCase(); }); return o.slice(0,180)||'_'; }
-  function 말(t){ var m=F('fe-msg'); if(m) m.textContent=t||''; }
+  /* 01-02 승인: 원장님 본인이 아니면 고친 값은 「승인할 고침」에만 쌓임 — 서버가 'asked' 로 알려 주면 「저장하지 못했습니다」 대신 그 말만 보임 */
+  function 말씀(t){ var m=/\u0001([^\u0002]*)\u0002/.exec(t||''); return m?m[1]:(t||''); }
+  function 말(t){ var m=F('fe-msg'); if(m) m.textContent=말씀(t); }
   function 배지(글,색){ return '<span class="배지'+(색?' '+색:'')+'">'+esc(글)+'</span>'; }
   function 값들(m){ return Object.keys(m).map(function(k){ return m[k]; }); }
   var ERR={session:'출석부 로그인이 끝났습니다. 출석부에서 카카오로 다시 로그인한 뒤 오세요.',forbidden:'이 일은 원장 계정만 할 수 있습니다.',busy:'서버가 바쁩니다. 잠시 뒤 다시 눌러 주세요.',maint:'잠시 점검 중입니다. 조금 뒤 다시 눌러 주세요.',
     bad:'다시 시도해 주세요.','not found':'이미 없는 줄입니다 — 새로고침해 주세요.',over:'받은 돈보다 많이 환불할 수 없습니다.',not_ready:'준비 중입니다.',server:'서버 오류 — 잠시 뒤 다시.',
-    closed:'마감한 달이라 고칠 수 없습니다 — ⑦ 월 마감에서 다음 달 「조정」 줄로 넣으세요.',early:'아직 끝나지 않은 달은 마감할 수 없습니다.','unknown action':'서버 새 판이 배포되기 전이라 아직 안 됩니다.'};
+    closed:'마감한 달이라 고칠 수 없습니다 — ⑦ 월 마감에서 다음 달 「조정」 줄로 넣으세요.',early:'아직 끝나지 않은 달은 마감할 수 없습니다.','unknown action':'서버 새 판이 배포되기 전이라 아직 안 됩니다.',
+    owner_only:'원장님 본인 계정에서만 할 수 있습니다.',
+    asked:'\u0001원장님께 승인을 올렸습니다. 승인 전에는 지금 값이 그대로 쓰입니다.\u0002',stale:'다른 곳에서 먼저 고친 줄이 있습니다. 새로고침 뒤 다시 하세요.',same:'이미 들어 있는 값입니다.',big:'한 번에 너무 많습니다. 나누어 하세요.',full:'승인을 기다리는 것이 너무 많습니다. 원장님께 먼저 확인을 부탁해 주세요.',owner_only:'원장님 본인 계정에서만 됩니다.'};
   var 옛서버='서버 새 판(오늘 밤 배포) 뒤에 쓸 수 있습니다 — 지금은 보기만 됩니다.';
   function 잘못(e){ var k=String((e&&e.message)||'bad'); return ERR[k]||k; }
   function token(){ try{ var t=localStorage.getItem('t_token'), e=Number(localStorage.getItem('t_exp')||0); return t && e>Date.now() ? t : null; }catch(e){ return null; } }
@@ -450,6 +456,7 @@ var 정산셈=(function(){
          feat:{},tpay:{},close:{},stu:{},학생폼:null,연체만:false,gs:null,tset:null,tm:{},마감확인:0,aj:{q:'',k:''},
          gsrows:{},gsSalt:'',기간:{k:'이번',a:'',b:''},카드:null,alias:{},k:{},abs:null,이월찾기:'',맞상태:{},맞확인:0,취확인:'',맞거름:'할것',검거름:'모두'};
   function 원장(){ return S.role==='원장'; }
+  function 원장님(){ return S.owner!==false; }                     /* 본인 계정인지 — 옛 서버(owner 없음)면 지금처럼 */
   function 됨(f){ return !!S.feat[f]; }                         /* 12-04 서버가 그 일을 하는지(옛 서버면 흐리게) */
   function 마감됨(월){ return !!(S.close[월] && S.close[월].잠금); }
   function 특별(k){ return (S.stu[k]&&S.stu[k].특별값)||null; }
@@ -461,9 +468,11 @@ var 정산셈=(function(){
   }
   async function call(data){
     var t=token(); if(!t){ gate('출석부(카카오 로그인)에서 먼저 로그인해 주세요. 원장·실장 계정만 쓸 수 있습니다.',true); throw new Error('session'); }
+    var 남=F('fe-why'); if(남 && 남.value.trim() && !원장님()) data=Object.assign({남길말:남.value.trim()},data);
     var r=await apiPost(Object.assign({token:t},data),60000);
     if(!r || !r.ok){ var e=(r&&r.error)||'bad';
       if(e==='session') gate(ERR.session,true); else if(e==='forbidden' && data.action==='fee_load') gate('원장·실장 계정만 볼 수 있습니다.',true);
+      if(e==='asked'){ if(남) 남.value=''; try{ parent.ADM.asked(); }catch(x){} }
       throw new Error(e); }
     if(r.views) S.보기탈=(r.views!=='ok');   /* 12-05 5단계: 보기_ 탭을 이번에 못 만들었으면 ① 안내에 한 줄 */
     return r;
@@ -509,13 +518,14 @@ var 정산셈=(function(){
     말('불러오는 중…');
     try{
       var r=await call({action:'fee_load'});
-      S.role=r.role; S.plan={}; S.enroll={}; S.pay={}; S.cal={}; S.run={}; S.tpay={}; S.close={}; S.stu={}; S.학생목록=null; S.손={}; S.tset=null; S.tm={}; S.gsrows={}; S.gsSalt=r.gsSalt||''; S.alias={}; S.k={}; S.abs=r.abs||null;
+      S.role=r.role; S.owner=r.owner; S.tsaved=r.tsaved||null; F('fe-ask').hidden=!(원장() && !원장님()); S.plan={}; S.enroll={}; S.pay={}; S.cal={}; S.run={}; S.tpay={}; S.close={}; S.stu={}; S.학생목록=null; S.손={}; S.tset=null; S.tm={}; S.gsrows={}; S.gsSalt=r.gsSalt||''; S.alias={}; S.k={}; S.abs=r.abs||null;
       S.feat={}; (r.feat||[]).forEach(function(f){ S.feat[f]=1; });
       ['plan','enroll','pay','cal','run','tpay','close','stu','gs','alias'].forEach(function(t){ 넣기(t,(r.rows||{})[t]); }); 반표만들기(); await 열쇠채우기();
       S.students=r.students||[]; S.옴=true;
       if(!원장() && !/^(pay|due|abs)$/.test(S.탭)) S.탭='pay';
-      [].forEach.call(root.querySelectorAll('.fe-tabs button'),function(b){ b.hidden=!!b.dataset.boss && !원장(); });
-      F('fe-sub').textContent=원장() ? '수강료표 → 수강 등록 → 월 청구 → 수납 → 강사 정산 → 월 마감을 한 화면에서. 원장·실장만 열 수 있고, 실장은 수납 입력과 결석 이월만 합니다.'+(됨('close')?'':' (⑥ 강사 정산 저장·⑦ 마감·조정 줄·특별 값은 서버 새 판 배포 뒤)')
+      if(S.탭==='tpay' && !원장님()) S.탭='plan';
+      [].forEach.call(root.querySelectorAll('.fe-tabs button'),function(b){ b.hidden=(!!b.dataset.boss && !원장()) || (!!b.dataset.own && !원장님()); });
+      F('fe-sub').textContent=원장() ? '수강료표 → 수강 등록 → 월 청구 → 수납 → '+(원장님()?'강사 정산 → ':'')+'월 마감을 한 화면에서. 원장·실장만 열 수 있고, 실장은 수납 입력과 결석 이월만 합니다.'+(됨('close')?'':' (⑥ 강사 정산 저장·⑦ 마감·조정 줄·특별 값은 서버 새 판 배포 뒤)')
                                     : '실장 계정 — 수납 넣기, 결석 이월, 미수 보기만 됩니다(수강료표·청구·환불·강사 정산은 원장 계정).';
       F('fe-lock').hidden=true; F('fe-body').hidden=false; 말(''); 그리기(true);
     }catch(e){ if(e.message!=='session' && e.message!=='forbidden') 말('불러오지 못했습니다 — '+잘못(e)+' 새로고침을 눌러 주세요.'); }
@@ -603,7 +613,7 @@ var 정산셈=(function(){
     [].forEach.call(root.querySelectorAll('.fe-tabs button'),function(b){ b.setAttribute('aria-pressed',String(b.dataset.p===S.탭)); });
     var sm=F('fe-sum'); if(sm) sm.innerHTML=판요약();
     var p=F('fe-panel'); if(!p) return;
-    var 판=원장() ? {plan:판수강료,enr:판등록,bill:판청구,pay:판수납,abs:판이월,due:판미수,tpay:판강사,close:판마감}[S.탭] : {pay:판수납,abs:판이월,due:판미수}[S.탭];
+    var 판=원장() ? {plan:판수강료,enr:판등록,bill:판청구,pay:판수납,abs:판이월,due:판미수,tpay:원장님()?판강사:null,close:판마감}[S.탭] : {pay:판수납,abs:판이월,due:판미수}[S.탭];
     p.innerHTML=판 ? 판() : 판준비(S.탭);
     if(S.탭==='enr' && S.새등록){ 학생목록받기(); 학생고름(); 반고름(); 과대비알림(); }
     if(S.탭==='close' && F('aj-who')){ 학생목록받기(); 조정학생고름(); }
@@ -673,7 +683,7 @@ var 정산셈=(function(){
     말('저장하는 중…');
     try{ await 저장('enroll',살.map(function(r){ return {id:r.id,doc:Object.assign({},r,{종료:날}),base:String(r.고친때||''),why:(r.반||'')+' 퇴원 '+날}; }));
       S.퇴원폼={k:f.k,날:날,확:0}; 말(살.length+'반에 종료 '+날+'을 넣었습니다 — 그달 청구는 서랍 아래 안내대로 정리하세요.'); 그리기(true);
-    }catch(e){ if(w) w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+    }catch(e){ if(w) w.textContent=말씀('저장하지 못했습니다 — '+잘못(e)); 말(''); }
   }
   function 판준비(t){
     var 글={tpay:['⑥ 강사 정산','강사별로 맡은 반의 수납 합 × 몫(비율·고정·회당)을 셈해 월 정산표를 만들고 잠급니다. 한 반을 여러 강사가 맡으면 세션 수로 나눕니다. 원장 계정만 봅니다(Q304).'],
@@ -894,7 +904,7 @@ var 정산셈=(function(){
       특별값:v>0?{값:v,반들:반들,사유:(F('sf-w').value||'').trim()}:null,멈춤:((F('sf-hold')||{}).value||'').trim().slice(0,100)||null,형제:(앞&&앞.형제)||null};   /* 12-05 형제 칸은 고치지 않고 옛 값 그대로 둠(셈에는 안 씀) */
     말('저장하는 중…');
     try{ await 저장('stu',[{id:k,doc:doc,base:앞?String(앞.고친때||''):'',why:'학생 설정 특별 '+(v||'-')}]);
-      S.학생폼=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말('학생 설정을 저장했습니다.'); 그리기(true); }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+      S.학생폼=null; if(!/먼저 고친/.test(F('fe-msg').textContent)) 말('학생 설정을 저장했습니다.'); 그리기(true); }catch(e){ w.textContent=말씀('저장하지 못했습니다 — '+잘못(e)); 말(''); }
   }
   function 새등록폼(){
     if(!S.nf.s) S.nf.s=오늘().slice(0,7)+'-01';
@@ -1025,7 +1035,7 @@ var 정산셈=(function(){
       var 못=((r&&r.stale)||[]).length+((r&&r.closed)||[]).length;
       S.nf.rows=[]; S.nf.bq='';
       말(x.n+' · '+(넣.length-못)+'반 넣음'+건글+(못?' · '+못+'반 저장 못 함(위 글 확인)':'')+' — 같은 학생의 다른 반을 이어서 고를 수 있습니다.'); 그리기(true); }
-    catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+    catch(e){ w.textContent=말씀('저장하지 못했습니다 — '+잘못(e)); 말(''); }
   }
   /* 12-05 원장님 「지금 현재 결제선생이랑 재원생 입력된 값을 기준으로 너가 우선 정산 시스템에 넣어줄 수 있어? 그리고 내가 수정하는게 나을거 같은데」
      등록 초안 파일(tsv·xlsx) → 미리보기 → 두 번 눌러 저장(100줄씩). 학생 = 학생코드 → 이름+학교 → 이름 하나(학교 다르면 노랑).
@@ -1354,7 +1364,7 @@ var 정산셈=(function(){
     try{ var r=await call({action:'fee_pay',id:id,notify:알,entry:{날:받은날,액:액,수단:F('pf-w').value,메모:(F('pf-m').value||'').trim()}});
       넣기('pay',[{id:id,doc:r.doc}]); var 뒤=S.pay[id];
       S.수납폼=null; 말('수납을 넣었습니다 ('+C.수납상태(뒤)+(C.과납(뒤)?' · 과납 '+돈(C.과납(뒤))+'원은 다음 달 이월':'')+')'+(알?(r.sent?' · 입금 알림톡 넣음':' · 학생코드를 못 찾아 알림톡 안 보냄'):'')+'.'); 그리기(true);
-    }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+    }catch(e){ w.textContent=말씀('저장하지 못했습니다 — '+잘못(e)); 말(''); }
     finally{ S.바쁨=false; }
   }
   async function 환불저장(id){
@@ -1366,7 +1376,7 @@ var 정산셈=(function(){
     if(S.바쁨) return; S.바쁨=true; 말('저장하는 중…');
     try{ var res=await call({action:'fee_refund',id:id,액:액,날:S.환불날,법:g.법==null?0:g.법,근거:g.근거+(g.법!=null?' · 법정 최소 '+돈(g.법)+'원':'')+(액!==g.제안?' · 손으로 '+돈(액)+'원':'')});
       넣기('pay',res.docs); S.환불폼=null; 말('환불 '+돈(액)+'원을 넣었습니다'+(g.법!=null&&액<g.법?' (법정 최소보다 적음 — 확인)':'')+'. 돈 돌려주기는 따로 하세요.'); 그리기(true);
-    }catch(e){ w.textContent='저장하지 못했습니다 — '+잘못(e); 말(''); }
+    }catch(e){ w.textContent=말씀('저장하지 못했습니다 — '+잘못(e)); 말(''); }
     finally{ S.바쁨=false; }
   }
 
@@ -2140,8 +2150,9 @@ var 정산셈=(function(){
     var 월=S.월, 닫=마감됨(월), d=S.close[월]||null, X=마감셈(월), 끝남=월<오늘().slice(0,7), ok=됨('close'), 확=S.마감확인>Date.now(), 요=(d&&d.요약)||{};
     var 표=[['청구 합 (이 달 청구 줄)','청구'],['할인 합','할인'],['이월 차감','이월'],['조정 줄 합 (이 달에 넣은)','조정'],['받은 돈 (이 달 날짜)','수납'],['환불 (이 달 날짜)','환불'],
             ['미수 (이 달 청구 중 남은 돈)','미수'],['강사 지급 (⑥ 저장 합)','강사'],['남는 돈 = 받은 돈 − 환불 − 강사 지급','남음']];
+    if(!원장님()) 표=표.slice(0,7);      /* 강사 지급 · 남는 돈은 원장님 계정에만 */
     var 몸=표.map(function(q){ return '<tr><td>'+q[0]+'</td><td class="n"><b>'+돈(X[q[1]])+'</b></td>'+(닫?'<td class="n">'+(요[q[1]]==null?'-':돈(요[q[1]]))+'</td>':'')+'</tr>'; }).join('');
-    var 경=[]; if(!S.tpay[월]) 경.push('⑥ 강사 정산을 아직 저장하지 않았습니다 — 강사 지급 0으로 마감됩니다.');
+    var 경=[]; if(원장님() ? !S.tpay[월] : S.tsaved && S.tsaved.indexOf(월)<0) 경.push(원장님() ? '⑥ 강사 정산을 아직 저장하지 않았습니다 — 강사 지급 0으로 마감됩니다.' : '이 달 강사 정산을 원장님이 아직 저장하지 않았습니다.');
     if(초안(월)) 경.push('확정하지 않은 청구 초안이 있습니다.'); if(!끝남) 경.push('아직 끝나지 않은 달은 마감할 수 없습니다.');
     var 막=!ok||닫||!끝남||S.바쁨, 조정들=값들(S.pay).filter(function(r){ return r.갈==='조정' && !r.취소 && (r.월===월||r.대상월===월); }).sort(이름순);
     var 반모={}; S.TT.forEach(function(t){ 반모[t.코드]=1; });
@@ -2151,7 +2162,7 @@ var 정산셈=(function(){
       '<div class="card"><h3>'+esc(월)+' 요약'+(닫?' '+배지('마감됨 · '+때글(d.잠근때)+(d.잠근이?' · '+d.잠근이:''),'초'):'')+'</h3>'+
         '<div class="표"><table><thead><tr><th></th><th class="n">지금 셈</th>'+(닫?'<th class="n">마감 때</th>':'')+'</tr></thead><tbody>'+몸+'</tbody></table></div>'+
         (경.length&&!닫?'<div class="경고" style="margin-top:6px">'+경.map(esc).join('<br>')+'</div>':'')+
-        '<div class="줄" style="margin-top:10px"><button type="button" data-act="csv-bill">청구 CSV</button><button type="button" data-act="csv-pay">수납 CSV</button><button type="button" data-act="tp-csv">강사 정산 CSV</button>'+
+        '<div class="줄" style="margin-top:10px"><button type="button" data-act="csv-bill">청구 CSV</button><button type="button" data-act="csv-pay">수납 CSV</button>'+(원장님()?'<button type="button" data-act="tp-csv">강사 정산 CSV</button>':'')+
         '<span class="작">학생 이름이 들어갑니다 — 원장님 PC 에만 두세요.</span><span style="flex:1"></span>'+
         (닫?'':'<button type="button" class="'+(확?'sure':'주')+'" data-act="cl-go"'+(막?' disabled':'')+'>'+(확?'정말 마감 — '+esc(월)+' 잠금':esc(월)+' 마감')+'</button>')+'</div></div>'+
       정산표판(월)+
