@@ -1,0 +1,21 @@
+name: reviews
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: reviews
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/pull-reviews.mjs
+      - run: |
+          git diff --quiet -- js/reviews.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Reviews: refresh public copy" -- js/reviews.json
+          git push

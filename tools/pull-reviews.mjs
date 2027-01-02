@@ -1,5 +1,5 @@
 // 공개 후기(승인된 것, 이름 가운데를 가린 것)를 접수 서버에서 읽어 js/reviews.json 으로 저장.
-// 손으로 돌림(홈페이지를 올리기 전에). 읽지 못하거나 모양이 이상하면 파일을 그대로 두고 실패로 끝냄.
+// GitHub 이 한 시간마다 돌림(.github/workflows/reviews.yml). 손으로 돌려도 됨. 읽지 못하거나 모양이 이상하면 파일을 그대로 두고 실패로 끝냄.
 import { readFile, writeFile } from "node:fs/promises";
 const site = await readFile("js/site.js", "utf8");
 const url = site.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/)?.[0];
